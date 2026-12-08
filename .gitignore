@@ -2,7 +2,7 @@
 /progress.md
 
 # Exports, archives and raw QA runs stay local. Reports are tracked.
-# Existing curated illustrations and test fixtures are tracked individually.
+# Previously tracked media stays tracked. New screenshots and videos stay local.
 /Builds/*
 !/Builds/*-QA.md
 

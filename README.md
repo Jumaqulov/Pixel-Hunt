@@ -1,10 +1,12 @@
-# PixelHunt 1.6.0
+# PixelHunt 1.6.1
 
 Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yopiq ranglarga yo‘l ochib, yettita otkritkani yig‘ing.
 
 [Ishga tushirish](#lokal-ishga-tushirish) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
 
-Kartadagi katta son sig‘imni, doira esa hozir olinadigan piksellar sonini bildiradi. Bosib tursangiz, izoh chiqadi. Joylar band bo‘lib, chumolilar to‘xtasa, **Yordam** qaysi kartani qaytarish va keyin qaysi kartani yuborishni ko‘rsatadi.
+Kartadagi katta son sig‘imni, doira esa hozir olinadigan piksellar sonini bildiradi. Kartani yuborish uchun qisqa bosing. 450 ms yoki uzoqroq bosib tursangiz, izoh chiqadi. Qo‘yib yuborganda karta joyida qoladi. Yuborish uchun yana qisqa bosing.
+
+Slotdagi uch nuqta chumolilar ishlayotganini, qumsoat esa karta yo‘l ochilishini kutayotganini bildiradi. Joylar band bo‘lib, chumolilar to‘xtasa, **Yordam** qaysi kartani qaytarish va keyin qaysi kartani yuborishni ko‘rsatadi.
 
 Har urinishda bir marta **Bekor qilish** yoki **Z** bilan oxirgi karta yuborilishidan oldingi holatga qayting. Birinchi olti rasmda ochiq rangga mos istalgan ko‘rinib turgan kartani tanlash mumkin. Yettinchi rasm **Ruby Cap** da har ustunning faqat birinchi kartasi o‘ynaladi.
 
@@ -43,7 +45,7 @@ python Tests/Web/check-visual-captures.py
 
 ## Loyiha xaritasi
 
-Git’da manba, sinovlar, hisobotlar va ularga kerakli media saqlanadi. Tayyor eksportlar, ZIP paketlari, manifestlar, ish qaydlari va eski versiya arxivlari lokal qoladi. Tarixiy hisobotlardagi shu fayllarga hamda lokal serverlarga havolalar tegishli arxiv mavjud bo‘lganda ishlaydi.
+Git’da manba, sinovlar, hisobotlar va avval qo‘shilgan media saqlanadi. Yangi sinov kadrlari lokal qoladi. Ularni yaratish tartibi [joriy hisobotda](Builds/PixelHunt-QA.md) berilgan. Tayyor eksportlar, ZIP paketlari, manifestlar, ish qaydlari va eski versiya arxivlari lokal qoladi. Tarixiy hisobotlardagi shu fayllarga hamda lokal serverlarga havolalar tegishli arxiv mavjud bo‘lganda ishlaydi.
 
 | Joy | Vazifasi |
 |---|---|
@@ -57,6 +59,7 @@ Git’da manba, sinovlar, hisobotlar va ularga kerakli media saqlanadi. Tayyor e
 | [1.3.0 hisoboti](Builds/PixelHunt-1.3.0-QA.md) | Ovoz qo‘shilishidan oldingi `Builds/Release-1.3.0/PixelHunt-Web.zip` va menyu kadrlari. |
 | [1.4.0 hisoboti](Builds/PixelHunt-1.4.0-QA.md) | Musiqa va effektlar, 3D tugmalardan oldingi `Builds/Release-1.4.0/PixelHunt-Web.zip`. |
 | [1.5.0 hisoboti](Builds/PixelHunt-1.5.0-QA.md) | 3D tugmalar, yangi qoidalardan oldingi `Builds/Release-1.5.0/PixelHunt-Web.zip`. |
+| [1.6.0 hisoboti](Builds/PixelHunt-1.6.0-QA.md) | Ruby Cap, qaytarish va bekor qilish sinovlari. Eski eksport `Builds/Release-1.6.0/PixelHunt-Web.zip` ichida. |
 | Lokal `progress.md` va loyiha tashqarisidagi arxiv | Canvas va ilk Unity prototiplari, eski loglar, tiklash tartibi va fayllar ro‘yxati. |
 
 ## 2026-12-07 inventari

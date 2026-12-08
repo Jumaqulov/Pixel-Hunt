@@ -1,61 +1,71 @@
-# PixelHunt 1.6.0 · To‘rtta o‘yin qoidasi
+# PixelHunt 1.6.1 · Slot belgilari va kartani oldindan ko‘rish
 
-[O‘ynash](http://127.0.0.1:8523/?play=1.6.0) · [WebGL ZIP](PixelHunt-Web.zip) · [Manifest](PixelHunt-manifest.json) · [1.5.0 arxivi](PixelHunt-1.5.0-QA.md)
+[Lokal o‘yin](http://127.0.0.1:8523/) · [Lokal ZIP](PixelHunt-Web.zip) · [Manifest](PixelHunt-manifest.json) · [1.6.0 hisoboti](PixelHunt-1.6.0-QA.md)
 
-2026-yil 8-dekabr. Unity 6.3 WebGL. Chrome’da 390 × 740 sensorli emulyatsiya va 907 × 510 ish stoli oynasida quyidagi besh ssenariy ham o‘tdi. Avtomatik sinov o‘yin oynasiga bosish va klaviatura orqali yurdi. Saqlov qiymatlari solishtirildi, ekran yozuvlari va yoritish kadrlarda ko‘zdan kechirildi.
+2026-yil 8-dekabr. Unity 6000.3.10f1 WebGL eksporti. Sinovlar Chrome’da alohida brauzer profillarida o‘tkazildi. 390 × 740 oynada sensorli kiritish emulyatsiya qilindi. 907 × 510 oynada sichqoncha va klaviatura ishlatildi.
 
-| Sinov | 390 × 740 | 907 × 510 |
+Kadrlar lokal `Builds/Controls` papkasida saqlanadi. Git’dan yangi nusxa olgan bo‘lsangiz, pastdagi brauzer sinovlari bu havolalar va shakl testi uchun kadrlarni qayta yaratadi.
+
+## 1. Slot belgilari
+
+**Uch nuqta** chumoli navbatda, yo‘lda yoki jo‘nashi uchun nishon borligini bildiradi. **Qumsoat** kartada qoldiq borligini va shu rangga yo‘l ochilishini kutayotganini bildiradi. Har slot o‘z holatini alohida hisoblaydi.
+
+Sunny Daisy’da «Kamroq animatsiya» sozlamasi o‘yin menyusidan yoqildi. Sariq karta ikki piksel yetkazgach, 9 qoldiq bilan qumsoatga o‘tdi. Oq karta ishlayotganda ikkala belgi yonma-yon ko‘rindi. Oq chumolilar yo‘l ochgach, sariq slot o‘zi qayta faollashdi. Ikkala sinovda bu payt hisob 13/90 edi. Keyingi sariq piksel ham yetkazildi.
+
+| Kadr | Sensorli 390 × 740 | Ish stoli 907 × 510 |
 |---|---|---|
-| Star Rocket | [Ishlayapti](Rules/390-rocket-working.png) · [Qaytarish](Rules/390-rocket-return.png) · [Keyingi karta](Rules/390-rocket-shift.png) | [Qaytarish](Rules/907-rocket-return.png) · [Davomi](Rules/907-rocket-resumed.png) |
-| Sunny Daisy | [Bosishdan oldin](Rules/390-daisy-counts.png) · [Bosib turish](Rules/390-daisy-touch-preview.png) · [9 ta kutmoqda](Rules/390-daisy-nine-waiting.png) | [2/11](Rules/907-daisy-preview.png) · [Natija](Rules/907-daisy-nine-waiting.png) |
-| Bekor qilish | [Yuk](Rules/390-daisy-restored.png) · [Navbat](Rules/390-queued-restored.png) | [Yuk](Rules/907-daisy-restored.png) · [Navbat](Rules/907-queued-restored.png) |
-| Yurish qolmadi | [Ikki amal](Rules/390-stuck-undo.png) · [Imkon ishlatilgan](Rules/390-stuck-spent.png) | [Ikki amal](Rules/907-stuck-undo.png) · [Imkon ishlatilgan](Rules/907-stuck-spent.png) |
-| Ruby Cap | [Boshlanish](Rules/390-ruby-opening.png) · [Navbat](Rules/390-ruby-promoted.png) · [Albom](Rules/390-ruby-album.png) | [Yakun](Rules/907-ruby-complete.png) · [Otkritka](Rules/907-ruby-detail.png) · [Qayta o‘yindagi Yordam](Rules/907-ruby-hint-replay.png) |
+| Kamroq animatsiya | [Sozlama](Controls/390-daisy-reduced.png) | [Sozlama](Controls/907-daisy-reduced.png) |
+| Sariq ishlayapti | [Uch nuqta](Controls/390-daisy-working.png) | [Uch nuqta](Controls/907-daisy-working.png) |
+| Sariq yo‘l kutmoqda | [Qumsoat](Controls/390-daisy-nine-waiting.png) | [Qumsoat](Controls/907-daisy-nine-waiting.png) |
+| Sariq kutmoqda, oq ishlayapti | [Ikkala belgi](Controls/390-daisy-mixed.png) | [Ikkala belgi](Controls/907-daisy-mixed.png) |
+| Yo‘l ochildi | [Sariq yana faol](Controls/390-daisy-resumed.png) | [Sariq yana faol](Controls/907-daisy-resumed.png) |
 
-## 1. Kutish va kartani qaytarish
+[Shakl testi](../Tests/Web/check-slot-badges.py) sakkiz kadrda belgilarning yorug‘ va to‘q qismlarini tekshiradi. Uchta alohida nuqta va o‘rtasi ingichka qumsoat rangsiz ham ajraldi.
 
-Chumoli yo‘lda, navbatda yoki jo‘nashga tayyor bo‘lsa, o‘yin kutish holatini taniydi. Harakat va bevosita yurish qolmaganda Yordam har bir qoldiqni o‘z ustuni boshiga qo‘yish keyingi tanlovga qanday ta’sir qilishini hisoblaydi. Ko‘rinmay qoladigan yoki navbat orqasiga o‘tadigan karta tavsiya qilinmaydi. Bir nechta imkon bo‘lsa, hozir ko‘proq piksel ola biladigan karta afzal. Bu bitta keyingi yurish tavsiyasi.
+Star Rocket 66/480 da to‘xtaganda Yordam pushti 5 qoldig‘ini 1, ko‘k 38 kartasini 2 bilan belgiladi. Pushti qaytarilgach, yoritish ko‘k kartaning yangi qatoriga ko‘chdi. Uni yuborish hisobni oshirdi.
 
-Star Rocket’da oldingi qatordan 1 → 2 → 4 → 5 ustunlar tanlandi. Har safar chumolilar to‘xtaguncha kutildi. Hisob 37 → 47 → 57 → 66 bo‘ldi. Uch joy band bo‘lganda Yordam pushti 5 qoldig‘ini va ko‘k 38 kartasini belgiladi. Qoldiq qaytgach, belgi beshinchi ustundagi ikkinchi qatordan uchinchisiga ko‘chdi. Ko‘k kartani yuborish hisobni oshirdi.
+- 390 × 740 · [Yordam](Controls/390-rocket-return.png) · [Ko‘chgan karta](Controls/390-rocket-shift.png) · [Davomi](Controls/390-rocket-resumed.png)
+- 907 × 510 · [Yordam](Controls/907-rocket-return.png) · [Ko‘chgan karta](Controls/907-rocket-shift.png) · [Davomi](Controls/907-rocket-resumed.png)
 
-## 2. Karta sig‘imi va ochiq nishonlar
+## 2. Xavfsiz uzoq bosish
 
-Katta raqam sig‘imni bildiradi. Doiraga yo‘l topish hisobidan olinadigan, band qilinmagan nishonlar soni sig‘imgacha cheklab yoziladi. Bir rangdagi ikki kartaning ko‘rsatkichi har biri uchun alohida hisoblanadi. Bosib turganda batafsil izoh chiqadi. Bir bosish kartani yuboradi.
+450 ms dan qisqa bosish kartani yuboradi. Kamida 450 ms ushlash sig‘im, hozir ochiq nishonlar va kutish sababini ko‘rsatadi. O‘yin tezligi bu vaqtni o‘zgartirmaydi. Karta ustida qo‘yib yuborgach izoh yana 1,6 soniya ko‘rinadi. Shu zahoti alohida qisqa bosish mumkin.
 
-Sunny Daisy’da sariq 11 kartasi oldindan 2 ko‘rsatdi. Ikkita piksel yetkazildi va slotda 9 qoldi. C# sinovida uchta band nishon chiqarilganda binafsha 20 kartasining ko‘rsatkichi 19 bo‘ldi.
+Eski 1.6.0 da yangi sensorli test xatoni takrorladi. Barmoq ko‘tarilganda karta yuborilgan edi. 1.6.1 da ikkala oynada ham sariq karta bir soniyadan ortiq ushlanganda 11 sig‘im va 2 ochiq piksel ko‘rindi. Qo‘yib yuborilgach, karta joyida va ikkala slot bo‘sh qoldi. Keyingi qisqa bosish kartani yubordi.
 
-## 3. Har urinishda bir marta bekor qilish
+| Amal | Sensorli 390 × 740 | Ish stoli 907 × 510 |
+|---|---|---|
+| Ushlab turish | [Izoh](Controls/390-daisy-preview.png) | [Izoh](Controls/907-daisy-preview.png) |
+| Shu kartada qo‘yib yuborish | [Bo‘sh slotlar](Controls/390-daisy-released.png) | [Bo‘sh slotlar](Controls/907-daisy-released.png) |
 
-Yuqoridagi tugma yoki Z oxirgi muvaffaqiyatli jo‘natishdan avvalgi holatni tiklaydi. Yordam, rad etilgan bosish, pauza va qayta boshlashni rad etish yozuvni almashtirmadi. Sahifa yangilangach tiklashdan keyingi birinchi saqlov nusxasi oldingi holat bilan solishtirildi. Piksel to‘plami, karta tartibi, slotlar, jo‘nash navbati, nishonlar, yo‘llar, yuklar va vaqt mos keldi. Vaqt uchun 0,0001 soniya farqqa ruxsat berildi.
+Boshqa karta ustida qo‘yib yuborish va pauza ochish amalni bekor qildi. Sariq karta to‘xtaganidan keyin oq kartani uzoq bosishdan avvalgi va keyingi saqlov to‘liq solishtirildi. Karta tartibi, slotlar, band nishonlar va bekor qilish yozuvi o‘zgarmadi. Ish stolida 2 tugmasi oq kartani yubordi.
 
-Sunny Daisy’ning oxirgi sinovida ikkala oynada ham 12 ta safardan 3 tasida yuk bor edi. Qo‘shimcha sinovda haqiqiy yo‘llar asosida to‘rtta kutayotgan safar tayyorlandi. Tezlik va albom saqlandi. Qayta yuklash ikkinchi imkon bermadi. Qayta boshlash yangi imkon berdi.
+Candy Heart’da chegara atrofida qo‘shimcha sinov o‘tkazildi. Avtomatlashtirish vositasida bosishdan keyingi kutish vaqti o‘lchandi. Sensorli oynada 301 ms, ish stolida 304 ms kutib qo‘yib yuborilganda karta jo‘nadi. Mos ravishda 550 va 555 ms kutganda saqlov o‘zgarmadi. Bu o‘lchovlar qurilma kiritish kechikishini o‘lchamaydi.
 
-«Yurish qolmadi» uchun maxsus saqlovda oq qoldiq qora kartani to‘sadi. Oxirgi ochiq kartani yuborgach, oynadan bekor qilish ishladi. Holat takrorlanganda faqat qayta boshlash taklif qilindi va tasdiqlangach doska tiklandi.
+## Tekshirish
 
-## 4. Ruby Cap va eski saqlovlar
+[Qoidalar testi](../Tests/BerryTray/Verify.cs) yetti rasmni yechdi. Navbatdagi, nishonga ketayotgan va qaytayotgan chumolilar, ikki safar orasidagi faol slot hamda yangi yo‘l ochilishi alohida tekshirildi.
 
-Yangi 9 × 10 qo‘ziqorin rasmi Berry Swirl’dan keyin ochiladi. Faqat shu yerda ustun boshidagi karta olinadi. Orqa kartani ochiq nishonlari bo‘lsa ham bosish rad etildi. Oldingi karta ketgach, u faollashdi. Avvalgi olti darajada erkin tanlov saqlandi.
+Brauzerda Sunny Daisy, Star Rocket, Ruby Cap, yurish qolmagan holat va navbatni tiklash sinovlari ikkala o‘lchamda o‘tdi. Menyu va tugmalar sinovlari qo‘shimcha 320 × 568 oynada ham o‘tdi.
 
-Ustunlar chapdan 1 dan sanaladi. Har kartani tugatib, **1 → 2 → 1 → 3 → 2** tartibida o‘ynalganda 28 → 43 → 57 → 75 → 90 piksel yig‘ildi. Telefon oynasida teginish, ish stolida raqam tugmalari ishlatildi. Yordam faqat yakundan keyingi qayta o‘yinda sinandi. Yechishda bekor qilish ishlatilmadi.
+Eski saqlovlarni ko‘chirish, klaviatura, qaytarish va ovoz sinovlari ham o‘tdi. Ovoz testining birinchi urinishida eski sahifa yakuniy piksel namunasini qayta yozdi. Test namunani yangi sahifaga o‘rnatadigan qilib tuzatildi. Qayta sinovda olish, topshirish, daraja yakuni va musiqa takrorlanishi tekshirildi.
 
-Saqlov kaliti va v2 formati saqlandi. Ixtiyoriy undo va undoUsed maydonlari qo‘shildi. Eski oltita otkritkali namuna yettinchi rasmni ochdi. Yakunda 7/7 albom qayta yuklashdan o‘tdi. 1.2.0 hamda 1.5.0 arxivlarida yaratilgan haqiqiy yukli saqlovlar yangi iframe ichida davom etdi. Eski v1 Berry, yetishmayotgan oraliq rasmlar va navbat migratsiyasi ham tekshirildi.
-
-## Qayta tekshirish
-
-[Lokal serverni](../README.md) ishga tushiring. Brauzer testlariga Chrome, Node.js va Playwright kerak. Candy Heart telefon sinovi Edge ishlatadi. PLAYWRIGHT_PATH orqali modul yo‘lini, PIXELHUNT_TEST_OUTPUT orqali alohida kadrlar papkasini tanlash mumkin.
+[Lokal server](../README.md) ishlayotganda quyidagi buyruqlardan foydalaning. Brauzer testlari Chrome va Playwright, kadrlar testi Python va Pillow talab qiladi. PIXELHUNT_TEST_OUTPUT ni yangi papkaga yo‘naltirsangiz, shakl testiga ham shu papkani argument qilib bering.
 
 ~~~powershell
 powershell -ExecutionPolicy Bypass -File Tools/test_rules.ps1
-powershell -ExecutionPolicy Bypass -File Tools/test_rules.ps1 -Pace
+$env:PIXELHUNT_TEST_OUTPUT = Join-Path $PWD "Builds/Controls"
 node Tests/Web/check-rules.cjs
-node Tests/Web/check-update.cjs
+
+node Tests/Web/check-buttons.cjs
 node Tests/Web/check-menus.cjs
-node Tests/Web/check-campaign.cjs phone
+node Tests/Web/check-update.cjs
+node Tests/Web/check-edge-input.cjs
+node Tests/Web/check-sound.cjs
+python -B Tests/Web/check-slot-badges.py
 python -B Tools/package_pixelhunt.py --check --url http://127.0.0.1:8523
 ~~~
 
-Arxivdan ko‘chirish sinovi uchun alohida terminalda tegishli eksportni preview_pixelhunt.py orqali oching. 1.2.0 uchun 8526, 1.5.0 uchun 8529 port ishlatildi. PIXELHUNT_OLD_ORIGIN ni o‘sha lokal manzilga tenglab, `node Tests/Web/check-menu-upgrade.cjs` buyrug‘ini bajaring.
+ZIP hajmi 7 020 049 bayt. Tekshiruv 157 ta manba fayli va oltita WebGL faylini qamradi. Eski eksport, ZIP va manifest lokal `Builds/Release-1.6.0` papkasida saqlandi.
 
-[Qoidalar testi](../Tests/BerryTray/Verify.cs) yetti rasmni yechdi. [WebGL sinovi](../Tests/Web/check-rules.cjs) maqsadli holatlardan boshlanadi. Candy Heart ham brauzerda tugatildi. Menyu va qayta boshlash 320 × 568 da ham tekshirildi. ZIP 7 018 049 bayt. Manifestdagi 157 manba fayli, arxivdagi oltita WebGL fayli va lokal server javoblari tekshirildi.
-
-Haqiqiy telefonda va CrazyGames platformasida sinov o‘tkazilmadi. Barcha yetti rasm brauzerda bir kampaniya sifatida ketma-ket o‘ynalmadi. Nashr qilinmadi.
+Sinovlar maqsadli darajalardan boshlandi. Haqiqiy telefon, Safari va CrazyGames muhiti tekshirilmadi. Build lokal qoldi.
