@@ -1,6 +1,6 @@
 // Exercise normal Unity controls. Read the browser's two persisted records, never
 // call game methods. All screenshots come from clean, isolated Chrome contexts.
-const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
+const {withChrome}=require('./test-browser.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const origin=process.env.PIXELHUNT_ORIGIN||'http://127.0.0.1:8523';
 const out=process.env.PIXELHUNT_MENU_OUTPUT||fs.mkdtempSync(path.join(require('os').tmpdir(),'pixelhunt-menus-'));
@@ -35,15 +35,15 @@ async function run(browser,w,h){
   assert.equal(await read(),null);
   if(phone)await home(2);
   else {await key('Shift+Tab');await key('Enter')}
-  await panel(279,104);await panel(180,285);
+  await panel(279,125);await panel(180,292);
   assert.deepEqual(await read(prefs),{version:2,fast:true,reducedMotion:true,music:2,effects:3});
   assert.equal(await read(),null);
   await panel(180,364);await reload();
   assert.equal(await read(),null);
   await home(2);await shot('settings');
-  await panel(180,285);assert.equal((await read(prefs)).reducedMotion,false);
-  await panel(180,285);
-  await panel(179,104);assert.equal((await read(prefs)).fast,false);
+  await panel(180,292);assert.equal((await read(prefs)).reducedMotion,false);
+  await panel(180,292);
+  await panel(179,125);assert.equal((await read(prefs)).fast,false);
   assert.equal((await read(prefs)).reducedMotion,true);
   if(phone)await panel(180,364);else await key('Escape');
   if(phone)await home(0);else await key('Enter');
@@ -58,7 +58,7 @@ async function run(browser,w,h){
   await shot('pause');await wait(1150);assert.deepEqual(await read(),frozen);
   if(phone)await panel(180,226);
   else {await key('ArrowDown');await shot('focus');await key('Space')}
-  await wait(1200);await panel(279,104);
+  await wait(1200);await panel(279,125);
   const changed=await read();assert.equal(changed.fast,true);
   assert.deepEqual(inventory(changed),inventory(frozen),'board moved inside nested settings');
   await panel(180,364);await panel(180,295);
@@ -85,10 +85,11 @@ async function run(browser,w,h){
  }catch(e){await shot('failure').catch(()=>{});console.error(errors);throw e}
  finally{await p.close()}
 }
-(async()=>{
- const browser=await chromium.launch({channel:'chrome',args:['--enable-gpu','--use-angle=d3d11']});
- try{for(const [w,h] of [[390,740],[320,568],[907,510]])
-  if(!process.argv[2]||Number(process.argv[2])===w)await run(browser,w,h);
-  console.log(out);
- }finally{await browser.close()}
-})().catch(e=>{console.error(e);process.exitCode=1});
+async function suite(browser,width){
+ for(const [w,h] of [[390,740],[320,568],[907,510]])
+  if(!width||+width===w)await run(browser,w,h);
+ console.log(out);
+}
+module.exports=suite;
+if(require.main===module)withChrome(browser=>suite(browser,...process.argv.slice(2)))
+ .catch(e=>{console.error(e);process.exitCode=1});

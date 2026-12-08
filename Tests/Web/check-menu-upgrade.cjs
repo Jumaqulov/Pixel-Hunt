@@ -1,6 +1,6 @@
 // Make a real archived checkpoint, then give the current iframe only that
 // checkpoint. Both preview servers must be running. No test hooks in the game.
-const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
+const {launchBrowser}=require('./test-browser.cjs');
 const assert=require('node:assert/strict');
 const current=process.env.PIXELHUNT_ORIGIN||'http://127.0.0.1:8523';
 const old=process.env.PIXELHUNT_OLD_ORIGIN||'http://127.0.0.1:8526';
@@ -10,7 +10,7 @@ const ready=async frame=>{
  await frame.locator('canvas').focus();
 };
 (async()=>{
- const browser=await chromium.launch({channel:'chrome',args:['--enable-gpu','--use-angle=d3d11']});
+ const browser=await launchBrowser({channel:'chrome',args:['--enable-gpu','--use-angle=d3d11']});
  try{
   const legacy=await browser.newPage({viewport:{width:390,height:740}});
   await legacy.goto(old);await ready(legacy);await legacy.waitForTimeout(500);

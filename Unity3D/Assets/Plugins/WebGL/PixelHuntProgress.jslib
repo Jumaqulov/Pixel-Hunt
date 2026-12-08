@@ -1,4 +1,11 @@
 mergeInto(LibraryManager.library, {
+    PixelHunt_InitialLanguage: function () {
+        var code = document.documentElement.lang;
+        return code === 'uz' ? 1 : code === 'ru' ? 2 : 0;
+    },
+    PixelHunt_SetLanguage: function (code) {
+        if (window.pixelHuntLanguage) window.pixelHuntLanguage(UTF8ToString(code));
+    },
     PixelHunt_ReadProgress: function (key) {
         try {
             var json = window.localStorage.getItem(UTF8ToString(key));

@@ -11,7 +11,16 @@ namespace MosaicBurrow
         private int Height => Level.Rows.Length;
         private float Cell => Mathf.Min(8.46f/Width,10.34f/Height);
         // Leave the outside route clear of the raised rail on the dense pictures.
-        private float FrameMargin => Mathf.Max(.53f,Cell*.88f);
+        private float FrameMargin => Mathf.Max(.59f,Cell*.69f);
+        private Transform ground;
+        // Only stretch the visible approach. Route lengths and saved travel times
+        // remain in board coordinates, including on a mid-trip restore.
+        private float ApproachSpace => Mathf.Clamp(Height*Cell*.5f-4.12f,0,1.12f);
+        private Vector3 DisplayPosition(Vector3 point)
+        {
+            point.z+=ApproachSpace*Mathf.InverseLerp(Height*Cell*.5f,GladeArt.Portal.z,point.z);
+            return point;
+        }
         private GladeArt art;
         private Material trim,inset,bed;
         private bool initialized;
@@ -32,7 +41,7 @@ namespace MosaicBurrow
         internal int HintDepth {get; private set;}
         internal int HintLane {get; private set;}=-1;
         private float hintUntil;
-        private string message;
+        private System.Func<string> message;
         private float messageUntil;
         internal bool SlotWorking(ColorTray.Slot slot) => ColorTray.IsWorking(slot,navigation);
         internal bool Working => workers.Count!=0 || pending.Count!=0 || Tray.Working(navigation);
@@ -102,7 +111,8 @@ namespace MosaicBurrow
             }
             art = new GladeArt(worldShader);
             art.SetLighting(transform);
-            art.CreateEnvironment(transform);
+            ground=GladeArt.Node("Maple and burrow",transform,Vector3.zero).transform;
+            art.CreateEnvironment(ground);
             trim=art.Material("Enamel aqua","#82D9F2",.45f);
             inset=art.Material("Rail shadow","#589CAD",.23f);
             bed=art.Material("Warm bead well","#F4D6AA",.16f);
@@ -126,6 +136,7 @@ namespace MosaicBurrow
             antPaint[6] = art.Material("Eye glints", "#FFFFFF", 0.67f);
             antPaint[7] = art.Material("Gold antenna tips", "#F99535", 0.53f);
 
+            Words.Load();
             LoadCampaign();
             LoadSettings();
             SetupSound();
@@ -137,14 +148,18 @@ namespace MosaicBurrow
 
         private void CreateTray(GladeArt art)
         {
+            // Set the view before the batch strips faces hidden from this camera.
+            cameraPitch=Application.absoluteURL.Contains("view=overhead") ? 86f :
+                Mathf.Lerp(72f,57f,Mathf.InverseLerp(8.6f,10.34f,Height*Cell));
+            gladeCamera.transform.rotation=Quaternion.Euler(cameraPitch,180,0);
             board = GladeArt.Node("Maple picture loom", transform, new(0,.015f,0)).transform;
             float w = Width*Cell, h = Height*Cell;
             beadIds=new int[Height,Width];tileColors=new int[Height,Width];
             navigation=new MosaicRoutes(Width,Height,CrewNames.Length);
             float extra=2*(FrameMargin-.36f);
             art.Box("Bead well",board,new(0,.016f,0),new(w+.11f,.068f,h+.11f),.024f,bed,false);
-            GladeArt.Shape("Frame undercut",board,GladeArt.FrameRail(w+extra,h+extra,.148f,.074f),inset,new(0,.055f,0),Vector3.one);
-            GladeArt.Shape("Curved enamel frame",board,GladeArt.FrameRail(w+extra,h+extra,.136f,.09f),trim,new(0,.11f,0),Vector3.one);
+            GladeArt.Shape("Frame undercut",board,GladeArt.FrameRail(w+extra,h+extra,.117f,.064f),inset,new(0,.055f,0),Vector3.one);
+            GladeArt.Shape("Curved enamel frame",board,GladeArt.FrameRail(w+extra,h+extra,.105f,.075f),trim,new(0,.11f,0),Vector3.one);
             tileMesh=GladeArt.RoundedBox(new Vector3(Cell*.963f,.12f,Cell*.963f),Mathf.Min(.052f,Cell*.13f),2);
             tileRoot=GladeArt.Node("Individual mosaic pieces",board,Vector3.zero).transform;
             var groups = new List<Vector3>[CrewNames.Length];
@@ -165,8 +180,6 @@ namespace MosaicBurrow
         {
             gladeCamera = GladeArt.Node("Glade camera", transform, new(0, 16.6f, 9.4f)).AddComponent<Camera>();
             gladeCamera.orthographic = true;
-            cameraPitch=Application.absoluteURL.Contains("view=overhead") ? 86f : 72f;
-            gladeCamera.transform.rotation=Quaternion.Euler(cameraPitch,180,0);
             gladeCamera.backgroundColor = new Color(0.56f, 0.78f, 0.93f);
             gladeCamera.clearFlags = CameraClearFlags.SolidColor;
             gladeCamera.allowHDR = false;
@@ -180,9 +193,10 @@ namespace MosaicBurrow
             viewportWidth = Screen.width;
             viewportHeight = Screen.height;
             Layout = new BurrowLayout(viewportWidth, viewportHeight, Level);
+            ground.localPosition=Vector3.forward*ApproachSpace;
             Rect stage=Layout.Stage;
             float top=-Height*Cell*.5f-FrameMargin-.19f;
-            float bottom=GladeArt.Portal.z+.46f;
+            float bottom=GladeArt.Portal.z+ApproachSpace+.83f;
             // Both views share the same physical playfield and paths. Fit the projected
             // top of the rail and bottom of the entrance between the HUD and the seats.
             float sin=Mathf.Sin(cameraPitch*Mathf.Deg2Rad),cos=Mathf.Cos(cameraPitch*Mathf.Deg2Rad);
@@ -232,11 +246,11 @@ namespace MosaicBurrow
         {
             var card=Tray?.Peek(lane,depth);
             if(card==null || OverlayOpen)return;
-            if(QueueBlocked(lane,depth)){Notify("Avval shu ustunning oldingi kartasini yuboring.");return;}
+            if(QueueBlocked(lane,depth)){Notify(()=>Words.FrontFirst);return;}
             if(Tray.FreeSlot<0){ShowHint();return;}
             if(!Usable(lane,depth))
             {
-                Notify("Bu rangga ochiq yo'l yo'q. Boshqa rangni tanlang.");return;
+                Notify(()=>Words.Blocked);return;
             }
             string before=CaptureBeforeMove();
             if(!Tray.TryPlace(lane,depth,navigation,out int seat,out var first))return;
@@ -252,11 +266,11 @@ namespace MosaicBurrow
             bool filled=Tray.Slots[index]!=null;
             BeforeRecall(index);
             Tray.TapSlot(index);
-            if(filled){HintLane=-1;Notify("Qolgan piksellar kartaga qaytarildi.");}
+            if(filled){HintLane=-1;Notify(()=>Words.Returned);}
             AfterRecall(index);
             Save();
         }
-        private void Notify(string text){message=text;messageUntil=Time.unscaledTime+2.5f;}
+        private void Notify(System.Func<string> text){message=text;messageUntil=Time.unscaledTime+2.5f;}
 
         private Vector3 BoardCell(int row, int column, float height) =>
             new((Width * 0.5f - column - 0.5f) * Cell, height, (row - Height * 0.5f + 0.5f) * Cell);

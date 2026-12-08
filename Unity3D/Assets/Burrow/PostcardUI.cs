@@ -10,7 +10,7 @@ namespace MosaicBurrow
             Aqua = Hex("#84DDE0"), Coral = Hex("#EF686F"), Plum = Hex("#7D688E"),
             Light = Hex("#FFFFF7"), Shadow = new Color(.28f,.15f,.15f,.23f);
         private static GUIStyle title, body;
-        private static Texture2D wood, padlock;
+        private static Texture2D wood, padlock, sheen;
         private static Texture2D[] pictures;
         private static int selected = -1;
         internal static bool DetailOpen => selected>=0;
@@ -28,8 +28,8 @@ namespace MosaicBurrow
 
         private static void Init()
         {
-            title = new GUIStyle { font = Resources.Load<Font>("LilitaOne-Regular"), clipping = TextClipping.Clip };
-            body = new GUIStyle { font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"),
+            title = new GUIStyle { clipping = TextClipping.Clip };
+            body = new GUIStyle {
                 fontStyle = FontStyle.Bold, clipping = TextClipping.Clip };
             wood = Resources.Load<Texture2D>("Maple");
             padlock = Resources.Load<Texture2D>("TrayArt/lock");
@@ -39,6 +39,8 @@ namespace MosaicBurrow
         internal static void Draw(BurrowGame game, BurrowLayout layout)
         {
             if (title == null) Init();
+            title.font=Words.Display;
+            Words.Body(body);
             Rect viewport = new Rect(0, 0, layout.Width, layout.Height);
             if (Event.current.type == EventType.Repaint)
             {
@@ -58,7 +60,7 @@ namespace MosaicBurrow
                 for (int i=0; i<LevelCatalog.All.Length; i++) if (game.Collected(i)) count++;
                 if(game.CollectionOpen)
                     Text(new Rect(19,7,140,32), Application.productName, 22, Ink, TextAnchor.MiddleLeft);
-                Text(new Rect(159,9,181,29), count + " / " + LevelCatalog.All.Length + " otkritka", 14, Cocoa,
+                Text(new Rect(159,9,181,29), Words.Postcards(count,LevelCatalog.All.Length), 14, Cocoa,
                     TextAnchor.MiddleRight, true);
                 if (game.CollectionOpen)
                 {
@@ -73,7 +75,7 @@ namespace MosaicBurrow
                     Complete(game, count);
                 }
                 if (game.SaveFailed)
-                    Text(new Rect(5,641,350,25), "Bu qurilmada natija saqlanmadi.", 14, Ink, TextAnchor.MiddleCenter, true);
+                    Text(new Rect(5,641,350,25), Words.DeviceError, 14, Ink, TextAnchor.MiddleCenter, true);
             }
             finally { GUI.matrix = prior; }
         }
@@ -81,26 +83,26 @@ namespace MosaicBurrow
         private static void Complete(BurrowGame game, int count)
         {
             bool last = game.NextMissing < 0;
-            Heading(count == LevelCatalog.All.Length ? "Kolleksiya to'ldi!" : "Rasm tayyor!",
-                "Otkritka kolleksiyangizga qo'shildi.");
-            LargeCard(game.LevelIndex);
-            if (Button(new Rect(32,512,296,53), last ? "Kolleksiyani ochish" : "Keyingi rasm", Aqua, 23))
+            Heading(count == LevelCatalog.All.Length ? Words.AlbumFull : Words.Complete,
+                Words.Added);
+            LargeCard(game.LevelIndex, game.PostcardSweep);
+            if (Button(new Rect(32,512,296,53), last ? Words.OpenAlbum : Words.Next, Aqua, 23))
             {
                 if (last) game.OpenCollection();
                 else game.NextPicture();
                 return;
             }
-            if (!last && Button(new Rect(21,578,150,48), "Kolleksiya", Gold, 18))
+            if (!last && Button(new Rect(21,578,150,48), Words.Collection, Gold, 18))
             {
                 game.OpenCollection();
                 return;
             }
-            if (Button(last ? new Rect(70,578,220,48) : new Rect(189,578,150,48), "Qayta o'ynash", Paper, 18))
+            if (Button(last ? new Rect(70,578,220,48) : new Rect(189,578,150,48), Words.Replay, Paper, 18))
             {
                 game.ResetBoard();
                 return;
             }
-            if (Button(new Rect(14,4,144,44), "Bosh menyu", Paper, 18))game.GoHome();
+            if (Button(new Rect(14,4,144,44), Words.Home, Paper, 18))game.GoHome();
         }
 
         private static void Heading(string main, string sub)
@@ -111,7 +113,7 @@ namespace MosaicBurrow
 
         private static void Album(BurrowGame game, int count)
         {
-            Heading("Kolleksiya", count == 0 ? "Birinchi rasmni tugatib, otkritka oling." : "Kattalashtirish uchun otkritkani bosing.");
+            Heading(Words.Collection, count == 0 ? Words.EmptyAlbum : Words.ViewCard);
             for (int i=0; i<LevelCatalog.All.Length; i++)
             {
                 bool single = i==LevelCatalog.All.Length-1 && i%2==0;
@@ -120,15 +122,15 @@ namespace MosaicBurrow
                 {
                     Rect cap=EnamelKey.Draw(r,Paper);
                     Picture(i, new Rect(cap.x+10,cap.y+7,cap.width-20,57));
-                    Text(new Rect(cap.x+3,cap.y+66,cap.width-6,23), LevelCatalog.All[i].Name, 17, Ink);
+                    Text(new Rect(cap.x+3,cap.y+66,cap.width-6,23), Words.PictureName(i), 17, Ink);
                     if (MenuKeys.Button(r)) selected=i;
                 }
                 else if (game.CanStartPicture(i))
                 {
                     Frame(r);
-                    Text(new Rect(r.x,r.y+10,r.width,18), (i+1)+"-rasm", 13, Cocoa);
-                    Text(new Rect(r.x+3,r.y+27,r.width-6,19), LevelCatalog.All[i].Name, 17, Ink);
-                    if (Button(new Rect(r.x+12,r.y+49,r.width-24,44),"O'ynash",Aqua,18))
+                    Text(new Rect(r.x,r.y+10,r.width,18), Words.Picture(i+1), 13, Cocoa);
+                    Text(new Rect(r.x+3,r.y+27,r.width-6,19), Words.PictureName(i), 17, Ink);
+                    if (Button(new Rect(r.x+12,r.y+49,r.width-24,44),Words.Play,Aqua,18))
                     {
                         game.StartPicture(i);
                         return;
@@ -141,36 +143,65 @@ namespace MosaicBurrow
                     Box(new Rect(r.center.x-23,r.center.y-39,46,46), Hex("#F6DAB3"), 23);
                     if (Event.current.type == EventType.Repaint && padlock != null)
                         GUI.DrawTexture(new Rect(r.center.x-13,r.center.y-32,26,31),padlock);
-                    Text(new Rect(r.x,r.center.y+14,r.width,24), (i+1)+"-rasm", 18, Cocoa);
+                    Text(new Rect(r.x,r.center.y+14,r.width,24), Words.Picture(i+1), 18, Cocoa);
                 }
             }
-            if (Button(new Rect(47,573,266,54), "Orqaga", Aqua, 22)) { selected=-1; game.CloseCollection(); }
+            if (Button(new Rect(47,573,266,54), Words.Back, Aqua, 22)) { selected=-1; game.CloseCollection(); }
         }
 
         private static void Detail(BurrowGame game, int index)
         {
-            Heading("Kolleksiya", (index+1)+"-rasm");
+            Heading(Words.Collection, Words.Picture(index+1));
             LargeCard(index);
-            if (game.CanStartPicture(index) && Button(new Rect(47,512,266,47),"Qayta o'ynash",Gold,19))
+            if (game.CanStartPicture(index) && Button(new Rect(47,512,266,47),Words.Replay,Gold,19))
             {
                 selected=-1;
                 game.StartPicture(index);
                 return;
             }
-            if (Button(new Rect(47,573,266,54), "Kolleksiyaga qaytish", Aqua, 20)) selected=-1;
+            if (Button(new Rect(47,573,266,54), Words.BackToAlbum, Aqua, 20)) selected=-1;
         }
 
-        private static void LargeCard(int index)
+        private static void LargeCard(int index, float sweep = 1f)
         {
             Rect card = new Rect(31,128,298,361);
             Frame(card);
             Picture(index, new Rect(47,149,266,257));
+            if (Event.current.type == EventType.Repaint && sweep >= 0 && sweep < 1)
+                DrawSheen(card, sweep);
             Box(new Rect(48,421,264,1), Hex("#E4D6BA"));
-            Text(new Rect(48,426,216,37), LevelCatalog.All[index].Name, 24, Ink, TextAnchor.MiddleLeft);
+            Text(new Rect(48,426,216,37), Words.PictureName(index), 24, Ink, TextAnchor.MiddleLeft);
             Text(new Rect(48,457,210,19), "PixelHunt", 13, Cocoa, TextAnchor.MiddleLeft, true);
             Box(new Rect(268,431,43,43), Plum, 22);
             Box(new Rect(270,433,39,39), Paper, 20);
             Text(new Rect(270,433,39,39), (index+1).ToString("00"), 19, Plum);
+        }
+
+        private static void DrawSheen(Rect card, float phase)
+        {
+            // Slide the UVs of one soft ivory reflection. Transparent clamped
+            // edges keep the draw inside the paper, below the caption and seal.
+            if (sheen == null)
+            {
+                const int size = 160;
+                sheen = new Texture2D(size, size, TextureFormat.RGBA32, false)
+                    { name="Postcard sheen", wrapMode=TextureWrapMode.Clamp, filterMode=FilterMode.Bilinear };
+                var pixels = new Color32[size*size];
+                for (int y=0; y<size; y++)
+                for (int x=0; x<size; x++)
+                {
+                    float d = (x - .44f*y) / (size-1) - .28f;
+                    Color tint = Light;
+                    tint.a = .25f * Mathf.SmoothStep(1,0,Mathf.Abs(d)/.18f)
+                           + .14f * Mathf.SmoothStep(1,0,Mathf.Abs(d)/.047f)
+                           + .10f * Mathf.SmoothStep(1,0,Mathf.Abs(d+.16f)/.024f);
+                    pixels[y*size+x] = tint;
+                }
+                sheen.SetPixels32(pixels);
+                sheen.Apply(false, true);
+            }
+            Rect paper = new Rect(card.x+5,card.y+5,card.width-10,card.height-11);
+            GUI.DrawTextureWithTexCoords(paper, sheen, new Rect(Mathf.Lerp(.91f,-.91f,phase),0,1,1));
         }
 
         private static void Frame(Rect r)
@@ -230,7 +261,7 @@ namespace MosaicBurrow
         {
             if(Event.current.type!=EventType.Repaint)return;
             var style=plain ? body : title;
-            style.fontSize=size;
+            Words.Fit(style,text,size,r.width-4);
             style.alignment=anchor;
             style.normal.textColor=c;
             GUI.Label(r,text,style);

@@ -10,7 +10,7 @@ namespace MosaicBurrow
         internal readonly Rect Stage, Panel;
         internal readonly int Rows;
         private readonly float seatHeight, rowHeight;
-        private const float GuidanceHeight=33, ToolHeight=58;
+        private const float GuidanceHeight=39, ToolHeight=64;
 
         internal BurrowLayout(int w,int h) : this(w,h,null) {}
 
@@ -34,7 +34,7 @@ namespace MosaicBurrow
             seatHeight=columns<=3?52:44;
             rowHeight=columns<=3 && Rows<4?57:42;
             float panelHeight=seatHeight+GuidanceHeight+Rows*rowHeight+ToolHeight;
-            Header=top+64;
+            Header=top+48;
             float left=(Width-col)/2;
             Panel=new Rect(left,top+total-panelHeight,col,panelHeight);
             Stage=new Rect(left,Header,col,Panel.y-Header-1);

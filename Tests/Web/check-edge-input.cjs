@@ -1,12 +1,12 @@
 /* Quick regression for the current opening board. Use a fresh browser context per run. */
-const {chromium}=require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const {launchBrowser}=require('./test-browser.cjs');
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const origin=process.env.PIXELHUNT_ORIGIN || 'http://127.0.0.1:8523';
 const out=process.env.PIXELHUNT_TEST_OUTPUT || fs.mkdtempSync(path.join(require('node:os').tmpdir(),'pixelhunt-edge-'));
 fs.mkdirSync(out,{recursive:true});
 const sleep=(page,ms)=>page.waitForTimeout(ms);
 async function run(){
- const browser=await chromium.launch({channel:'chrome',args:['--enable-gpu','--use-angle=d3d11']});
+ const browser=await launchBrowser({channel:'chrome',args:['--enable-gpu','--use-angle=d3d11']});
  try{
   const page=await browser.newPage({viewport:{width:907,height:510}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});

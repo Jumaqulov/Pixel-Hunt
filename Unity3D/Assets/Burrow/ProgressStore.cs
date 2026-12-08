@@ -21,7 +21,7 @@ namespace MosaicBurrow
         internal static string ReadSettings() => ReadValue(SettingsKey);
         internal static bool WriteSettings(string json) => WriteValue(SettingsKey, json);
 
-        private static string ReadValue(string key)
+        internal static string ReadValue(string key)
         {
             try
             {
@@ -37,7 +37,7 @@ namespace MosaicBurrow
             }
         }
 
-        private static bool WriteValue(string key, string json)
+        internal static bool WriteValue(string key, string json)
         {
             if (string.IsNullOrEmpty(json)) return false;
             try

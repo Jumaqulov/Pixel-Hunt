@@ -14,7 +14,7 @@ def badge(image, seat):
     w, h = image.size
     scale = min(w / 358, h / 692)
     x = round(w / 2 + (102 * seat - 15) * scale)
-    y = round(h - 235 * scale)
+    y = round(h - 247 * scale)
     radius = round(7.3 * scale)
 
     def row(dy):

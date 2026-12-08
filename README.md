@@ -1,8 +1,14 @@
-# PixelHunt 1.6.1
+# PixelHunt 1.8.0
 
 Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yopiq ranglarga yo‘l ochib, yettita otkritkani yig‘ing.
 
 [Ishga tushirish](#lokal-ishga-tushirish) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
+
+1.8.0 da faol slotlar yashil emal qatorida, navbat kartalari och taglikda turadi. Zich mozaikalarda uya oldidagi yo‘l kengroq ko‘rinadi. [Oldingi va yangi kadrlar](Builds/Glade/compare.html) hamda [Berry Swirl videosi](Builds/Glade/berry.mp4) lokal saqlanadi.
+
+Candy Heart’da 49-piksel uyaga kelganda otkritka ustidan bir marta jilo o‘tadi. **Kamroq animatsiya** yoqilganida rasm darhol tayyor ko‘rinadi.
+
+Bosh menyu yoki pauzadan **Sozlamalar / Settings / Настройки** oynasini oching. Yuqori qatorda **O‘zbekcha**, **English** yoki **Русский** ni tanlang. Til darhol almashadi. Birinchi tashrifda o‘yin brauzer tilini oladi. U qo‘llanmasa, inglizcha ochiladi. Qo‘lda tanlangan til shu brauzerda o‘yin natijasidan alohida saqlanadi.
 
 Kartadagi katta son sig‘imni, doira esa hozir olinadigan piksellar sonini bildiradi. Kartani yuborish uchun qisqa bosing. 450 ms yoki uzoqroq bosib tursangiz, izoh chiqadi. Qo‘yib yuborganda karta joyida qoladi. Yuborish uchun yana qisqa bosing.
 
@@ -60,7 +66,14 @@ Git’da manba, sinovlar, hisobotlar va avval qo‘shilgan media saqlanadi. Yang
 | [1.4.0 hisoboti](Builds/PixelHunt-1.4.0-QA.md) | Musiqa va effektlar, 3D tugmalardan oldingi `Builds/Release-1.4.0/PixelHunt-Web.zip`. |
 | [1.5.0 hisoboti](Builds/PixelHunt-1.5.0-QA.md) | 3D tugmalar, yangi qoidalardan oldingi `Builds/Release-1.5.0/PixelHunt-Web.zip`. |
 | [1.6.0 hisoboti](Builds/PixelHunt-1.6.0-QA.md) | Ruby Cap, qaytarish va bekor qilish sinovlari. Eski eksport `Builds/Release-1.6.0/PixelHunt-Web.zip` ichida. |
+| [1.6.1 hisoboti](Builds/PixelHunt-1.6.1-QA.md) | Slot belgilari va kartani oldindan ko‘rish. Til tanlovi qo‘shilishidan oldingi eksport `Builds/Release-1.6.1/` ichida. |
+| [1.7.0 hisoboti](Builds/PixelHunt-1.7.0-QA.md) | Uch tildagi interfeys va til tanlash sinovlari. Eski eksport `Builds/Release-1.7.0/` ichida. |
+| [1.7.1 hisoboti](Builds/PixelHunt-1.7.1-QA.md) | Candy Heart jilosi. Avvalgi eksport, ZIP va manifest `Builds/Release-1.7.1/` ichida. |
 | Lokal `progress.md` va loyiha tashqarisidagi arxiv | Canvas va ilk Unity prototiplari, eski loglar, tiklash tartibi va fayllar ro‘yxati. |
+
+## Tarjimalar va shrift
+
+O‘yin matnlari [Words.cs](Unity3D/Assets/Burrow/Words.cs) ichida, yuklanish va brauzer ko‘rsatmalari [WebGL shablonida](Unity3D/Assets/WebGLTemplates/MosaicBurrow/index.html). Ruscha matn va til tugmalari uchun [Nunito](https://github.com/google/fonts/tree/main/ofl/nunito) shriftining 900 vazni ishlatiladi. [OFL litsenziyasi](Unity3D/Assets/WebGLTemplates/MosaicBurrow/Licenses/Nunito-OFL.txt) WebGL paketiga kiradi. [Til sinovi](Tests/Web/check-languages.cjs) uchun Chrome va Playwright kerak.
 
 ## 2026-12-07 inventari
 

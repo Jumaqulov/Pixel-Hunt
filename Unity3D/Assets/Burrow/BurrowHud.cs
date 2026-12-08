@@ -21,9 +21,9 @@ namespace MosaicBurrow
 
         private static Color Hex(string s){ColorUtility.TryParseHtmlString(s,out var c);return c;}
         private static readonly Color Ink=Hex("#513441"), Cream=Hex("#FFF2D7"), Wood=Hex("#795135"),
-            Lavender=Hex("#8F79AB"), Deep=Hex("#604E75"), Slot=Hex("#E6C9A5"), Glow=Hex("#FFDF49"),
+            Rail=Hex("#325854"), SeaGlass=Hex("#7FA99A"), Deep=Hex("#51445F"), Slot=Hex("#E5CEAC"), Glow=Hex("#FFDF49"),
             GoldEdge=Hex("#A75A1A"), Aqua=Hex("#247984"), Rim=Hex("#BE976D"), Red=Hex("#9B3335"),
-            PaleAqua=Hex("#D2EEE1"), PalePurple=Hex("#B5A1CB"), Green=Hex("#318465");
+            PaleAqua=Hex("#AEE1CF"), Paper=Hex("#FFF0CF"), Green=Hex("#318465");
 
         private void Awake()
         {
@@ -84,9 +84,11 @@ namespace MosaicBurrow
             if(game.Tray==null)return;
             if(display==null)
             {
-                display=new GUIStyle{font=Resources.Load<Font>("LilitaOne-Regular"),clipping=TextClipping.Clip};
-                small=new GUIStyle{font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"),fontStyle=FontStyle.Bold,clipping=TextClipping.Clip};
+                display=new GUIStyle{clipping=TextClipping.Clip};
+                small=new GUIStyle{clipping=TextClipping.Clip};
             }
+            display.font=Words.Display;
+            Words.Body(small);
             var e=Event.current;
             if(e.type==EventType.KeyDown && (e.keyCode==KeyCode.Escape || e.keyCode==KeyCode.P))
             {
@@ -134,30 +136,30 @@ namespace MosaicBurrow
 
         private void Header(BurrowLayout l)
         {
-            Rect p=l.Panel;float y=l.Header-46;
-            Rect pause=new(p.x+2,l.Header-64,108,60);
-            Rect key=EnamelKey.Draw(Inset(pause,4,6),PalePurple,pause,false,!game.OverlayOpen);
+            Rect p=l.Panel;float y=l.Header-48;
+            Rect pause=new(p.x+2,y,108,48);
+            Rect key=EnamelKey.Draw(Inset(pause,4,5),Paper,pause,false,!game.OverlayOpen);
             for(int i=0;i<2;i++)Box(new(key.x+13+i*8,key.center.y-8,5,16),Ink,2);
-            Label(new(key.x+29,key.y,65,key.height),"Pauza",19,Ink);
+            Label(new(key.x+29,key.y,65,key.height),Words.Pause,19,Ink);
             if(Tap(pause))game.OpenPause();
-            Rect undo=new(p.center.x-61,l.Header-64,122,60);
+            Rect undo=new(p.center.x-61,y,122,48);
             bool canUndo=game.CanUndo && !game.OverlayOpen;
-            Rect undoFace=EnamelKey.Draw(Inset(undo,3,6),canUndo?PaleAqua:Slot,undo,false,canUndo);
+            Rect undoFace=EnamelKey.Draw(Inset(undo,5,5),canUndo?PaleAqua:Slot,undo,false,canUndo);
             Color undoInk=canUndo?Ink:Wood;
-            Label(new(undoFace.x,undoFace.y+1,undoFace.width,16),"Oxirgi yurish",13,undoInk);
-            Label(new(undoFace.x,undoFace.y+15,undoFace.width,22),"Bekor qilish",18,undoInk);
+            Label(new(undoFace.x,undoFace.y+2,undoFace.width,12),Words.LastMove,11,undoInk);
+            Label(new(undoFace.x,undoFace.y+13,undoFace.width,18),Words.Undo,17,undoInk);
             if(canUndo && Tap(undo))game.UndoMove();
-            Rect tag=new(p.xMax-108,l.Header-58,105,20);
+            Rect tag=new(p.xMax-110,y+1,107,19);
             if(game.SaveFailed)
             {
                 Box(tag,Red,8);
-                Label(tag,"Saqlanmadi",15,Cream);
+                Label(tag,Words.Unsaved,15,Cream);
             }
-            else Label(tag,(game.LevelIndex+1)+"-bosqich",16,Wood);
+            else Label(tag,Words.Level(game.LevelIndex+1),16,Wood);
             // The very same arrival that updates the quantity also lights its enamel chip.
             float pulse=Mathf.Clamp01(game.DeliveryPulse);
             float width=game.Total>=1000?108:game.Total>=100?93:79;
-            Rect counter=new(p.xMax-width-3,y+10,width,22);
+            Rect counter=new(p.xMax-width-3,y+20,width,21);
             Box(counter,Color.Lerp(Rim,GoldEdge,pulse),11);
             Box(Inset(counter,1,1),Color.Lerp(Cream,Glow,pulse),10);
             float bead=10+3*pulse;
@@ -166,7 +168,7 @@ namespace MosaicBurrow
             Box(Inset(chip,1,1),Color.Lerp(new Color(.20f,.83f,.81f),Color.white,pulse*.7f),2);
             Box(new(chip.x+2,chip.y+2,bead*.43f,1.8f),Color.white,1);
             Label(new(counter.x+19,counter.y-pulse,width-22,22),game.Progress+" / "+game.Total,15,Ink);
-            Rect track=new(p.x+6,l.Header-5,p.width-12,3);
+            Rect track=new(p.x+6,l.Header-1,p.width-12,2);
             Box(track,Rim,1.5f);
             if(game.Progress>0)Box(new(track.x,track.y,Mathf.Max(3,track.width*game.Progress/game.Total),track.height),Color.Lerp(Green,Aqua,pulse),1.5f);
         }
@@ -174,18 +176,23 @@ namespace MosaicBurrow
         private void Seats(BurrowLayout l,bool interactive)
         {
             int seats=game.Tray.Slots.Length;
+            // Recess the active row into a single strip of green enamel.
+            Rect first=l.Seat(0,seats),last=l.Seat(seats-1,seats);
+            Rect rail=Rect.MinMaxRect(first.x-1,first.y-2,last.xMax+1,last.yMax+2);
+            Box(rail,Rail,13);
+            Box(Inset(rail,1,1),SeaGlass,12);
             for(int i=0;i<seats;i++)
             {
                 Rect hit=l.Seat(i,seats),r=Inset(hit,3,2);
                 bool picked=game.Tray.Preferred==i;
-                Box(r,picked?Aqua:Rim,11);
-                Box(Inset(r,1.6f,1.6f),picked?PaleAqua:Slot,10);
+                Box(r,picked?Glow:Rail,10);
+                Box(Inset(r,1.5f,1.5f),picked?PaleAqua:Color.Lerp(Rail,SeaGlass,.38f),9);
                 var slot=game.Tray.Slots[i];
                 if(slot==null)
                 {
-                    Rect plus=new(r.center.x-15,r.center.y-15,30,30);
-                    plus=EnamelKey.Draw(plus,picked?PaleAqua:Cream,hit,false,interactive&&!game.OverlayOpen);
-                    Label(plus,"+",20,picked?Aqua:Wood);
+                    Rect plus=new(r.center.x-13,r.center.y-13,26,26);
+                    plus=EnamelKey.Draw(plus,picked?Glow:PaleAqua,hit,false,interactive&&!game.OverlayOpen);
+                    Label(plus,"+",20,Rail);
                 }
                 else
                 {
@@ -230,7 +237,7 @@ namespace MosaicBurrow
             if(full)
             {
                 Box(new(r.x,r.center.y-12,61,24),GoldEdge,8);
-                Label(new(r.x,r.center.y-12,61,24),"Joy to'la",14,Cream);
+                Label(new(r.x,r.center.y-12,61,24),Words.Full,14,Cream);
                 r.xMin+=68;
             }
             else if(pigment>=0)
@@ -241,6 +248,7 @@ namespace MosaicBurrow
                 r.xMin+=26;
             }
             string text=preview?game.CardPreview(pressedColumn,pressedRow):game.Guidance;
+            r=Inset(r,2,2);
             small.alignment=TextAnchor.MiddleCenter;small.wordWrap=true;
             small.normal.textColor=Ink;small.fontSize=14;
             var content=new GUIContent(text);
@@ -251,6 +259,9 @@ namespace MosaicBurrow
         private void Supply(BurrowLayout l,bool interactive)
         {
             int cols=game.Level.Columns;
+            Rect tray=Rect.MinMaxRect(l.Panel.x,l.Guidance.yMax-1,l.Panel.xMax,l.Tool(0).y+1);
+            Box(tray,Rim,13);
+            Box(Inset(tray,1,1),Paper,12);
             bool full=game.Tray.FreeSlot<0;
             for(int col=0;col<cols;col++)
             {
@@ -294,14 +305,13 @@ namespace MosaicBurrow
 
         private void Tools(BurrowLayout l,bool interactive)
         {
-            float edge=l.Tool(0).y+15;
-            Box(new(0,edge-2,l.Width,l.Height-edge+2),Cream,0);
-            Box(new(0,edge,l.Width,l.Height-edge),Lavender,0);
-            Box(new(0,edge+2,l.Width,2),PalePurple,0);
-            if(Tool(l.Tool(0),hint,"Yordam",pigments[5],interactive))game.ShowHint();
-            if(Tool(l.Tool(1),speed,game.Fast?"Tezlik 2×":"Tezlik 1×",pigments[8],interactive))game.ToggleSpeed();
-            if(Tool(l.Tool(2),album,"Albom",PalePurple,true))game.OpenCollection();
-            if(Tool(l.Tool(3),restart,"Qayta",pigments[3],true))game.RequestRestart();
+            float edge=l.Tool(0).y+4;
+            Box(new(l.Panel.x,edge,l.Panel.width,l.Height-edge+16),Rail,15);
+            Box(new(l.Panel.x+3,edge+1,l.Panel.width-6,2),SeaGlass,1);
+            if(Tool(l.Tool(0),hint,Words.Hint,pigments[5],interactive))game.ShowHint();
+            if(Tool(l.Tool(1),speed,Words.Speed+(game.Fast?" 2×":" 1×"),pigments[8],interactive))game.ToggleSpeed();
+            if(Tool(l.Tool(2),album,Words.Album,Paper,true))game.OpenCollection();
+            if(Tool(l.Tool(3),restart,Words.Retry,pigments[3],true))game.RequestRestart();
         }
 
         private void Retry(Rect stage)
@@ -310,17 +320,17 @@ namespace MosaicBurrow
             float height=undo?178:122;
             Rect pop=new(stage.center.x-142,stage.center.y-height/2,284,height);
             Box(pop,Deep,13);Box(Inset(pop,2,2),Cream,12);
-            Label(new(pop.x,pop.y+13,pop.width,32),"Yurish qolmadi",22,Ink);
+            Label(new(pop.x,pop.y+13,pop.width,32),Words.NoMoves,22,Ink);
             Rect button=new(pop.center.x-124,pop.y+64,248,50);
             if(undo)
             {
                 Rect cap=EnamelKey.Draw(button,PaleAqua);
-                Label(cap,"Oxirgi yurishni bekor qilish",18,Ink);
+                Label(cap,Words.UndoMove,18,Ink);
                 if(MenuKeys.Button(button)){game.UndoMove();return;}
                 button.y+=56;
             }
             Rect restartCap=EnamelKey.Draw(button,Slot);
-            Label(restartCap,"Qayta boshlash",18,Ink);
+            Label(restartCap,Words.Restart,18,Ink);
             if(MenuKeys.Button(button))game.RequestRestart();
         }
 
@@ -332,11 +342,11 @@ namespace MosaicBurrow
             Box(new(panel.x,panel.y+5,panel.width,panel.height),Deep,21);
             Box(panel,Ink,21);
             Box(Inset(panel,2,2),Cream,19);
-            Label(new(x-140,y-94,280,30),"Shu rasmni boshidan",24,Ink);
-            Label(new(x-140,y-66,280,30),"boshlaysizmi?",24,Ink);
-            if(DialogButton(new(x-132,y-24,264,56),"Davom etish",Aqua))
+            Label(new(x-140,y-94,280,30),Words.RestartTop,24,Ink);
+            Label(new(x-140,y-66,280,30),Words.RestartBottom,24,Ink);
+            if(DialogButton(new(x-132,y-24,264,56),Words.Continue,Aqua))
                 game.ResolveRestart(false);
-            else if(DialogButton(new(x-132,y+40,264,56),"Boshidan boshlash",Red))
+            else if(DialogButton(new(x-132,y+40,264,56),Words.StartOver,Red))
                 game.ResolveRestart(true);
         }
 
@@ -354,36 +364,37 @@ namespace MosaicBurrow
             Color color=pigments[pigment];
             if(face==Face.Working)Box(Inset(r,-1,-1),Aqua,9);
             if(face==Face.Waiting)Box(Inset(r,-1,-1),GoldEdge,9);
-            if(face==Face.Closed)color=Color.Lerp(color,Deep,.32f);
+            if(face==Face.Available)Box(Inset(r,-1,-1),Green,11);
+            if(face==Face.Closed)color=Color.Lerp(color,Deep,.38f);
             if(face==Face.Full)color=Color.Lerp(color,Rim,.31f);
-            if(face==Face.Queued)color=Color.Lerp(color,Deep,.48f);
+            if(face==Face.Queued)color=Color.Lerp(color,Slot,.58f);
             r=EnamelKey.Draw(r,color,hit,false,interactive&&!game.OverlayOpen);
             if(Event.current.type!=EventType.Repaint)return r;
             bool slot=face==Face.Working || face==Face.Waiting;
             // The large, outlined number remains the capacity. Keep its ink
             // clear of the small, live target count even in a five-column tray.
-            float center=r.x+r.width*(slot ? .50f : .425f);
-            float h=Mathf.Min(r.height*.92f,r.width*(slot ? .47f : .42f)),w=h*1.5f;
+            float center=r.x+r.width*(slot ? .485f : .414f);
+            float h=Mathf.Min(r.height*.97f,r.width*(slot ? .48f : .415f)),w=h*1.5f;
             if(count>=0 && count<40)
             {
                 Rect dest=new(center-w*.5f,r.center.y-h*.52f,w,h);
                 GUI.DrawTextureWithTexCoords(dest,numbers,new Rect((count%10)*.1f,1-((count/10)+1)*.25f,.1f,.25f));
             }
             else Label(new(center-r.width*.18f,r.y,r.width*.36f,r.height),count.ToString(),19,Ink);
-            float mark=Mathf.Min(r.height*.47f,r.width*(slot ? .25f : .21f));
-            float mx=r.x+r.width*(slot ? .158f : .12f);
+            float mark=Mathf.Min(r.height*.47f,r.width*(slot ? .225f : .192f));
+            float mx=r.x+r.width*(slot ? .15f : .115f);
             float my=slot && !recall?r.center.y:r.y+r.height*.74f;
             DrawMark(new(mx-mark/2,my-mark/2,mark,mark),pigment);
             if(slot)SlotBadge(r,face==Face.Working);
             else
             {
-                float side=Mathf.Min(r.height*.79f,r.width*.326f);
-                Rect live=new(r.x+r.width*.795f-side/2,r.center.y-side/2,side,side);
+                float side=Mathf.Min(r.height*.78f,r.width*.331f);
+                Rect live=new(r.x+r.width*.798f-side/2,r.center.y-side/2,side,side);
                 Box(live,Cream,side/2);
-                Box(Inset(live,1,1),open==0?Deep:Aqua,side/2-1);
+                Box(Inset(live,1,1),open==0?Deep:Rail,side/2-1);
                 Label(new(live.x-1,live.y-1,side+2,side+2),open.ToString(),
                     Mathf.Clamp(Mathf.RoundToInt(side*.71f),13,20),Color.white);
-                float d=Mathf.Min(r.height*.48f,r.width*.22f);
+                float d=Mathf.Min(r.height*.50f,r.width*.225f);
                 Rect badge=new(mx-d/2,r.y+r.height*.25f-d/2,d,d);
                 if(face==Face.Queued)
                 {
@@ -443,9 +454,10 @@ namespace MosaicBurrow
 
         private bool Tool(Rect hit,Texture2D icon,string text,Color color,bool enabled)
         {
-            Rect cap=EnamelKey.Draw(Inset(hit,2.5f,2),enabled?color:Slot,hit,false,enabled&&!game.OverlayOpen);
+            Rect face=Inset(hit,3,3);face.yMin+=5;
+            Rect cap=EnamelKey.Draw(face,enabled?color:Slot,hit,false,enabled&&!game.OverlayOpen);
             if(Event.current.type==EventType.Repaint)GUI.DrawTexture(new Rect(cap.center.x-13,cap.y+1,26,27),icon);
-            Label(new(cap.x,cap.yMax-19,cap.width,17),text,14,Ink);
+            Label(new(cap.x+2,cap.yMax-18,cap.width-4,17),text,15,Ink);
             return enabled && Tap(hit);
         }
 
@@ -454,7 +466,8 @@ namespace MosaicBurrow
         private void Label(Rect r,string text,int size,Color c,TextAnchor alignment=TextAnchor.MiddleCenter)
         {
             if(Event.current.type!=EventType.Repaint)return;
-            display.fontSize=size;display.alignment=alignment;display.normal.textColor=c;
+            if(text.Length>3)Words.Fit(display,text,size,r.width-2);else display.fontSize=size;
+            display.alignment=alignment;display.normal.textColor=c;
             GUI.Label(r,text,display);
         }
         private static void Box(Rect r,Color c,float corner)

@@ -37,6 +37,8 @@ namespace MosaicBurrow
             // the board directly, so only explicit menus own this timer.
             if (page != Page.Board || dialog != Dialog.None)
             {
+                // Leaving the result screen consumes even an unfinished sweep.
+                postcardStart = double.NegativeInfinity;
                 // Preserve the first timestamp through nested dialogs.
                 pausedAt ??= Time.unscaledTime;
                 return;

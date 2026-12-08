@@ -1,6 +1,6 @@
 // Release-player acceptance. Seed only the starting checkpoint. All moves use the canvas.
 // node Tests/Web/check-rules.cjs [rocket|daisy|ruby|stuck|queued] [390|907]
-const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
+const {withChrome}=require('./test-browser.cjs');
 const fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
 const enter=require('./enter-game.cjs'),key='pixelhunt.progress.v1';
 const out=process.env.PIXELHUNT_TEST_OUTPUT||require('os').tmpdir();
@@ -59,7 +59,7 @@ async function run(browser,name,width){
  const tap=async(x,y)=>{if(touch)await p.touchscreen.tap(x,y);else await p.mouse.click(x,y);await wait(145)};
  const s=height/692,cx=width/2,col=Math.min(width/s-8,692*.525),big=name==='rocket';
  const tool=i=>tap(cx+(i-1.5)*col*s/4,height-29*s);
- const point=(i,j=0)=>[cx+(i-(big?2:1))*Math.min(111,(col-6)/(big?5:3))*s,height-(58+((big?4:2)-j-.5)*(big?42:57))*s];
+ const point=(i,j=0)=>[cx+(i-(big?2:1))*Math.min(111,(col-6)/(big?5:3))*s,height-(64+((big?4:2)-j-.5)*(big?42:57))*s];
  const card=(...a)=>tap(...point(...a)),undo=()=>tap(cx,30*s);
  const overlay=(x,y)=>{const z=Math.min(width/360,height/680);return tap(cx+(x-180)*z,height/2+(y-340)*z)};
  const press=async k=>{await p.keyboard.press(k,{delay:70});await wait(135)};
@@ -123,7 +123,7 @@ async function run(browser,name,width){
    const a=await read();assert.equal(a.cards.filter(c=>c.seat>=0).length,3);
    assert.ok(a.cards.some(c=>c.order===14&&c.seat===2));
    await tool(0);await shot('return');
-   await tap(cx+102*s,height-281*s);await shot('shift');
+   await tap(cx+102*s,height-293*s);await shot('shift');
    const b=await read();assert.equal(b.cards.filter(c=>c.lane===4&&c.seat<0)[2].order,8);
    await card(4,2);await active(8);await until(v=>v.delivered.length>a.delivered.length);
    await shot('resumed');
@@ -172,7 +172,7 @@ async function run(browser,name,width){
   if(name==='stuck'){
    const a=await read();assert.equal(a.delivered.length,73);
    await card(0);await until(v=>v.delivered.length===74);await shot('undo');
-   const middle=(64+692-52-33-114-58-1)/2;
+   const middle=(48+692-52-39-114-64-1)/2;
    await tap(cx,middle*s);await until(v=>v.undoUsed,3000);exact(await read(),a);
    await card(0);await until(v=>v.delivered.length===74);await shot('spent');
    await tap(cx,(middle+28)*s);await tap(cx,height/2+68*s);
@@ -182,11 +182,10 @@ async function run(browser,name,width){
  }catch(e){await shot('failure').catch(()=>{});console.error(errors);throw e}
  finally{await p.context().close()}
 }
-(async()=>{
- const b=await chromium.launch({channel:'chrome',args:['--enable-gpu','--use-angle=d3d11']});
- try{
-  for(const name of process.argv[2]?[process.argv[2]]:['rocket','daisy','ruby','stuck','queued'])
-   for(const w of process.argv[3]?[+process.argv[3]]:[390,907])await run(b,name,w);
- }finally{await b.close()}
-})().catch(e=>{console.error(e);process.exitCode=1});
-
+async function suite(browser,filter,width){
+ for(const name of filter?[filter]:['rocket','daisy','ruby','stuck','queued'])
+  for(const w of width?[+width]:[390,907])await run(browser,name,w);
+}
+module.exports=suite;
+if(require.main===module)withChrome(browser=>suite(browser,...process.argv.slice(2)))
+ .catch(e=>{console.error(e);process.exitCode=1});

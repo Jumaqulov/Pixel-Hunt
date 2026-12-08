@@ -1,6 +1,6 @@
 // Exercise the shipped player in isolated browser profiles. The Berry fixture is a
 // real 1.1.0 save captured by time-berry.cjs. No calls into Unity's game methods.
-const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
+const {launchBrowser}=require('./test-browser.cjs');
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path');
 const origin=process.env.PIXELHUNT_ORIGIN||'http://127.0.0.1:8523';
 const out=process.env.PIXELHUNT_TEST_OUTPUT||require('os').tmpdir();
@@ -117,7 +117,7 @@ async function bridgeEnd({read,until,reload,overlay,supply}){
  }
 }
 (async()=>{
- const browser=await chromium.launch({channel:'chrome',args:['--enable-gpu','--use-angle=d3d11']});
+ const browser=await launchBrowser({channel:'chrome',args:['--enable-gpu','--use-angle=d3d11']});
  try{
   for(const [w,h] of [[320,568],[390,740],[907,510]])await test(browser,w,h,daisy,'controls',controls);
   await test(browser,390,740,berry,'migration',migration);

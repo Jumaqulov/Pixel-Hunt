@@ -1,9 +1,9 @@
 // Record a short silent demonstration directly from the release canvas.
-const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
+const {launchBrowser}=require('./test-browser.cjs');
 const fs=require('fs'),path=require('path'),assert=require('assert/strict');
 const out=process.env.PIXELHUNT_BUTTON_OUTPUT||require('os').tmpdir();
 (async()=>{
- const browser=await chromium.launch({channel:'chrome',args:['--enable-gpu','--use-angle=d3d11']});
+ const browser=await launchBrowser({channel:'chrome',args:['--enable-gpu','--use-angle=d3d11']});
  try{
   const p=await browser.newPage({viewport:{width:390,height:740},hasTouch:true,isMobile:true});
   const cdp=await p.context().newCDPSession(p),wait=n=>p.waitForTimeout(n);

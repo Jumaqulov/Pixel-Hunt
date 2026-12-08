@@ -1,6 +1,6 @@
 // Observe the actual Web Audio signal after Unity's gain controls. The analyser
 // is a parallel tap, with no changes to the original destination or game clock.
-const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
+const {launchBrowser}=require('./test-browser.cjs');
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const origin=process.env.PIXELHUNT_ORIGIN||'http://127.0.0.1:8523';
 const out=process.env.PIXELHUNT_TEST_OUTPUT||require('os').tmpdir();
@@ -56,18 +56,18 @@ async function run(browser){
   await settings();await wait(1600);
   const music=(await log()).find(r=>r.loop);
   assert.ok(music?.duration>38 && music.peak>.001,'music did not reach the output');
-  await panel(298,164);await wait(400);
+  await panel(298,179);await wait(400);
   assert.ok((await log()).find(r=>r.loop).gain>music.gain);
-  await panel(229,164);await wait(400);
+  await panel(229,179);await wait(400);
   assert.equal((await log()).find(r=>r.loop).recent,0);
-  await panel(160,224);await wait(350);
+  await panel(160,235);await wait(350);
   assert.ok((await log()).some(r=>!r.loop&&r.peak>.001),'missing effects preview');
-  await panel(229,224);
+  await panel(229,235);
   assert.equal(await read(campaign),null);
   assert.deepEqual(await read(prefs),{version:2,fast:false,reducedMotion:false,music:-3,effects:-2});
   await reload();await settings();await wait(500);
   assert.equal((await log()).find(r=>r.loop).recent,0);
-  await panel(229,164);await wait(500);
+  await panel(229,179);await wait(500);
   assert.equal((await read(prefs)).music,3);
   assert.ok((await log()).find(r=>r.loop).peak>.001);
   await panel(180,378);await play();await card();
@@ -99,7 +99,7 @@ async function run(browser){
   console.log('Final lift, delivery and postcard output peaks',fx.map(r=>r.peak.toFixed(4)));
   await reload();await settings();await wait(400);
   assert.ok((await log()).every(r=>r.duration>38 || r.peak===0),'completed board replayed its jingle');
-  await panel(229,164);
+  await panel(229,179);
   await p.waitForFunction(()=>window.soundLog.some(r=>r.loop&&r.clock>r.duration+1&&r.recent>.002),
    null,{timeout:55000});
   console.log('Music still audible after the loop boundary');
@@ -110,6 +110,6 @@ async function run(browser){
  }finally{await p.close()}
 }
 (async()=>{
- const browser=await chromium.launch({channel:'chrome',args:['--enable-gpu','--use-angle=d3d11','--autoplay-policy=user-gesture-required']});
+ const browser=await launchBrowser({channel:'chrome',args:['--enable-gpu','--use-angle=d3d11','--autoplay-policy=user-gesture-required']});
  try{await run(browser)}finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -27,6 +27,7 @@ sources = {p.relative_to(unity).as_posix(): sha(p.read_bytes())
            for folder in ('Assets', 'Packages', 'ProjectSettings')
            for p in sorted((unity / folder).rglob('*')) if p.is_file()}
 assert 'index.html' in files and 'Licenses/LilitaOne-OFL.txt' in files
+assert 'Licenses/Nunito-OFL.txt' in files
 if args.url:
     for name, file in files.items():
         with urllib.request.urlopen(args.url.rstrip('/')+'/'+name, timeout=10) as response:

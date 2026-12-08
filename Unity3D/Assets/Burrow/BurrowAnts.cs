@@ -4,11 +4,19 @@ namespace MosaicBurrow
 {
     public sealed partial class BurrowGame
     {
-        // At phone scale this gives a roughly 16 px worker on Berry and 35 px on Candy.
-        private float AntScale => .51f * Mathf.Pow(Cell / .235f, .33f);
+        // Dense pictures need a readable worker even when a bead is only a few pixels wide.
+        private float AntScale => .68f * Mathf.Pow(Cell / .235f, .19f);
         private float lastDelivery = -10f;
         internal float DeliveryPulse => 1f - Mathf.SmoothStep(0, 1, (waveTime - lastDelivery) / .38f);
-        private void ResetDeliveryPulse() => lastDelivery = -10f;
+        // The board clock stops on completion. Only a live delivery starts this
+        // short presentation timer, which is deliberately absent from saves.
+        private double postcardStart = double.NegativeInfinity;
+        internal float PostcardSweep => (float)((Time.unscaledTimeAsDouble - postcardStart) / .32);
+        private void ResetDeliveryPulse()
+        {
+            lastDelivery = -10f;
+            postcardStart = double.NegativeInfinity;
+        }
 
         private void AttachCargo(Worker worker)
         {
@@ -24,9 +32,9 @@ namespace MosaicBurrow
             // Double lip keeps even cream and cocoa visible against the shell and the mosaic.
             // Both layers follow the actual carried mesh, including after a checkpoint restore.
             worker.Actor.Rim=GladeArt.Shape("Cargo edge",tile.transform,tileMesh,antPaint[5],
-                new Vector3(0,-.021f,0),new Vector3(1.26f,.40f,1.26f),false);
+                new Vector3(0,-.021f,0),new Vector3(1.31f,.40f,1.31f),false);
             GladeArt.Shape("Ivory lip",worker.Actor.Rim.transform,tileMesh,antPaint[6],
-                new Vector3(0,.074f,0),new Vector3(.904f,.93f,.904f),false);
+                new Vector3(0,.074f,0),new Vector3(.886f,.93f,.886f),false);
             worker.Actor.Rim.SetActive(false);
         }
 
@@ -47,7 +55,13 @@ namespace MosaicBurrow
                 Tray.Arrive(worker.Slot);
                 delivered.Add(worker.Delivery.Row*Width+worker.Delivery.Column);
                 Progress=delivered.Count;dirty=true;
-                if(Cleared)collectedMask|=1<<LevelIndex;
+                if(Cleared)
+                {
+                    collectedMask|=1<<LevelIndex;
+                    // Candy Heart reaches Cleared on delivery 49, including on replay.
+                    if(LevelIndex==0 && !restoring && !ReducedMotion)
+                        postcardStart=Time.unscaledTimeAsDouble;
+                }
                 if(!restoring)SoundBead(true);
                 lastDelivery=waveTime;
                 if (!ReducedMotion) Pop(picturePaint[worker.Pigment]);
@@ -77,11 +91,11 @@ namespace MosaicBurrow
 
             // Keep incoming and returning ants to opposite halves of the same walkable lane.
             float nearNest=1-Mathf.SmoothStep(0,1,distance/1.25f);
-            float lane=Mathf.Lerp(Mathf.Min(Cell*.24f,scale*.30f),scale*.48f,nearNest)*emerge*(1-reach);
+            float lane=Mathf.Lerp(Mathf.Min(Cell*.34f,scale*.30f),scale*.57f,nearNest)*emerge*(1-reach);
             position+=Vector3.Cross(Vector3.up,outward)*lane*(1-2*pivot);
             position+=look*reach*Mathf.Max(0,Cell*.68f-scale*.28f);
             Transform actor=worker.Actor.Object.transform;
-            actor.position=position;
+            actor.position=DisplayPosition(position);
             actor.localScale=Vector3.one*(scale*emerge);
             actor.rotation=facing;
             worker.Actor.Pose.localRotation=ReducedMotion ? Quaternion.identity :
@@ -102,15 +116,16 @@ namespace MosaicBurrow
                 float height=.66f+bob;
                 Vector3 view=gladeCamera.transform.forward;
                 Vector3 parallax=-Vector3.ProjectOnPlane(view,Vector3.up)/Mathf.Max(.5f,-view.y);
-                Vector3 mount=actor.TransformPoint(new Vector3(.08f,height,-.41f))
+                Vector3 mount=actor.TransformPoint(new Vector3(.04f,height,-.49f))
                     + parallax*((height-.34f)*scale*emerge);
                 cargo.position=Vector3.Lerp(worker.PickupPosition,mount,lift)
                     + (Vector3.up*.52f+Vector3.back*.14f)*(bounce*scale);
                 cargo.rotation=Quaternion.Slerp(worker.PickupRotation,
                     Quaternion.Euler(-9+17*bounce,12+sway,-8-17*bounce),lift);
-                float loadWidth=Mathf.Lerp(.66f,.53f,Mathf.InverseLerp(.24f,.85f,Cell));
+                float loadWidth=Mathf.Lerp(.80f,.60f,Mathf.InverseLerp(.24f,.85f,Cell));
                 float size=Mathf.Lerp(Cell,loadWidth*scale*emerge,Mathf.Sqrt(lift))*(1+.08f*bounce);
-                cargo.localScale=Vector3.one*(size/(Cell*scale*emerge));
+                float thickness=Mathf.Lerp(1,Mathf.Min(1,Cell/.42f),lift);
+                cargo.localScale=new Vector3(1,thickness,1)*(size/(Cell*scale*emerge));
                 if(worker.Actor.Rim.activeSelf!=(lift>.18f))worker.Actor.Rim.SetActive(lift>.18f);
             }
             return false;
@@ -123,7 +138,7 @@ namespace MosaicBurrow
             ColorUtility.TryParseHtmlString(CrewColors[BerryPicture.Symbols.IndexOf(pigment)],out Color color);
             for (int part = 0; part < 4; part++)
                 shell[part] = new Material(antPaint[part])
-                    { color = Color.Lerp(color, new Color(0.13f, 0.10f, 0.18f), part * 0.29f) };
+                    { color = Color.Lerp(color, new Color(0.13f, 0.10f, 0.18f), 0.10f + part * 0.27f) };
             tintedAntPaint.Add(pigment, shell);
             return shell;
         }
@@ -222,7 +237,7 @@ namespace MosaicBurrow
                 float angle = (index+.5f)*Mathf.PI/3f;
                 Vector3 velocity = new(Mathf.Cos(angle)*1.7f,1.35f,Mathf.Sin(angle)*.92f);
                 GameObject fleck = GladeArt.Shape("Ceramic dust", transform, sparkMesh, index%3==0 ? antPaint[6] : index%3==1 ? antPaint[7] : paintColor,
-                    GladeArt.Portal + Vector3.up * .18f + velocity*.18f, Vector3.one, false);
+                    DisplayPosition(GladeArt.Portal) + Vector3.up * .18f + velocity*.18f, Vector3.one, false);
                 fleck.transform.rotation=Quaternion.Euler(0,45,0);
                 particles.Add(new Particle(fleck, velocity));
             }

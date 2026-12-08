@@ -1,7 +1,7 @@
 /* Two release builds, identical 2x input schedule. Seed only an untouched unlocked
    board. All 70 selections go through Chrome's normal mouse input. */
 const fs=require('fs'),path=require('path'),assert=require('assert/strict');
-const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
+const {launchBrowser}=require('./test-browser.cjs');
 const file=n=>fs.readFileSync(path.join(__dirname,'../../Unity3D/Assets/Burrow',n+'.cs'),'utf8');
 const palette=file('BerryPicture').match(/Symbols = "(\w+)"/)[1];
 const cells=[...file('BerryPicture').matchAll(/"([A-Z]{36})"/g)].map(m=>m[1]).join('');
@@ -11,7 +11,7 @@ const url=process.env.PIXELHUNT_ORIGIN||'http://127.0.0.1:'+(old?8524:8523);
 const out=process.env.PIXELHUNT_TEST_OUTPUT||require('os').tmpdir();
 const save=(id,v)=>fs.writeFileSync(path.join(out,name+'-'+id+'.json'),JSON.stringify(v,null,2));
 (async()=>{
- const browser=await chromium.launch({channel:'chrome',args:['--enable-gpu','--use-angle=d3d11','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
+ const browser=await launchBrowser({channel:'chrome',args:['--enable-gpu','--use-angle=d3d11','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
  const p=await browser.newPage({viewport:{width:907,height:510}}),errors=[];
  p.on('pageerror',e=>errors.push(String(e)));p.on('console',m=>{if(m.type()==='error'||/Invalid PixelHunt checkpoint|Exception:/.test(m.text()))errors.push(m.text())});
  try{

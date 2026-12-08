@@ -1,6 +1,6 @@
 /* Browser acceptance against a real release build. Only player input changes the game.
    The checkpoint is read to verify conservation across navigation, collection and reload. */
-const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const {launchBrowser}=require('./test-browser.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const origin=process.env.PIXELHUNT_ORIGIN || 'http://127.0.0.1:8523';
 const out=process.env.PIXELHUNT_TEST_OUTPUT || fs.mkdtempSync(path.join(require('node:os').tmpdir(),'pixelhunt-campaign-'));
@@ -48,7 +48,7 @@ function available(s){
 }
 async function run(phone){
  const name=phone?'phone':'desktop', width=phone?390:907,height=phone?740:510;
- const browser=await chromium.launch({channel:phone?'msedge':'chrome',args:['--enable-gpu','--use-angle=d3d11']});
+ const browser=await launchBrowser({channel:phone?'msedge':'chrome',args:['--enable-gpu','--use-angle=d3d11']});
  const page=await browser.newPage({viewport:{width,height},hasTouch:phone,isMobile:phone});
  const errors=[];
  page.on('console',m=>{const t=m.text();if(m.type()==='error'||/Invalid PixelHunt checkpoint|Exception:|wasm abort/i.test(t)){errors.push(t);console.error(name,t.slice(0,350));}});
@@ -139,4 +139,7 @@ async function run(phone){
  }catch(e){await shot('failure').catch(()=>{});throw e;}finally{await browser.close();}
 }
 const which=process.argv[2];
-Promise.all((which?[which==='phone']:[false,true]).map(run)).catch(e=>{console.error(e);process.exitCode=1});
+// Separate channels need separate processes. Finish Chrome before considering Edge.
+(async()=>{
+ for(const phone of which?[which==='phone']:[false,true])await run(phone);
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,5 +1,5 @@
 const fs=require('fs'),path=require('path'),assert=require('assert/strict');
-const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
+const {launchBrowser}=require('./test-browser.cjs');
 const [tag='after',mode='cycle',reps='3']=process.argv.slice(2);
 const out=path.resolve(__dirname,'../../Builds/Visual',tag);
 fs.mkdirSync(out,{recursive:true});
@@ -123,7 +123,7 @@ async function run(browser,width,berry,fast,trial){
  }finally{await p.close()}
 }
 (async()=>{
- const browser=await chromium.launch({channel:'chrome',args:['--enable-gpu','--use-angle=d3d11','--disable-background-timer-throttling']});
+ const browser=await launchBrowser({channel:'chrome',args:['--enable-gpu','--use-angle=d3d11','--disable-background-timer-throttling']});
  try{
   if(mode==='bench')for(let i=1;i<=Number(reps);i++)for(const [w,b] of [[390,false],[390,true],[907,true]])await run(browser,w,b,false,i);
   else if(mode==='berry')for(const w of [390,907])await run(browser,w,true,false);

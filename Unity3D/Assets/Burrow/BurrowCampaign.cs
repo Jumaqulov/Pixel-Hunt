@@ -150,12 +150,12 @@ namespace MosaicBurrow
                 PrepareLevel(LevelIndex);
                 Restore(point,WalkSpeed);
                 undoUsed=true;
-                Notify("Oxirgi yurish bekor qilindi.");
+                Notify(()=>Words.Undone);
             } catch(Exception error) {
                 Debug.LogWarning("Invalid PixelHunt undo: "+error.Message);
                 PrepareLevel(LevelIndex);
                 Restore(current,WalkSpeed);
-                Notify("Yurishni bekor qilib bo'lmadi.");
+                Notify(()=>Words.UndoFailed);
             }
             SyncGait();
             Save();
@@ -211,7 +211,7 @@ namespace MosaicBurrow
                 Debug.LogWarning("Invalid PixelHunt checkpoint: "+error.Message);
                 PrepareLevel(Frontier);
                 HasStarted=collectedMask!=0;
-                Notify("Saqlangan o'yin tiklanmadi. Rasm boshidan ochildi.");
+                Notify(()=>Words.RestoreFailed);
                 Save();
             }
             finally { SyncPause(); }

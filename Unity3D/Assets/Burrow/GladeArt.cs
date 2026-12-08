@@ -74,13 +74,13 @@ namespace MosaicBurrow
 
         internal void CreateEnvironment(Transform stage)
         {
-            var maple = Material("Honey maple","#FFF4EC",.09f);
+            var maple = Material("Honey maple","#E8F1F5",.065f);
             maple.mainTexture=Resources.Load<Texture2D>("Maple");
             // Each ring is below the previous one. The wooden surface has a real opening.
-            float[] radii = { 108f,.73f,.67f,.60f,.55f,.44f,0f };
-            float[] depth = { -.025f,-.025f,.005f,-.035f,-.14f,-.40f,-.42f };
-            Material[] surfaces={maple,Material("Burnished lip","#C9864F"),Material("Cut maple","#FFCB84"),
-                Material("Light in throat","#985831"),Material("Earth in shadow","#542628"),Material("Burrow floor","#30191D")};
+            float[] radii = { 108f,.87f,.79f,.71f,.64f,.49f,0f };
+            float[] depth = { -.025f,-.025f,.052f,.025f,-.14f,-.40f,-.42f };
+            Material[] surfaces={maple,Material("Burnished lip","#A36842"),Material("Cut maple","#F7BF70"),
+                Material("Light in throat","#985831"),Material("Earth in shadow","#542628"),Material("Burrow floor","#251823")};
             const int segments=80;
             for(int band=0;band<surfaces.Length;band++)
             {
@@ -94,7 +94,7 @@ namespace MosaicBurrow
                         int ring=band+k, i=2*j+k;
                         float r=radii[ring];
                         if(ring==0) r/=Mathf.Max(Mathf.Abs(Mathf.Cos(a)),Mathf.Abs(Mathf.Sin(a)));
-                        verts[i]=new Vector3(Mathf.Cos(a)*r,depth[ring],Portal.z+Mathf.Sin(a)*r*(ring==0?1:.57f));
+                        verts[i]=new Vector3(Mathf.Cos(a)*r,depth[ring],Portal.z+Mathf.Sin(a)*r*(ring==0?1:.63f));
                         uvs[i]=new Vector2(verts[i].x,verts[i].z)/8.4f;
                     }
                     if(j==segments)continue;
@@ -168,14 +168,14 @@ namespace MosaicBurrow
                 float lip=Mathf.SmoothStep(.66f,1,edge/.042f);
                 well[j*FinishSize+i]=new Color(1,.98f,.95f)*(lip+grain);
                 float gleam=Bell((x-.66f)/.10f)*Mathf.SmoothStep(0,1,(y-.62f)/.25f);
-                Color aqua=Color.Lerp(new Color(.11f,.50f,.74f),new Color(.38f,.82f,.97f),y);
-                rail[j*FinishSize+i]=Color.Lerp(aqua,Color.white,.76f*gleam);
+                Color aqua=Color.Lerp(new Color(.20f,.39f,.39f),new Color(.51f,.72f,.65f),y);
+                rail[j*FinishSize+i]=Color.Lerp(aqua,Color.white,.34f*gleam);
             }
             bed.mainTexture=Finish("Satin inset",well);
-            inset.color=new Color(.105f,.37f,.53f);
+            inset.color=new Color(.17f,.29f,.28f);
             trim.color=Color.white;
             trim.mainTexture=Finish("Polished rail",rail);
-            trim.SetFloat("_Glossiness",.63f);
+            trim.SetFloat("_Glossiness",.32f);
         }
 
         internal static Mesh FrameRail(float width,float height,float rx,float ry)

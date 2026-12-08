@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="uz">
+<html lang="en">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -28,9 +28,9 @@
   </head>
   <body>
     <main id="cabinet">
-    <canvas id="unity-canvas" tabindex="0" aria-label="{{{ PRODUCT_NAME }}}. Menyuda strelkalar va Enter. Pauza uchun P yoki Escape." aria-keyshortcuts="P Escape"></canvas>
+    <canvas id="unity-canvas" tabindex="0" aria-label="{{{ PRODUCT_NAME }}}" aria-keyshortcuts="P Escape Z"></canvas>
     <div id="loader" role="status">
-      <span>{{{ PRODUCT_NAME }}} yuklanmoqda</span>
+      <span>{{{ PRODUCT_NAME }}}</span>
       <progress value="0" max="1" aria-label="Game loading progress"></progress>
     </div>
     </main>
@@ -39,6 +39,23 @@
       const canvas = document.querySelector("#unity-canvas");
       const loader = document.querySelector("#loader");
       const progress = loader.querySelector("progress");
+      const copy = {
+        en: ["Loading PixelHunt…", "Use the arrow keys and Enter in menus. Press P or Escape to pause and Z to undo.", "Could not load the game. Reload the page."],
+        ru: ["Загрузка PixelHunt…", "В меню используйте стрелки и Enter. Пауза — P или Escape. Отмена хода — Z.", "Не удалось загрузить игру. Обновите страницу."],
+        uz: ["PixelHunt yuklanmoqda…", "Menyuda strelkalar va Enter. Pauza uchun P yoki Escape. Yurishni bekor qilish uchun Z.", "O‘yinni yuklab bo‘lmadi. Sahifani yangilang."]
+      };
+      const supported = code => Object.prototype.hasOwnProperty.call(copy, code);
+      window.pixelHuntLanguage = code => {
+        const lang = supported(code) ? code : "en";
+        document.documentElement.lang = lang;
+        loader.querySelector("span").textContent = copy[lang][0];
+        progress.setAttribute("aria-label", copy[lang][0]);
+        canvas.setAttribute("aria-label", "PixelHunt. " + copy[lang][1]);
+      };
+      let preferred;
+      try { preferred = localStorage.getItem("pixelhunt.language.v1"); } catch (_) {}
+      const browserLanguage = (navigator.language || "en").toLowerCase().split("-")[0];
+      window.pixelHuntLanguage(supported(preferred) ? preferred : browserLanguage);
       canvas.addEventListener("pointerdown", () => canvas.focus({ preventScroll: true }));
       // Unity receives the key event, while the browser keeps focus inside the game.
       canvas.addEventListener("keydown", e => {
@@ -60,7 +77,7 @@
         canvas.focus({ preventScroll: true });
       }).catch(error => {
         console.error(error);
-        loader.querySelector("span").textContent = "O‘yinni yuklab bo‘lmadi. Sahifani yangilang.";
+        loader.querySelector("span").textContent = copy[document.documentElement.lang][2];
         progress.hidden = true;
       });
     </script>

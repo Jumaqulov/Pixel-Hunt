@@ -1,6 +1,6 @@
 // Capture actual pressed states, including a finger held on the canvas. No
 // Unity test hooks. A final-bead save makes the postcard controls repeatable.
-const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
+const {withChrome}=require('./test-browser.cjs');
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path');
 const origin=process.env.PIXELHUNT_ORIGIN||'http://127.0.0.1:8523';
 const out=process.env.PIXELHUNT_BUTTON_OUTPUT||fs.mkdtempSync(path.join(require('os').tmpdir(),'pixelhunt-keys-'));
@@ -33,9 +33,9 @@ async function run(browser,w,h){
   if(touch)await finger('touchMove',8,8);else await page.mouse.move(8,8);
   await wait(130);await up();assert.equal(await read(),null,'drag outside must cancel');
   await tap(settings);await shot('settings');
-  await down(panel(229,164));await shot('volume-held');await up();
+  await down(panel(229,179));await shot('volume-held');await up();
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('pixelhunt.settings.v1')).music),-2);
-  await tap(panel(229,164));await tap(panel(180,378));
+  await tap(panel(229,179));await tap(panel(180,378));
   if(touch)await tap(play);
   else{
    await page.keyboard.down('Enter');await shot('keyboard-held');
@@ -66,8 +66,10 @@ async function run(browser,w,h){
  }catch(e){await shot('failure');console.error(errors.slice(0,5));throw e}
  finally{await page.close()}
 }
-(async()=>{
- const browser=await chromium.launch({channel:'chrome',args:['--enable-gpu','--use-angle=d3d11']});
- try{for(const [w,h] of [[390,740],[320,568],[907,510]])if(!process.argv[2]||+process.argv[2]===w)await run(browser,w,h)}
- finally{await browser.close()}
-})().catch(e=>{console.error(e);process.exitCode=1});
+async function suite(browser,width){
+ for(const [w,h] of [[390,740],[320,568],[907,510]])
+  if(!width||+width===w)await run(browser,w,h);
+}
+module.exports=suite;
+if(require.main===module)withChrome(browser=>suite(browser,...process.argv.slice(2)))
+ .catch(e=>{console.error(e);process.exitCode=1});

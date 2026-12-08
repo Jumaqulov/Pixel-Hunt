@@ -1,10 +1,10 @@
 // Record the real WebGL canvas, including the original timings and rendered UI.
-const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
+const {launchBrowser}=require('./test-browser.cjs');
 const fs=require('fs'),path=require('path'),assert=require('assert/strict');
 const tag=process.argv[2]||'after',out=path.resolve(__dirname,'../../Builds/Visual',tag);
 const origin=process.env.PIXELHUNT_ORIGIN||'http://127.0.0.1:8523',key='pixelhunt.progress.v1';
 (async()=>{
- const browser=await chromium.launch({channel:'chrome',args:['--enable-gpu','--use-angle=d3d11']});
+ const browser=await launchBrowser({channel:'chrome',args:['--enable-gpu','--use-angle=d3d11']});
  try{
  for(const speed of [1,2]){
   const p=await browser.newPage({viewport:{width:390,height:740},deviceScaleFactor:1,hasTouch:true,isMobile:true});

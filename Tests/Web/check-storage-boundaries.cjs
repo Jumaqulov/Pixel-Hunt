@@ -1,8 +1,8 @@
-const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright'), assert=require('node:assert/strict'),path=require('node:path');
+const {launchBrowser}=require('./test-browser.cjs'), assert=require('node:assert/strict'),path=require('node:path');
 const origin=process.env.PIXELHUNT_ORIGIN||'http://127.0.0.1:8523',out=process.env.PIXELHUNT_TEST_OUTPUT||require('node:os').tmpdir();
 const key='pixelhunt.progress.v1';
 (async()=>{
- const browser=await chromium.launch({channel:'chrome',args:['--enable-gpu','--use-angle=d3d11']});
+ const browser=await launchBrowser({channel:'chrome',args:['--enable-gpu','--use-angle=d3d11']});
  try{
   const open=async page=>{await page.goto(origin+'/?play=checkpoint-test');await page.locator('#loader').waitFor({state:'hidden',timeout:90000});await page.waitForTimeout(600)};
   // Deliberately isolated synthetic boundary case. Actual campaign progression is exercised by check-campaign.cjs.

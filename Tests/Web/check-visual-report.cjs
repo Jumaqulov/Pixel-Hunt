@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),path=require('node:path'),{pathToFileURL}=require('node:url');
-const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
+const {launchBrowser}=require('./test-browser.cjs');
 (async()=>{
- const browser=await chromium.launch({channel:'chrome'});
+ const browser=await launchBrowser({channel:'chrome'});
  const out=process.env.PIXELHUNT_TEST_OUTPUT||require('fs').mkdtempSync(path.join(require('os').tmpdir(),'pixelhunt-report-'));
  require('fs').mkdirSync(out,{recursive:true});
  try{

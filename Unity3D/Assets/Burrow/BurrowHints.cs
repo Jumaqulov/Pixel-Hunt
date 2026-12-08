@@ -51,42 +51,40 @@ namespace MosaicBurrow
                 }
         }
         internal int DenseHint => Total>=400 && HudTime>=messageUntil ? HighlightPigment : -1;
-        private const string Legend="Katta son — sig'im · Doirada — hozir ochiq";
-        private const string WaitNote="Qolgan qismi slotda yo'l ochilishini kutadi.";
         internal string CardPreview(int lane,int depth)
         {
             var card=Tray.Peek(lane,depth);
             int open=OpenCount(lane,depth);
-            string amount=card.Size+" ta sig'im · "+open+" ta hozir ochiq";
-            if(QueueBlocked(lane,depth))return amount+"\nAvval shu ustunning oldingi kartasini yuboring.";
-            if(Tray.FreeSlot<0)return amount+"\n"+(Working?"Chumolilar ishlayapti":"Avval joy bo'shating.");
-            if(open==0)return amount+"\nBu rangga hali yo'l yo'q.";
-            return amount+"\n"+(open<card.Size?WaitNote:"Kartani yuborish mumkin.");
+            string reason=QueueBlocked(lane,depth)?Words.FrontFirst:
+                Tray.FreeSlot<0?(Working?Words.Working:Words.FreeSlot):
+                open==0?Words.Closed:open<card.Size?Words.WaitNote:Words.Ready;
+            return Words.Preview(card.Size,open)+"\n"+reason;
         }
+
         internal string Guidance
         {
             get {
-                if(HudTime<messageUntil)return message;
+                if(HudTime<messageUntil && message!=null)return message();
                 int p=HighlightPigment;
                 if(p>=0){
-                    if(recallSeat>=0)return "Avval yoritilgan joydagi kartani qaytaring.\nSo'ng pastdagi yorqin kartani yuboring.";
+                    if(recallSeat>=0)return Words.RecallFirst+"\n"+Words.RecallNext;
+                    if(Tutorial)return Words.Tutorial+"\n"+Words.Legend;
                     var card=Tray.Peek(HintLane,HintDepth);
-                    string count="Doskada "+navigation.Available(p)+"/"+navigation.Remaining(p)+" ochiq";
-                    if(Tutorial)return "Yorqin kartani bosing.\n"+Legend;
-                    string action=Working?"Chumolilar ishlayapti":OpenCount(HintLane,HintDepth)<card.Size?WaitNote:"Yorqin kartani yuboring.";
-                    return action+"\n"+count+" · Karta sig'imi "+card.Size;
+                    string action=Working?Words.Working:OpenCount(HintLane,HintDepth)<card.Size?Words.WaitNote:Words.SendHint;
+                    return action+"\n"+Words.BoardCount(navigation.Available(p),navigation.Remaining(p),card.Size);
                 }
-                if(Working)return "Chumolilar ishlayapti\n"+Legend;
-                if(FindRecall(out _,out _,out _))return "Karta qaytarish kerak. Yordamni bosing.\n"+Legend;
-                if(Level.FrontOnly)return "Har ustundan faqat eng oldingi kartani yuboring.\n"+Legend;
-                if(WaitingForEdge)return "Boshqa rang bilan yo'l oching.\n"+Legend;
-                if(LevelIndex==0)return "Keyingi ochiq rangni o'zingiz tanlang.\n"+Legend;
-                if(LevelIndex==1)return Legend+"\n"+WaitNote;
-                if(LevelIndex==2 && Progress==0)return "Ranglarni navbat bilan oching.\n"+Legend;
-                if(LevelIndex==3 && Progress==0)return "Chetdan boshlab ichkariga yo'l oching.\n"+Legend;
-                if(LevelIndex==4 && Progress==0)return "Takroriy rang uchun bir joy qoldiring.\n"+Legend;
-                if(Total>=400)return "Belgilarni ko'rish uchun rasmni bosib turing.\n"+Legend;
-                return Legend+"\n"+WaitNote;
+                string guide;
+                if(Working)guide=Words.Working;
+                else if(FindRecall(out _,out _,out _))guide=Words.RecallHelp;
+                else if(Level.FrontOnly)guide=Words.FrontOnly;
+                else if(WaitingForEdge)guide=Words.OpenPath;
+                else if(LevelIndex==0)guide=Words.ChooseNext;
+                else if(LevelIndex==2 && Progress==0)guide=Words.Alternate;
+                else if(LevelIndex==3 && Progress==0)guide=Words.Edges;
+                else if(LevelIndex==4 && Progress==0)guide=Words.Spare;
+                else if(Total>=400)guide=Words.Inspect;
+                else return Words.Legend+"\n"+Words.WaitNote;
+                return guide+"\n"+Words.Legend;
             }
         }
         internal void ShowHint()
@@ -141,17 +139,31 @@ namespace MosaicBurrow
                 if(lit){
                     float w=Mathf.Clamp(size*.052f,1.1f,2.1f);
                     var bounds=new Rect(center.x-width*.5f,center.y-height*.5f,width,height);
-                    Ring(bounds,w+(marks ? 1.4f : .7f),new Color(.20f,.08f,.14f,.92f));
+                    OutlineOpen(bounds,w+(marks ? 1.4f : .7f),new Color(.20f,.08f,.14f,.92f),row,col,p);
                     float inset=marks ? .85f : .25f;
-                    Ring(new Rect(bounds.x+inset,bounds.y+inset,width-2*inset,height-2*inset),w,sun);
+                    OutlineOpen(new Rect(bounds.x+inset,bounds.y+inset,width-2*inset,height-2*inset),w,sun,row,col,p);
                 }
                 if(marks){
-                    float side=Mathf.Clamp(size*.36f,7,17);
-                    BurrowHud.DrawMark(new Rect(center.x-side*.5f,center.y-side*.5f,side,side),pigment);
+                    float side=Mathf.Clamp(size*.29f,7,14);
+                    float shift=Mathf.Max(0,(size-side)*.27f);
+                    BurrowHud.DrawMark(new Rect(center.x-shift-side*.5f,center.y+shift-side*.5f,side,side),pigment);
                 }
             }
             if(inspect)InspectBeads(first,across.x,down.y,p);
         }
+        // Keep internal enamel seams visible inside a highlighted patch.
+        private void OutlineOpen(Rect r,float w,Color tint,int row,int col,int pigment)
+        {
+            bool Lit(int y,int x)=>y>=0 && x>=0 && y<Height && x<Width && navigation.Open(y,x,pigment);
+            Color old=GUI.color;
+            GUI.color=tint;
+            if(!Lit(row-1,col))GUI.DrawTexture(new Rect(r.x,r.y,r.width,w),Texture2D.whiteTexture);
+            if(!Lit(row+1,col))GUI.DrawTexture(new Rect(r.x,r.yMax-w,r.width,w),Texture2D.whiteTexture);
+            if(!Lit(row,col-1))GUI.DrawTexture(new Rect(r.x,r.y,w,r.height),Texture2D.whiteTexture);
+            if(!Lit(row,col+1))GUI.DrawTexture(new Rect(r.xMax-w,r.y,w,r.height),Texture2D.whiteTexture);
+            GUI.color=old;
+        }
+
         private void InspectBeads(Vector2 first,float dx,float dy,int hint)
         {
             Vector2 finger=Event.current.mousePosition;
