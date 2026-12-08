@@ -65,6 +65,52 @@ async function run(browser,name,width){
  const press=async k=>{await p.keyboard.press(k,{delay:70});await wait(135)};
  const active=o=>until(a=>a.cards.some(c=>c.order===o&&c.seat>=0),3000);
  const idle=()=>until(a=>!a.trips.length);
+ async function enableReducedMotion(){
+  const z=Math.min(width/360,height/460),panel=y=>tap(cx,height/2+(y-230)*z);
+  await press('p');await panel(226);await panel(285);
+  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('pixelhunt.settings.v1')).reducedMotion),true);
+  await shot('reduced');await panel(364);await panel(157);
+ }
+ // Keep the same pointer down across the preview, including on touch screens.
+ async function pointer(){
+  const session=touch?await p.context().newCDPSession(p):null;
+  const finger=(type,points)=>session.send('Input.dispatchTouchEvent',{type,touchPoints:points});
+  return {
+   async down([x,y]){if(touch)await finger('touchStart',[{x,y}]);else{await p.mouse.move(x,y);await p.mouse.down()}},
+   async move(x,y){if(touch)await finger('touchMove',[{x,y}]);else await p.mouse.move(x,y)},
+   async up(){if(touch)await finger('touchEnd',[]);else await p.mouse.up();await wait(180)},
+   async close(){if(session)await session.detach()}
+  };
+ }
+ async function checkControls(){
+  await enableReducedMotion();
+  const input=await pointer(),initial=await read();
+  await shot('counts');
+  await input.down(point(2));await input.move(...point(1));await input.up();
+  assert.deepEqual(await read(),initial,'release over another card must cancel');
+  await input.down(point(2));await press('p');await input.up();await press('Escape');
+  assert.deepEqual(await read(),initial,'opening pause must cancel the press');
+  await input.down(point(2));await wait(1050);await shot('preview');
+  assert.deepEqual(await read(),initial,'preview must not reserve or send');
+  await input.up();await shot('released');
+  assert.deepEqual(await read(),initial,'lifting over the original card must not send after a hold');
+  await card(2);await active(2);await shot('working');
+  const gold=await idle();assert.equal(gold.delivered.length,2);
+  const yellow=gold.cards.find(c=>c.order===2);
+  assert.ok(yellow.seat>=0&&yellow.size===9&&gold.undo);
+  await shot('nine-waiting');
+  // With a real undo checkpoint present, preview a playable second card.
+  await input.down(point(1));await wait(650);await input.up();
+  assert.deepEqual(await read(),gold,'hold changed the last successful move or reservations');
+  await input.close();
+  if(touch)await card(1);else await press('2');
+  await active(1);await shot('mixed');
+  const resumed=await until(a=>a.trips.some(t=>t.seat===yellow.seat));
+  await shot('resumed');
+  await until(a=>a.cards.some(c=>c.order===2&&c.size<9));
+  console.log(width,'hold >1s, cancel, undo preserved, gold 11 -> 9 waiting -> active at',resumed.delivered.length,'deliveries');
+  await restart();
+ }
  async function restart(){await tool(3);await tap(cx,height/2+68*s);await until(a=>!a.trips.length&&!a.delivered.length&&!a.undo&&!a.undoUsed,4000)}
  try{
   await p.goto((process.env.PIXELHUNT_ORIGIN||'http://127.0.0.1:8523')+'/?rules='+name);await ready();
@@ -83,23 +129,7 @@ async function run(browser,name,width){
    await shot('resumed');
   }
   if(name==='daisy'||name==='queued'){
-   await shot('counts');
-   const [x,y]=point(2);await p.mouse.move(x,y);await p.mouse.down();await shot('preview');
-   await p.mouse.move(4,4);await p.mouse.up();await wait(200);
-   assert.ok(!(await read()).undo,'drag out cancels');
-   if(name==='daisy'){
-    if(touch){
-     const session=await p.context().newCDPSession(p);
-     await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
-     await shot('touch-preview');
-     await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-     await session.detach();
-    }else await card(2);
-    await active(2);
-    const gold=await idle();assert.equal(gold.delivered.length,2);
-    assert.ok(gold.cards.some(c=>c.seat>=0&&c.order===2&&c.size===9));
-    await shot('nine-waiting');await restart();
-   }
+   if(name==='daisy')await checkControls();
    await card(0);await active(0);
    if(name==='queued'){
     // Stress restore with multiple reservations waiting for dispatch, using

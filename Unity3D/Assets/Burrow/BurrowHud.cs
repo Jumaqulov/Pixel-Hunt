@@ -14,6 +14,10 @@ namespace MosaicBurrow
         private readonly Color[] pigments=new Color[BerryPicture.Hex.Length];
         private int rejected=-1;
         private float rejectedAt=-1;
+        private const double HoldSeconds=.45;
+        private ColorTray.Card pressedCard;
+        private int pressedColumn,pressedRow;
+        private double pressedAt,previewUntil;
 
         private static Color Hex(string s){ColorUtility.TryParseHtmlString(s,out var c);return c;}
         private static readonly Color Ink=Hex("#513441"), Cream=Hex("#FFF2D7"), Wood=Hex("#795135"),
@@ -32,6 +36,48 @@ namespace MosaicBurrow
         private static Texture2D Art(string name)=>Resources.Load<Texture2D>("TrayArt/"+name);
 
         private void OnDestroy()=>EnamelKey.Dispose();
+        private void OnApplicationFocus(bool focused){if(!focused)CancelCard();}
+        private void OnApplicationPause(bool paused){if(paused)CancelCard();}
+        private void OnDisable()=>CancelCard();
+
+        private void CancelCard(){pressedCard=null;previewUntil=0;}
+
+        // Capture the actual card, not just its rectangle. A keyboard move,
+        // recall or restart can put a different card under a stationary finger.
+        private void TrackCard(BurrowLayout l)
+        {
+            if(pressedCard==null)return;
+            var e=Event.current;
+            double now=Time.realtimeSinceStartupAsDouble;
+            if(game.OverlayOpen || game.NoMoves || game.Tray.Peek(pressedColumn,pressedRow)!=pressedCard ||
+                e.rawType==EventType.MouseDown || e.rawType==EventType.KeyDown ||
+                e.rawType==EventType.Ignore || e.rawType==EventType.MouseLeaveWindow ||
+                Input.touchCount>1 || (Input.touchCount==1 && Input.GetTouch(0).phase==TouchPhase.Canceled) ||
+                (previewUntil>0 && now>=previewUntil))
+            {
+                CancelCard();
+                return;
+            }
+            if(previewUntil>0 || e.type!=EventType.MouseUp || e.button!=0)return;
+            Rect hit=l.Supply(pressedColumn,pressedRow,game.Level.Columns);
+            bool inside=hit.Contains(e.mousePosition);
+            e.Use();
+            if(!inside){CancelCard();return;}
+            // Test again on release even if no frame was painted at the threshold.
+            if(now-pressedAt>=HoldSeconds){previewUntil=now+1.6;return;}
+            CancelCard();
+            rejected=game.Usable(pressedColumn,pressedRow)?-1:pressedColumn*ColorTray.VisibleRows+pressedRow;
+            rejectedAt=game.HudTime;
+            game.SelectBox(pressedColumn,pressedRow);
+        }
+
+        private bool Previewing()
+        {
+            if(pressedCard==null)return false;
+            if(previewUntil>0)return true;
+            return Time.realtimeSinceStartupAsDouble-pressedAt>=HoldSeconds &&
+                game.Layout.Supply(pressedColumn,pressedRow,game.Level.Columns).Contains(Event.current.mousePosition);
+        }
 
         private void OnGUI()
         {
@@ -44,6 +90,7 @@ namespace MosaicBurrow
             var e=Event.current;
             if(e.type==EventType.KeyDown && (e.keyCode==KeyCode.Escape || e.keyCode==KeyCode.P))
             {
+                CancelCard();
                 if(e.keyCode==KeyCode.Escape || game.PauseOpen || !game.OverlayOpen)
                 {
                     if(game.RestartOpen)game.ResolveRestart(false);
@@ -64,6 +111,7 @@ namespace MosaicBurrow
             MenuKeys.Begin(view,game.ReducedMotion);
             try
             {
+                TrackCard(l);
                 bool confirming=game.RestartOpen;
                 if(!confirming && game.OverlayOpen)
                 {
@@ -177,7 +225,8 @@ namespace MosaicBurrow
         {
             if(Event.current.type!=EventType.Repaint)return;
             bool full=game.Tray.FreeSlot<0;
-            int pigment=game.DenseHint;
+            bool preview=Previewing();
+            int pigment=preview?-1:game.DenseHint;
             if(full)
             {
                 Box(new(r.x,r.center.y-12,61,24),GoldEdge,8);
@@ -191,15 +240,7 @@ namespace MosaicBurrow
                 DrawMark(Inset(chip,4,3),pigment);
                 r.xMin+=26;
             }
-            string text=game.Guidance;
-            // Touch and mouse both preview a held card. Releasing inside the
-            // same hit rectangle still sends it with a single tap.
-            if(!game.OverlayOpen && Input.GetMouseButton(0))
-                for(int col=0;col<game.Level.Columns;col++)
-                    for(int row=0;row<game.Layout.Rows;row++)
-                        if(game.Tray.Peek(col,row)!=null &&
-                            game.Layout.Supply(col,row,game.Level.Columns).Contains(Event.current.mousePosition))
-                            text=game.CardPreview(col,row);
+            string text=preview?game.CardPreview(pressedColumn,pressedRow):game.Guidance;
             small.alignment=TextAnchor.MiddleCenter;small.wordWrap=true;
             small.normal.textColor=Ink;small.fontSize=14;
             var content=new GUIContent(text);
@@ -237,11 +278,15 @@ namespace MosaicBurrow
                     Rect cap=Piece(r,hit,card.Pigment,card.Size,face,interactive,game.OpenCount(col,row));
                     if(show && !ok)Step(cap,2);
                     else if(show)Badge(new(cap.center.x-6,cap.y-4,12,12),3);
-                    // Closed controls still accept a tap so the game can explain the reason.
-                    if(interactive && Tap(hit))
+                    // Let the enamel key see the down event first. TrackCard owns
+                    // release, so a long press can never fall through to GUI.Button.
+                    var e=Event.current;
+                    if(interactive && !game.OverlayOpen && e.type==EventType.MouseDown && e.button==0 &&
+                        Input.touchCount<=1 && hit.Contains(e.mousePosition))
                     {
-                        rejected=ok?-1:id;rejectedAt=game.HudTime;
-                        game.SelectBox(col,row);
+                        pressedCard=card;pressedColumn=col;pressedRow=row;
+                        pressedAt=Time.realtimeSinceStartupAsDouble;
+                        e.Use();
                     }
                 }
             }

@@ -43,7 +43,11 @@ async function run(browser,w,h){
   }
   const start=await read();assert.equal(start.cards.length,3);
   await shot('board');
-  await down(card);await shot('card-held');assert.equal((await read()).trips.length,0);await up();
+  // Taking a screenshot can outlast the hold threshold on a busy browser.
+  // Exercise preview deliberately, then use a separate short tap to send.
+  await down(card);await wait(550);await shot('card-held');assert.equal((await read()).trips.length,0);await up();
+  assert.deepEqual(await read(),start,'preview changed the board');
+  await tap(card);
   assert.ok((await read()).trips.length);
   await down(tool(0));await shot('tool-held');await up();
   await tap([w/2-col*s/2+56*s,30*s]);await shot('pause');
