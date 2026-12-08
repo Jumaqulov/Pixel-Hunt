@@ -77,13 +77,18 @@ async function run(browser){
 
   // Isolate the final bead on Candy Heart. Use the real card and real trip.
   const save=await read(campaign);
-  const last={...save,preferred:-1,turn:0,nextLaunch:0,trips:[],delivered:Array.from({length:48},(_,i)=>i),
+  const last={...save,undo:'',undoUsed:false,preferred:-1,turn:0,nextLaunch:0,trips:[],delivered:Array.from({length:48},(_,i)=>i),
    cards:[{lane:0,seat:-1,order:0,pigment:9,size:1}]};
-  await p.evaluate(({campaign,last,prefs})=>{
+  // Install the fixture on the next load, after the outgoing live board has
+  // finished writing its checkpoint. Later reloads must keep the real win.
+  await p.addInitScript(({campaign,last,prefs})=>{
+   if(sessionStorage.getItem('soundFinalLoaded'))return;
+   sessionStorage.setItem('soundFinalLoaded','1');
    localStorage.setItem(campaign,JSON.stringify(last));
    localStorage.setItem(prefs,JSON.stringify({version:2,fast:false,reducedMotion:true,music:-3,effects:2}));
   },{campaign,last,prefs});
-  await reload();await play();await card();await complete();await wait(1300);
+  await reload();assert.deepEqual((await read(campaign)).delivered,last.delivered);
+  await play();await card();await complete();await wait(1300);
   const events=await log(),fx=events.filter(r=>r.duration<3 && r.peak>0);
   assert.equal(events.find(r=>r.loop).peak,0);
   assert.equal(fx.length,3);
