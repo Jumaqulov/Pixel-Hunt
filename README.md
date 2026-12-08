@@ -25,7 +25,7 @@ if ($LASTEXITCODE -ne 0) { throw "Unity build xatosi. webgl.log faylini tekshiri
 python Tools/package_pixelhunt.py
 ~~~
 
-Eksport `Builds/PixelHunt-Web` ichiga, paket `Builds/PixelHunt-Web.zip` fayliga yoziladi. Server ishga tushgach, [lokal o‘yinni oching](http://127.0.0.1:8523/?play=1.6.0).
+Eksport `Builds/PixelHunt-Web` ichiga, paket `Builds/PixelHunt-Web.zip` fayliga yoziladi. [Lokal o‘yin manzili](http://127.0.0.1:8523/) har doim shu papkadagi joriy WebGL eksportini ochadi. Yangi build tayyor bo‘lgach, ochiq sahifani oddiy yangilang. Manzilga versiya qo‘shish yoki serverni qayta ishga tushirish shart emas.
 
 Server ishlamayotgan bo‘lsa, loyiha papkasida quyidagi buyruqni bajaring. Terminalni ochiq qoldiring. Server Unity fayllari uchun gzip va WebAssembly sarlavhalarini yuboradi.
 

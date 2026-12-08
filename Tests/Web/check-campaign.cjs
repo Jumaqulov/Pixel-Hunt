@@ -93,7 +93,10 @@ async function run(phone){
   const s=await state();throw Error('No completion '+JSON.stringify([s.level,s.delivered.length,s.cards]));
  }
  try{
-  if(phone)await page.goto(origin+'/?play=campaign');
+  if(phone){
+   await page.goto(origin+'/');
+   assert.equal(page.url(),new URL('/',origin).href,'the current game should open at the root URL');
+  }
   else{
    await page.route('**/campaign-embed',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><style>*{margin:0}iframe{display:block;width:100vw;height:100vh;border:0}</style><iframe src="/?play=campaign"></iframe>'}));
    await page.goto(origin+'/campaign-embed');

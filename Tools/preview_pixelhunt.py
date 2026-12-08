@@ -9,6 +9,13 @@ ROOT = Path(__file__).resolve().parents[1] / 'Builds' / 'PixelHunt-Web'
 
 
 class Player(SimpleHTTPRequestHandler):
+    def send_head(self):
+        # Unity reuses the same filenames across exports. Two builds can have
+        # identical timestamps, and copying an export can move its date back.
+        # Always serve the file currently on disk, including on Unity cache checks.
+        del self.headers['If-Modified-Since']
+        return super().send_head()
+
     def guess_type(self, path):
         plain = path[:-3] if path.endswith('.gz') else path
         return {'.wasm': 'application/wasm', '.js': 'application/javascript',
@@ -17,7 +24,7 @@ class Player(SimpleHTTPRequestHandler):
     def end_headers(self):
         if urlsplit(self.path).path.endswith('.gz'):
             self.send_header('Content-Encoding', 'gzip')
-        self.send_header('Cache-Control', 'no-cache')
+        self.send_header('Cache-Control', 'no-store')
         super().end_headers()
 
 
