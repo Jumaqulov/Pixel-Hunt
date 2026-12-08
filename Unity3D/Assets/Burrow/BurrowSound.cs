@@ -1,0 +1,84 @@
+using UnityEngine;
+
+namespace MosaicBurrow
+{
+    public sealed partial class BurrowGame
+    {
+        private AudioSource music, finale;
+        private readonly AudioSource[] cues = new AudioSource[6];
+        private AudioClip lift, nest;
+        private int nextVoice, liftNote, nestNote;
+        private float duckUntil;
+        private bool musicStarted;
+        private static readonly float[] Pitches = { 1f, 1.12246f, .94387f, 1f, 1.25992f };
+
+        private AudioSource Voice()
+        {
+            var source=gameObject.AddComponent<AudioSource>();
+            source.playOnAwake=false;
+            source.spatialBlend=0;
+            return source;
+        }
+
+        private void SetupSound()
+        {
+            gladeCamera.gameObject.AddComponent<AudioListener>();
+            music=Voice();
+            music.clip=Resources.Load<AudioClip>("Sound/MapleWalk");
+            music.loop=true;
+            music.volume=0;
+            finale=Voice();
+            finale.clip=Resources.Load<AudioClip>("Sound/Postcard");
+            lift=Resources.Load<AudioClip>("Sound/Lift");
+            nest=Resources.Load<AudioClip>("Sound/Nest");
+            for(int i=0;i<cues.Length;i++)cues[i]=Voice();
+        }
+
+        private void UpdateSound()
+        {
+            // Web browsers unlock playback on interaction. Keep a single loop
+            // across screens and levels, independent of the simulation speed.
+            if(!musicStarted && (Input.anyKeyDown || Input.touchCount>0))
+            {
+                musicStarted=true;
+                music.Play();
+            }
+            float duck=Time.unscaledTime<duckUntil && EffectsLevel>0 ? .29f : 1f;
+            float target=Mathf.Max(0,MusicLevel)*.25f*.78f*duck;
+            music.volume=Mathf.MoveTowards(music.volume,target,Time.unscaledDeltaTime*3);
+        }
+
+        private void SoundBead(bool arrival)
+        {
+            if(EffectsLevel<=0)return;
+            // Reuse a bounded pool on busy 2x boards. Soften overlapping notes
+            // without dropping individual pickups or changing the route timing.
+            int busy=0;
+            foreach(var voice in cues)if(voice.isPlaying)busy++;
+            var source=cues[nextVoice];
+            nextVoice=(nextVoice+1)%cues.Length;
+            source.clip=arrival?nest:lift;
+            source.pitch=Pitches[(arrival?nestNote++:liftNote++)%Pitches.Length];
+            source.volume=EffectsLevel*.25f*(arrival?.79f:.65f)/Mathf.Sqrt(1+busy*.65f);
+            source.Play();
+            if(!arrival || !Cleared)return;
+            duckUntil=Time.unscaledTime+finale.clip.length;
+            finale.volume=EffectsLevel*.25f;
+            finale.Play();
+        }
+
+        private void AdjustEffects()
+        {
+            // A change is audible even from settings on the first visit.
+            foreach(var voice in cues)voice.Stop();
+            finale.Stop();
+            duckUntil=0;
+            if(EffectsLevel<=0)return;
+            var preview=cues[0];
+            preview.clip=nest;
+            preview.pitch=1;
+            preview.volume=EffectsLevel*.25f*.79f;
+            preview.Play();
+        }
+    }
+}

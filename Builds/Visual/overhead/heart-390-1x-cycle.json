@@ -1,0 +1,38 @@
+{
+  "press": {
+    "ms": 41.59999999999991,
+    "target": 45,
+    "carrying": false,
+    "delivered": 0
+  },
+  "walk": {
+    "ms": 354.0999999999999,
+    "target": 45,
+    "carrying": false,
+    "delivered": 0
+  },
+  "pickup": {
+    "ms": 798.5999999999999,
+    "target": 45,
+    "carrying": true,
+    "delivered": 0
+  },
+  "lift": {
+    "ms": 895.8000000000002,
+    "target": 45,
+    "carrying": true,
+    "delivered": 0
+  },
+  "carry": {
+    "ms": 1111,
+    "target": 45,
+    "carrying": true,
+    "delivered": 0
+  },
+  "delivery": {
+    "ms": 1590.3000000000002,
+    "target": 45,
+    "carrying": false,
+    "delivered": 1
+  }
+}

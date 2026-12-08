@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="uz">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <link rel="icon" href="data:,">
+    <title>{{{ PRODUCT_NAME }}}</title>
+    <style>
+      html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+      body {
+        display:grid; place-items:center; background-color:#223638;
+        background-image: radial-gradient(ellipse at center,transparent 20%,#14252fae 100%),
+          radial-gradient(#829b9152 1px,transparent 1.4px),linear-gradient(120deg,#33514f,#294445 51%,#30474a);
+        background-size:100% 100%,20px 20px,100% 100%;
+      }
+      #cabinet { position:relative; overflow:hidden; width:100%; height:100%;
+        box-shadow:0 0 0 2px #ddcbaa9c,0 12px 55px #0b191dc9; background:#f2d3aa; }
+      canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+      /* Unity draws the focus ring on the selected button inside the canvas. */
+      #loader {
+        position: absolute; inset: 0; display: grid; place-content: center; gap: 14px;
+        color: #20344b; font: 600 18px system-ui, sans-serif; text-align: center;
+        width: min(80%, 340px); margin: auto; pointer-events: none;
+      }
+      #loader[hidden] { display: none; }
+      progress { width: 100%; accent-color: #18bacc; }
+    </style>
+  </head>
+  <body>
+    <main id="cabinet">
+    <canvas id="unity-canvas" tabindex="0" aria-label="{{{ PRODUCT_NAME }}}. Menyuda strelkalar va Enter. Pauza uchun P yoki Escape." aria-keyshortcuts="P Escape"></canvas>
+    <div id="loader" role="status">
+      <span>{{{ PRODUCT_NAME }}} yuklanmoqda</span>
+      <progress value="0" max="1" aria-label="Game loading progress"></progress>
+    </div>
+    </main>
+    <script src="Build/{{{ LOADER_FILENAME }}}"></script>
+    <script>
+      const canvas = document.querySelector("#unity-canvas");
+      const loader = document.querySelector("#loader");
+      const progress = loader.querySelector("progress");
+      canvas.addEventListener("pointerdown", () => canvas.focus({ preventScroll: true }));
+      // Unity receives the key event, while the browser keeps focus inside the game.
+      canvas.addEventListener("keydown", e => {
+        if (!e.ctrlKey && !e.metaKey && !e.altKey &&
+            ["Tab","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))
+          e.preventDefault();
+      });
+      createUnityInstance(canvas, {
+        dataUrl: "Build/{{{ DATA_FILENAME }}}",
+        frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+        codeUrl: "Build/{{{ CODE_FILENAME }}}",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+        productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+        productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
+      }, value => { progress.value = value; }).then(() => {
+        loader.hidden = true;
+        canvas.focus({ preventScroll: true });
+      }).catch(error => {
+        console.error(error);
+        loader.querySelector("span").textContent = "O‘yinni yuklab bo‘lmadi. Sahifani yangilang.";
+        progress.hidden = true;
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "trial": 2,
+  "browser": "158.0.8127.108",
+  "gpu": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001681) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "load": 360.6000000014901,
+  "fps": 62.10946793723938,
+  "p95": 20.900000000000546,
+  "over33": 0,
+  "workers": [
+    24,
+    23
+  ],
+  "delivered": [
+    19,
+    41
+  ],
+  "frames": 496
+}

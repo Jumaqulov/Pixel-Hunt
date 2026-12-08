@@ -1,0 +1,145 @@
+using UnityEngine;
+
+namespace MosaicBurrow
+{
+    public sealed partial class BurrowGame
+    {
+        // Keep the parent visible in state while a child dialog is on top.
+        // Closing an album, settings or confirmation then reveals its exact caller.
+        private enum Page { Home, Board, Pause }
+        private enum Dialog { None, Album, Settings, Restart }
+        private Page page = Page.Home;
+        private Dialog dialog;
+        internal bool HasStarted { get; private set; }
+        internal bool HomeOpen => page == Page.Home;
+        internal bool PauseOpen => page == Page.Pause;
+        internal bool SettingsOpen => dialog == Dialog.Settings;
+        internal bool RestartOpen => dialog == Dialog.Restart;
+        internal bool CollectionOpen => dialog == Dialog.Album;
+        internal bool OverlayOpen => page != Page.Board || dialog != Dialog.None || Cleared;
+        internal int HomeLevel => Cleared && NextMissing >= 0 ? NextMissing : LevelIndex;
+
+        private float? pausedAt;
+        internal float HudTime => pausedAt ?? Time.unscaledTime;
+
+        // Legacy Animation keeps running even when the board Update returns early.
+        private void SyncGait()
+        {
+            float speed = OverlayOpen ? 0 : GaitSpeed;
+            foreach (var worker in workers)
+                if (worker.Actor.Gait != null) worker.Actor.Gait.speed = speed;
+        }
+
+        private void SyncPause()
+        {
+            SyncGait();
+            // A finished postcard has no active workers. Replaying it can reset
+            // the board directly, so only explicit menus own this timer.
+            if (page != Page.Board || dialog != Dialog.None)
+            {
+                // Preserve the first timestamp through nested dialogs.
+                pausedAt ??= Time.unscaledTime;
+                return;
+            }
+            if (!pausedAt.HasValue) return;
+            float pause = Time.unscaledTime - pausedAt.Value;
+            pausedAt = null;
+            hintUntil += pause;
+            messageUntil += pause;
+            for (int i = 0; i < RaisedAt.Length; i++) RaisedAt[i] += pause;
+        }
+
+        private void EnterBoard()
+        {
+            HasStarted = true;
+            page = Page.Board;
+            dialog = Dialog.None;
+            SyncPause();
+        }
+
+        internal void PlayFromHome()
+        {
+            if (!HomeOpen || dialog != Dialog.None) return;
+            if (Cleared)
+            {
+                StartPicture(HomeLevel);
+                return;
+            }
+            EnterBoard();
+            Save();
+        }
+
+        internal void GoHome()
+        {
+            page = Page.Home;
+            dialog = Dialog.None;
+            SyncPause();
+            Save();
+        }
+
+        internal void OpenPause()
+        {
+            if (OverlayOpen) return;
+            page = Page.Pause;
+            SyncPause();
+            Save();
+        }
+
+        internal void ResumePlay()
+        {
+            if (PauseOpen && dialog == Dialog.None) EnterBoard();
+        }
+
+        internal void OpenSettings()
+        {
+            if ((HomeOpen || PauseOpen) && dialog == Dialog.None) dialog = Dialog.Settings;
+        }
+
+        internal void CloseSettings()
+        {
+            if (SettingsOpen) dialog = Dialog.None;
+        }
+
+        internal void OpenCollection()
+        {
+            if (dialog != Dialog.None) return;
+            dialog = Dialog.Album;
+            SyncPause();
+            Save();
+        }
+
+        internal void CloseCollection()
+        {
+            if (!CollectionOpen) return;
+            dialog = Dialog.None;
+            SyncPause();
+        }
+
+        internal void RequestRestart()
+        {
+            if (HomeOpen || Cleared || dialog != Dialog.None) return;
+            if (!PauseOpen && Progress == 0 && System.Array.TrueForAll(Tray.Slots, slot => slot == null))
+            {
+                ResetBoard();
+                return;
+            }
+
+            dialog = Dialog.Restart;
+            SyncPause();
+            Save();
+        }
+
+        internal void ResolveRestart(bool restart)
+        {
+            if (!RestartOpen) return;
+            dialog = Dialog.None;
+            if (restart)
+            {
+                EnterBoard();
+                ResetBoard();
+                return;
+            }
+            SyncPause();
+        }
+    }
+}

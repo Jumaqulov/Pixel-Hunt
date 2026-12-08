@@ -1,0 +1,72 @@
+# Local notes contain machine-specific paths.
+/progress.md
+
+# Exports, archives and raw QA runs stay local. Reports are tracked.
+# Existing curated illustrations and test fixtures are tracked individually.
+/Builds/*
+!/Builds/*-QA.md
+
+# Unity's project-level rules also cover Library, Temp, Logs and UserSettings.
+/Unity3D/[Bb]uild*/
+/Unity3D/[Mm]emoryCaptures/
+/Unity3D/[Rr]ecordings/
+/Unity3D/[Ss]ysinfo.txt
+/Unity3D/[Cc]rashes/
+/Unity3D/ExportedObj/
+/Unity3D/.utmp/
+/Unity3D/Assets/StreamingAssets/aa/
+/Unity3D/Assets/StreamingAssets/aa.meta
+/Unity3D/*.slnx
+/Unity3D/*.unitypackage
+/Unity3D/*.apk
+/Unity3D/*.aab
+
+# Editors, test output and dependency caches
+.vs/
+.idea/
+.vscode/
+.gradle/
+*.user
+*.suo
+*.userprefs
+*.pidb
+*.opendb
+*.VC.db
+*.csproj.user
+obj/
+bin/
+TestResults/
+node_modules/
+playwright-report/
+test-results/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+*.log
+*.tmp
+*.bak
+*.swp
+*.blend[0-9]*
+*.blend@
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Credentials, signing keys and local environment overrides
+.env
+.env.*
+!.env.example
+.secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.mobileprovision
+*.ulf
+*.upmconfig.toml
+credentials.json
+secrets.json
+local.properties

@@ -1,0 +1,15 @@
+* text=auto eol=lf
+
+# The release manifest hashes the actual Unity source bytes. Preserve even
+# mixed line endings on checkout, independently of core.autocrlf.
+Unity3D/** -text
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.blend binary
+*.fbx binary
+*.wav binary
+*.ogg binary
+*.mp4 binary
+*.ttf binary
+*.otf binary

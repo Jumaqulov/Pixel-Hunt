@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Unity3D/Assets/Burrow/LevelCatalog.cs" Link="LevelCatalog.cs" />
+    <Compile Include="../../Unity3D/Assets/Burrow/BerryPicture.cs" Link="BerryPicture.cs" />
+    <Compile Include="../../Unity3D/Assets/Burrow/BerryDeck.cs" Link="BerryDeck.cs" />
+    <Compile Include="../../Unity3D/Assets/Burrow/ColorTray.cs" Link="ColorTray.cs" />
+    <Compile Include="../../Unity3D/Assets/Burrow/MosaicRoutes.cs" Link="MosaicRoutes.cs" />
+  </ItemGroup>
+</Project>

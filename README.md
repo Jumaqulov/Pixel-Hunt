@@ -1,0 +1,68 @@
+# PixelHunt 1.6.0
+
+Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yopiq ranglarga yo‘l ochib, yettita otkritkani yig‘ing.
+
+[Ishga tushirish](#lokal-ishga-tushirish) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
+
+Kartadagi katta son sig‘imni, doira esa hozir olinadigan piksellar sonini bildiradi. Bosib tursangiz, izoh chiqadi. Joylar band bo‘lib, chumolilar to‘xtasa, **Yordam** qaysi kartani qaytarish va keyin qaysi kartani yuborishni ko‘rsatadi.
+
+Har urinishda bir marta **Bekor qilish** yoki **Z** bilan oxirgi karta yuborilishidan oldingi holatga qayting. Birinchi olti rasmda ochiq rangga mos istalgan ko‘rinib turgan kartani tanlash mumkin. Yettinchi rasm **Ruby Cap** da har ustunning faqat birinchi kartasi o‘ynaladi.
+
+Birinchi bosishdan keyin fon musiqasi boshlanadi. **Sozlamalar** ichida **Musiqa** va **Effektlar** balandligini alohida o‘zgartiring. Foizni bosish ovozni o‘chiradi, **O‘chiq** tugmasi avvalgi balandlikni qaytaradi.
+
+Yangi o‘yinni **O‘ynash** bilan boshlang. Saqlangan rasm **Davom etish** orqali ochiladi. O‘yin paytida yuqori chapdagi **Pauza**, klaviaturada **P** yoki **Esc** ishlaydi. Menyuda strelkalar yoki Tab bilan tanlang, Enter yoki bo‘sh joy tugmasi bilan oching. Esc oldingi oynaga qaytaradi.
+
+## Lokal ishga tushirish
+
+Unity Hub’da **6000.3.10f1** va **Web Build Support** modulini o‘rnating. Editor’da ishlash uchun `Unity3D` papkasini loyiha sifatida oching va `Assets/Burrow/LanternGlade.unity` sahnasini tanlang.
+
+Git’dan yangi nusxa olganda WebGL eksportini yarating. Unity Editor’da shu loyihani yopib, Windows PowerShell’da repo ildizidan quyidagi buyruqlarni bajaring. Unity boshqa joyga o‘rnatilgan bo‘lsa, manzilni moslang. Paketlash va lokal server uchun Python 3 kerak.
+
+~~~powershell
+$unity = "C:\Program Files\Unity\Hub\Editor\6000.3.10f1\Editor\Unity.exe"
+& $unity -batchmode -nographics -quit -projectPath "$PWD\Unity3D" -buildTarget WebGL -executeMethod MosaicBurrow.Editor.BurrowBuild.Web -logFile "$PWD\webgl.log" | Out-Host
+if ($LASTEXITCODE -ne 0) { throw "Unity build xatosi. webgl.log faylini tekshiring." }
+python Tools/package_pixelhunt.py
+~~~
+
+Eksport `Builds/PixelHunt-Web` ichiga, paket `Builds/PixelHunt-Web.zip` fayliga yoziladi. Server ishga tushgach, [lokal o‘yinni oching](http://127.0.0.1:8523/?play=1.6.0).
+
+Server ishlamayotgan bo‘lsa, loyiha papkasida quyidagi buyruqni bajaring. Terminalni ochiq qoldiring. Server Unity fayllari uchun gzip va WebAssembly sarlavhalarini yuboradi.
+
+~~~powershell
+python Tools/preview_pixelhunt.py
+~~~
+
+Tekshiruvlarni boshqa terminalda shu papkadan bajaring. Kadrlar testi Python Pillow kutubxonasini ishlatadi.
+
+~~~powershell
+powershell -ExecutionPolicy Bypass -File Tools/test_rules.ps1
+python Tools/package_pixelhunt.py --check --url http://127.0.0.1:8523
+python Tests/Web/check-visual-captures.py
+~~~
+
+## Loyiha xaritasi
+
+Git’da manba, sinovlar, hisobotlar va ularga kerakli media saqlanadi. Tayyor eksportlar, ZIP paketlari, manifestlar, ish qaydlari va eski versiya arxivlari lokal qoladi. Tarixiy hisobotlardagi shu fayllarga hamda lokal serverlarga havolalar tegishli arxiv mavjud bo‘lganda ishlaydi.
+
+| Joy | Vazifasi |
+|---|---|
+| [Unity3D](Unity3D/) | Unity 6.3 va C#. LanternGlade sahnasi, BurrowGame, HUD, chumoli modeli va animatsiyasi. WebGL eksporti uchun MosaicBurrow.Editor.BurrowBuild.Web ishlatiladi. |
+| [Art3D](Art3D/) | [Blender manbasi](Art3D/Copper%20Ant.blend), model, yog‘och, kartalar va Berry Swirl rasmini tayyorlash skriptlari. |
+| [Builds](Builds/) | Joriy eksport, ZIP, `Builds/PixelHunt-manifest.json`, QA hisobotlari va brauzer kadrlari. |
+| [Tests](Tests/) va [Tools](Tools/) | Qoidalar, temp, saqlov namunalari, brauzer sinovlari, lokal server, paket va taqqoslash sahifasini tayyorlash. |
+| [1.1.0 hisoboti](Builds/PixelHunt-1.1.0-QA.md) | Eski eksport Builds/QA-1.1.1/old ichida. Oldingi va yangi temp o‘lchovlari saqlandi. |
+| [1.1.1 hisoboti](Builds/PixelHunt-1.1.1-QA.md) | Eksport Builds/Visual/before ichida. Taqqoslash sahifasini media papkalari bilan birga saqlang. |
+| [1.2.0 hisoboti](Builds/PixelHunt-1.2.0-QA.md) | Menyu qo‘shilishidan oldingi `Builds/Release-1.2.0/PixelHunt-Web.zip` va manifest saqlandi. |
+| [1.3.0 hisoboti](Builds/PixelHunt-1.3.0-QA.md) | Ovoz qo‘shilishidan oldingi `Builds/Release-1.3.0/PixelHunt-Web.zip` va menyu kadrlari. |
+| [1.4.0 hisoboti](Builds/PixelHunt-1.4.0-QA.md) | Musiqa va effektlar, 3D tugmalardan oldingi `Builds/Release-1.4.0/PixelHunt-Web.zip`. |
+| [1.5.0 hisoboti](Builds/PixelHunt-1.5.0-QA.md) | 3D tugmalar, yangi qoidalardan oldingi `Builds/Release-1.5.0/PixelHunt-Web.zip`. |
+| Lokal `progress.md` va loyiha tashqarisidagi arxiv | Canvas va ilk Unity prototiplari, eski loglar, tiklash tartibi va fayllar ro‘yxati. |
+
+## 2026-12-07 inventari
+
+Unity Assets ichidagi 58 ta .meta GUID noyob. Fayl juftlari va loyiha ichidagi GUID bog‘lanishlari tekshirildi. Resources orqali nom bilan olinadigan 25 ta resurs, jumladan box00–14, Maple, shrift va belgilar saqlandi. WebGL shabloni, plaginlar va litsenziyalar ham eksportga kerak. CherryPicture.cs uchun faol chaqiriq topilmadi. U va .gitkeep manba manifestiga kirgani uchun joyida qoldi.
+
+Bir xil SHA-256 ga ega bo‘lgan versiya kadrlari, test namunalari va litsenziyalar alohida yo‘llardan ishlatiladi. Faqat mustaqil havolasi topilmagan 15 ta takroriy kadr arxivga olindi. Unity sozlamalari saqlandi. Bee keshi keyingi yig‘ishda yana yaratilishi mumkin.
+
+Tozalashdan keyin olti daraja qoidalari, uch versiyaning ZIP va eksportlari, joriy server fayllari tekshirildi. Chrome’da 390 × 740 sensorli emulyatsiya va 907 × 510 oynada o‘yin sinovdan o‘tdi. Taqqoslash sahifasida 41 ta PNG ochildi va 4 ta MP4 ijro etildi. Mavjud 1.2.0 eksporti o‘zgarishsiz qoldi.
