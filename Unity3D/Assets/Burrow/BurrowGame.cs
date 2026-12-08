@@ -34,6 +34,7 @@ namespace MosaicBurrow
         private float hintUntil;
         private string message;
         private float messageUntil;
+        internal bool SlotWorking(ColorTray.Slot slot) => ColorTray.IsWorking(slot,navigation);
         internal bool Working => workers.Count!=0 || pending.Count!=0 || Tray.Working(navigation);
         internal bool FindRecall(out int seat,out int lane,out int depth) =>
             Tray.FindRecall(navigation,out seat,out lane,out depth);
@@ -55,14 +56,9 @@ namespace MosaicBurrow
         {
             get
             {
-                if(Tray==null || workers.Count>0 || pending.Count>0) return false;
-                bool any=false;
-                foreach(var slot in Tray.Slots) if(slot!=null)
-                {
-                    any=true;
-                    if(navigation.Available(slot.Pigment)>0) return false;
-                }
-                return any;
+                if(Tray==null || Working)return false;
+                foreach(var slot in Tray.Slots)if(slot!=null)return true;
+                return false;
             }
         }
         private int[,] tileColors;

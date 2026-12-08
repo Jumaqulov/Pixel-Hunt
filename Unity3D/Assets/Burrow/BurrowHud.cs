@@ -5,7 +5,7 @@ namespace MosaicBurrow
     [RequireComponent(typeof(BurrowGame))]
     public sealed class BurrowHud : MonoBehaviour
     {
-        private enum Face { Working, Available, Closed, Full, Queued }
+        private enum Face { Working, Waiting, Available, Closed, Full, Queued }
         private BurrowGame game;
         private GUIStyle display, small;
         private readonly Texture2D[] paints=new Texture2D[BerryPicture.Hex.Length];
@@ -151,7 +151,8 @@ namespace MosaicBurrow
                     r=Inset(r,r.width*inset,r.height*inset);
                     r.y+=3*(1-t);
                     if(recall)r=Inset(r,2,2);
-                    Rect cap=Piece(r,hit,slot.Pigment,slot.Left,Face.Working,slot.Flying>0,interactive);
+                    Face state=game.SlotWorking(slot)?Face.Working:Face.Waiting;
+                    Rect cap=Piece(r,hit,slot.Pigment,slot.Left,state,interactive,recall:recall);
                     if(recall)Step(cap,1);
                 }
                 if(interactive && Tap(hit))game.TapWorkSlot(i);
@@ -166,7 +167,7 @@ namespace MosaicBurrow
 
         private void Step(Rect cap,int step)
         {
-            Rect chip=step==1 ? new Rect(cap.xMax-17,cap.y-2,19,19) : new Rect(cap.x-3,cap.y-4,19,19);
+            Rect chip=new(cap.x-3,cap.y-4,19,19);
             Box(chip,Ink,10);
             Box(Inset(chip,1,1),Glow,9);
             Label(chip,step.ToString(),16,Ink);
@@ -233,7 +234,7 @@ namespace MosaicBurrow
                         r=Inset(r,1.4f,1.4f);
                     }
                     var face=game.QueueBlocked(col,row)?Face.Queued:full?Face.Full:ok?Face.Available:Face.Closed;
-                    Rect cap=Piece(r,hit,card.Pigment,card.Size,face,false,interactive,game.OpenCount(col,row));
+                    Rect cap=Piece(r,hit,card.Pigment,card.Size,face,interactive,game.OpenCount(col,row));
                     if(show && !ok)Step(cap,2);
                     else if(show)Badge(new(cap.center.x-6,cap.y-4,12,12),3);
                     // Closed controls still accept a tap so the game can explain the reason.
@@ -303,16 +304,17 @@ namespace MosaicBurrow
 
         private float Flight(int col)=>game.ReducedMotion?1:Mathf.SmoothStep(0,1,Mathf.Clamp01((game.HudTime-game.RaisedAt[col])/.20f));
 
-        private Rect Piece(Rect r,Rect hit,int pigment,int count,Face face,bool running,bool interactive,int open=0)
+        private Rect Piece(Rect r,Rect hit,int pigment,int count,Face face,bool interactive,int open=0,bool recall=false)
         {
             Color color=pigments[pigment];
             if(face==Face.Working)Box(Inset(r,-1,-1),Aqua,9);
+            if(face==Face.Waiting)Box(Inset(r,-1,-1),GoldEdge,9);
             if(face==Face.Closed)color=Color.Lerp(color,Deep,.32f);
             if(face==Face.Full)color=Color.Lerp(color,Rim,.31f);
             if(face==Face.Queued)color=Color.Lerp(color,Deep,.48f);
             r=EnamelKey.Draw(r,color,hit,false,interactive&&!game.OverlayOpen);
             if(Event.current.type!=EventType.Repaint)return r;
-            bool slot=face==Face.Working;
+            bool slot=face==Face.Working || face==Face.Waiting;
             // The large, outlined number remains the capacity. Keep its ink
             // clear of the small, live target count even in a five-column tray.
             float center=r.x+r.width*(slot ? .50f : .425f);
@@ -325,23 +327,9 @@ namespace MosaicBurrow
             else Label(new(center-r.width*.18f,r.y,r.width*.36f,r.height),count.ToString(),19,Ink);
             float mark=Mathf.Min(r.height*.47f,r.width*(slot ? .25f : .21f));
             float mx=r.x+r.width*(slot ? .158f : .12f);
-            float my=slot?r.center.y:r.y+r.height*.74f;
+            float my=slot && !recall?r.center.y:r.y+r.height*.74f;
             DrawMark(new(mx-mark/2,my-mark/2,mark,mark),pigment);
-            float d=Mathf.Clamp(r.width*.25f,14,21);
-            Rect badge=new(r.xMax-d+1,r.y,d,d);
-            if(face==Face.Working)
-            {
-                Box(badge,Ink,d*.5f);
-                Box(Inset(badge,1,1),Cream,d*.5f-1);
-                Box(Inset(badge,2,2),Aqua,d*.5f-2);
-                for(int i=0;i<3;i++)
-                {
-                    float wave=running && !game.ReducedMotion?Mathf.Max(0,Mathf.Sin(game.HudTime*7-i*1.1f)):0;
-                    float diameter=d*(.135f+.045f*wave);
-                    Box(new(badge.center.x+(i-1)*d*.19f-diameter/2,
-                        badge.center.y-diameter/2-wave*d*.11f,diameter,diameter),Cream,diameter/2);
-                }
-            }
+            if(slot)SlotBadge(r,face==Face.Working);
             else
             {
                 float side=Mathf.Min(r.height*.79f,r.width*.326f);
@@ -350,8 +338,8 @@ namespace MosaicBurrow
                 Box(Inset(live,1,1),open==0?Deep:Aqua,side/2-1);
                 Label(new(live.x-1,live.y-1,side+2,side+2),open.ToString(),
                     Mathf.Clamp(Mathf.RoundToInt(side*.71f),13,20),Color.white);
-                d=Mathf.Min(r.height*.48f,r.width*.22f);
-                badge=new Rect(mx-d/2,r.y+r.height*.25f-d/2,d,d);
+                float d=Mathf.Min(r.height*.48f,r.width*.22f);
+                Rect badge=new(mx-d/2,r.y+r.height*.25f-d/2,d,d);
                 if(face==Face.Queued)
                 {
                     // Three stacked lines distinguish queue order from a
@@ -366,6 +354,35 @@ namespace MosaicBurrow
                 Badge(badge,face==Face.Available?0:face==Face.Closed?1:2);
             }
             return r;
+        }
+
+        private void SlotBadge(Rect cap,bool working)
+        {
+            float d=Mathf.Clamp(cap.width*.29f,18,26);
+            Rect badge=new(cap.xMax-d+1,cap.center.y-d/2,d,d);
+            Box(badge,Ink,d/2);
+            Box(Inset(badge,1,1),Cream,d/2-1);
+            Box(Inset(badge,2,2),working?Aqua:Ink,d/2-2);
+            Vector2 c=badge.center;
+            if(working)
+            {
+                for(int i=0;i<3;i++)
+                {
+                    float wave=game.ReducedMotion?0:Mathf.Max(0,Mathf.Sin(game.HudTime*7-i*1.1f));
+                    float size=d*.145f;
+                    Box(new(c.x+(i-1)*d*.21f-size/2,c.y-size/2-wave*d*.09f,size,size),Cream,size/2);
+                }
+                return;
+            }
+            // A solid, stepped hourglass stays legible even at small WebGL
+            // sizes and does not depend on emoji or the installed font.
+            float unit=d/12;
+            for(int row=-3;row<=3;row++)
+            {
+                float width=(1+2*Mathf.Abs(row))*unit;
+                Box(new(c.x-width/2,c.y+(row-.5f)*unit,width,unit+.25f),
+                    Mathf.Abs(row)==3?Cream:Glow,0);
+            }
         }
 
         internal static void DrawMark(Rect r,int pigment)

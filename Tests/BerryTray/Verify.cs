@@ -107,24 +107,41 @@ internal static class Verify
         Check(tray.Peek(2,0).Size==11 && tray.OpenCount(2,0,nav)==2,"Expected two open targets on the 11-card.");
         Console.WriteLine("Sunny Daisy gold shows 2 open out of 11.");
         Check(tray.TryPlace(2,0,nav,out int seat,out var gold),"Gold corners should be reachable.");
-        Check(tray.Working(nav),"A reserved trip must count as work.");
+        var yellow=tray.Slots[seat];
+        Check(!ColorTray.IsWorking(null,nav),"An empty slot cannot be working.");
+        Check(ColorTray.IsWorking(yellow,nav) && tray.Working(nav),"A queued first trip must count as work.");
         nav.Collect(gold);tray.Arrive(seat);
-        Check(tray.Working(nav),"The second dispatch is possible even between trips.");
+        Check(yellow.Flying==0 && ColorTray.IsWorking(yellow,nav) && tray.Working(nav),
+            "The second dispatch is possible even between trips.");
         Check(nav.TryReserve(Pig('H'),out gold),"Second corner missing.");
-        tray.Slots[seat].Flying++;nav.Collect(gold);
+        yellow.Flying++;
+        Check(nav.Available(Pig('H'))==0 && ColorTray.IsWorking(yellow,nav),
+            "An outbound reservation is work even with no other targets.");
+        nav.Collect(gold);
+        Check(ColorTray.IsWorking(yellow,nav),"The returning load keeps its slot active.");
         Check(tray.Working(nav) && !tray.FindRecall(nav,out _,out _,out _),"A returning load is still work.");
         tray.Arrive(seat);
         Check(nav.Available(Pig('H'))==0 && tray.Slots[seat].Left==9,"Early gold should wait for the flower center.");
-        Check(!tray.Working(nav) && tray.HasPlacement(nav),"An idle slot and playable petals should allow another move.");
+        Check(!ColorTray.IsWorking(yellow,nav) && !tray.Working(nav) && tray.HasPlacement(nav),
+            "The nine remaining yellow beads must wait for the flower center.");
         Check(tray.TryPlace(1,0,nav,out int petals,out var ivory),"The remaining seat should admit petals.");
         while(true)
         {
-            nav.Collect(ivory);tray.Arrive(petals);
-            if(nav.Available(Pig('H'))>0)break;
+            Check(tray.Working(nav) && ColorTray.IsWorking(tray.Slots[petals],nav) && !ColorTray.IsWorking(yellow,nav),
+                "The ivory worker must not change the waiting yellow slot until a path opens.");
+            nav.Collect(ivory);
+            if(nav.Available(Pig('H'))>0){
+                Check(yellow.Flying==0 && ColorTray.IsWorking(yellow,nav),
+                    "The yellow slot must reactivate at pickup, before its next dispatch.");
+                tray.Arrive(petals);
+                break;
+            }
+            tray.Arrive(petals);
             Check(nav.TryReserve(Pig('I'),out ivory),"Petals should reveal the center.");
             tray.Slots[petals].Flying++;
         }
         Check(nav.TryReserve(Pig('H'),out _),"Gold should resume as soon as the center is open.");
+        Console.WriteLine("Sunny Daisy yellow worked, waited with 9, then resumed when an ivory pickup opened the center.");
     }
 
     private static void SameColorHints()
@@ -208,7 +225,8 @@ internal static class Verify
         int pink = WorkCard(tray,routes,4,0);
         Check(tray.FreeSlot < 0, "Taking all three star colors should use up the seats.");
         foreach (var slot in tray.Slots)
-            Check(routes.Available(slot.Pigment) == 0, "The remaining stars should need a new route.");
+            Check(routes.Available(slot.Pigment)==0 && !ColorTray.IsWorking(slot,routes),
+                "All three star slots should be waiting for a new route.");
         Check(!tray.Working(routes) && !tray.HasPlacement(routes),"Stranded stars should require a recall.");
         Check(tray.FindRecall(routes,out int seat,out int lane,out int depth),"No recall found.");
         var follow=tray.Peek(lane,depth);

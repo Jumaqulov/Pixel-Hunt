@@ -102,10 +102,15 @@ namespace MosaicBurrow
             return false;
         }
 
+        // Flying includes the reserved first trip even while it waits for dispatch.
+        // Between trips a newly exposed target makes this slot active immediately.
+        internal static bool IsWorking(Slot slot,MosaicRoutes routes) =>
+            slot!=null && (slot.Flying>0 || (slot.Left>0 && routes.Available(slot.Pigment)>0));
+
         internal bool Working(MosaicRoutes routes)
         {
             foreach(var slot in Slots)
-                if(slot!=null && (slot.Flying>0 || (slot.Left>0 && routes.Available(slot.Pigment)>0)))return true;
+                if(IsWorking(slot,routes))return true;
             return false;
         }
 
