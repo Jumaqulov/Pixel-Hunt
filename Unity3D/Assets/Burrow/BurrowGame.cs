@@ -389,9 +389,9 @@ namespace MosaicBurrow
             Tray=new ColorTray(Level);
             for(int i=0;i<ColorTray.Columns;i++){RaisedAt[i]=-100;ToSeat[i]=-1;MovedCard[i]=null;}
             for(int i=0;i<ColorTray.SlotCount;i++){SeatPlacedAt[i]=-100;SeatFromLane[i]=-1;}
-            HintLane=-1;messageUntil=0;tutorialDone=false;
+            HintLane=-1;messageUntil=0;slotHintUntil=0;tutorialDone=false;
             Progress=0;waveTime=0;nextDispatch=0;turn=0;
-            ResetDeliveryPulse();ClearLossPenaltyForNewBoard();
+            ResetDeliveryPulse();lossPenalized=false;
             navigation.Reset(tileColors);UpdateViewport();ApplyOpeningHint();
         }
         public void ResetBoard(){PrepareLevel(LevelIndex);Save();}

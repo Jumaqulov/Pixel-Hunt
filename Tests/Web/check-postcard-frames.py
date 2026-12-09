@@ -39,7 +39,8 @@ def check(folder, encode):
     def load(name):
         return json.loads((folder / (name+".json")).read_text())
     win = load("win")["frames"]
-    assert any(f["n"] == 48 and f["loaded"] and f["ms"] < 0 for f in win)
+    total = load("win")["total"]
+    assert any(f["n"] == total - 1 and f["loaded"] and f["ms"] < 0 for f in win)
     ref = read(folder / win[-1]["file"])
     h, w = ref.shape[:2]
     s = min(w/360, h/680)
@@ -68,7 +69,7 @@ def check(folder, encode):
     for f in win:
         if f["ms"] < 0:
             continue
-        assert f["n"] == 49
+        assert f["n"] == total
         delta = read(folder/f["file"]) - ref
         light = delta[art].mean(axis=2)
         outside = delta.copy()
@@ -76,8 +77,10 @@ def check(folder, encode):
         assert np.max(abs(outside)) <= 2, ("outside postcard", f)
         # Paper behind the caption may catch the light. Solid ink must stay dark.
         title = np.s_[y(427):y(457), x(48):x(264)]
-        ink = (ref[title].max(axis=2) < 82)
-        assert ink.any() and np.max(abs(delta[title][ink])) <= 2, ("caption", f)
+        # PostcardUI.Ink is navy (#102961). Allow small rendering differences
+        # when finding solid glyph interiors, then compare those pixels strictly.
+        ink = np.max(abs(ref[title] - [16, 41, 97]), axis=2) <= 6
+        assert ink.sum() >= 50 and np.max(abs(delta[title][ink])) <= 2, ("caption", f)
         if light.max() < 8:
             continue
         rows, cols = np.where(light > 10)
@@ -96,7 +99,7 @@ def check(folder, encode):
         data = load(name)
         assert 0 < data["up"] < 320
         # Confirm the sweep was visible before release, even on an already collected card.
-        before = [f for f in data["frames"] if 0 <= f["ms"] < data["up"] and f["n"] == 49][-1]
+        before = [f for f in data["frames"] if 0 <= f["ms"] < data["up"] and f["n"] == total][-1]
         diff = read(folder/before["file"])[art]-ref[art]
         assert diff.min() >= -2 and diff.mean(axis=2).max() > 8, name
     picks = [max((f for f in win if f["ms"] < 0), key=lambda f:f["ms"])]
@@ -116,4 +119,4 @@ if __name__ == "__main__":
     parser.add_argument("--width",choices=["390","907"])
     args = parser.parse_args()
     for size in ([args.width] if args.width else ["390","907"]):
-        check(args.root/size, args.video)
+        check(args.root/("sheen-"+size), args.video)

@@ -12,6 +12,8 @@ namespace MosaicBurrow
         internal const string Uzbek="uz", English="en", Russian="ru";
         internal static string Language { get; private set; } = English;
         internal static bool SaveFailed { get; private set; }
+        internal static string ArchiveNotice => Pick("Eski progress va albom alohida saqlandi.", "Your old progress and album are saved separately.", "Прежний прогресс и альбом сохранены отдельно.");
+        internal static string NewCatalog => Pick("Yangi rasmlar 1-darajadan boshlanadi.", "The new collection starts at level 1.", "Новая коллекция начинается с уровня 1.");
         private const string Key="pixelhunt.language.v1";
 
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -145,6 +147,7 @@ namespace MosaicBurrow
         internal static string FrontFirst => Pick("Avval shu ustunning oldingi kartasini yuboring.", "Choose the top card in this column first.", "Сначала выберите верхнюю карту столбца.");
         internal static string Working => Pick("Chumolilar ishlayapti", "The ants are working", "Муравьи работают");
         internal static string FreeSlot => Pick("Avval joy bo‘shating.", "Free a slot first.", "Сначала освободите ячейку.");
+        internal static string WaitForFreeSlot => Pick("Slotlar band. Bittasi bo‘shashini kuting.", "All slots are full. Wait for one to free up.", "Все ячейки заняты. Дождитесь свободной.");
         internal static string Closed => Pick("Bu rangga hali yo‘l yo‘q.", "This color has no open path yet.", "К этому цвету пока нет пути.");
         internal static string Ready => Pick("Kartani yuborish mumkin.", "This card is ready to send.", "Карту можно отправить.");
         internal static string RecallFirst => Pick("Avval yoritilgan joydagi kartani qaytaring.", "Return the highlighted card from its slot.", "Верните выделенную карту из ячейки.");
@@ -165,10 +168,12 @@ namespace MosaicBurrow
         internal static string EnergyTitle => Pick("Energiya", "Energy", "Энергия");
         internal static string OutOfEnergyTitle => Pick("Energiya tugadi", "Out of energy", "Нет энергии");
         internal static string EnergyRule => Pick("Har yutqazganda 1 energiya ketadi.", "You lose 1 energy on each loss.", "При каждом проигрыше тратится 1 энергия.");
-        internal static string WatchAdPrompt => Pick("Reklama ko‘rib +1 energiya oling!", "Watch a short ad to get +1 energy!", "Посмотрите рекламу и получите +1 энергию!");
-        internal static string WatchAdBtn => Pick("Reklama · +1", "Watch Ad · +1", "Реклама · +1");
+        internal static string FreeRetryPrompt => Pick("Bepul qayta urinish mumkin.", "A free retry is available.", "Доступна бесплатная попытка.");
+        internal static string FreeRetry => Pick("Bepul urinish · +1", "Free Retry · +1", "Бесплатно · +1");
+        internal static string WatchAdBtn => Pick("Reklama · +2", "Watch Ad · +2", "Реклама · +2");
+        internal static string AdWaiting => Pick("Reklama kutilmoqda…", "Waiting for an ad…", "Ожидание рекламы…");
         internal static string AdPlaying => Pick("Reklama ko‘rsatilmoqda…", "Watching ad…", "Идёт реклама…");
-        internal static string AdFailed => Pick("Reklama topilmadi. Keyinroq urinib ko‘ring.", "Ad unavailable. Try again shortly.", "Реклама недоступна. Попробуйте позже.");
+        internal static string AdFailed => Pick("Reklama ochilmadi.", "Ad unavailable.", "Реклама недоступна.");
         internal static string CommercialBreak => Pick("Qisqa tanaffus…", "Short break…", "Короткая пауза…");
         internal static string EnergyReady => Pick("O‘ynash uchun energiya yetarli!", "You have energy ready to play!", "Энергии достаточно для игры!");
     }

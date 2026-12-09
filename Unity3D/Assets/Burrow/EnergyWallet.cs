@@ -18,10 +18,13 @@ namespace MosaicBurrow
             return true;
         }
 
-        internal bool ClaimAdReward()
+        internal bool ClaimFreeRetry() => Recover(1);
+        internal bool ClaimAdReward() => Recover(2);
+
+        private bool Recover(int amount)
         {
             if (Current != 0) return false;
-            Current = 1;
+            Current = amount;
             return true;
         }
     }

@@ -1,18 +1,30 @@
-# PixelHunt 2.2.1
+# PixelHunt 2.2.4
 
-Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi (**CrazyGames SDK v3** bilan to‘liq integratsiya qilingan). Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yopiq ranglarga yo‘l ochib, o‘nta mozaika otkritkasini yig‘ing.
+Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yo‘l ochib, o‘nta mozaika otkritkasini yig‘ing.
 
-[Ishga tushirish](#lokal-ishga-tushirish) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
+[O‘ynash](http://127.0.0.1:8523/) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
 
-2.2.1 da chumolilar 3D quti ichidagi teshikdan (yuqori chetidan oshib) chiqadi va pikselni olgach Arena o‘rtasidagi markaziy yer iniga olib borib tashlaydi; 2.2.0 da pastki qutichalar panjarasi 3 qator ko‘rinishiga tushirilib, pastdan konveyer kabi ko‘tarilib chiqadigan qilindi. Avvalgi 2.1.2/2.1.1 da Level va Progress kapsulalari ajratildi, ko‘zga qulay **Muted Dusk Slate-Blue** fon va mat alabastr maydon, 3D chaqmoq energiya kapsulasi, ixcham 3D oltin progress paneli hamda 2.1.0 da rasmiy **CrazyGames HTML5 / Unity WebGL SDK v3** (`init`, `loadingStart`/`loadingStop`, `gameplayStart`/`gameplayStop`, `happytime`, `SDK.data` bulutli saqlash, `SDK.game.settings.muteAudio` ustuvor ovoz o‘chirish hamda `rewarded` / `midgame` reklama modullari) to‘liq ulandi. Portalga yuklashda `Builds/PixelHunt-Web.zip` faylini topshiring va CrazyGames Developer Portal’da **Progress Save** funksiyasini yoqing. [Oldingi va yangi kadrlar](Builds/Glade/compare.html) hamda [Berry Swirl videosi](Builds/Glade/berry.mp4) lokal saqlanadi.
+## 2.2.4
 
-Candy Heart’da 49-piksel uyaga kelganda otkritka ustidan bir marta jilo o‘tadi. **Kamroq animatsiya** yoqilganida rasm darhol tayyor ko‘rinadi.
+Energiya tugaganda bepul urinish +1 beradi. Reklama mavjud bo‘lsa, uni ixtiyoriy ko‘rib +2 olish mumkin. Javobsiz reklama so‘rovi kutish oynasini yopadi.
 
-Bosh menyu yoki pauzadan **Sozlamalar / Settings / Настройки** oynasini oching. Yuqori qatorda **O‘zbekcha**, **English** yoki **Русский** ni tanlang. Til darhol almashadi. Birinchi tashrifda o‘yin brauzer tilini oladi. U qo‘llanmasa, inglizcha ochiladi. Qo‘lda tanlangan til shu brauzerda o‘yin natijasidan alohida saqlanadi.
+Qutilardan kichik raqamli belgilar olib tashlandi. Qutida yig‘ilishi kerak bo‘lgan piksellar soni ko‘rinadi. Besh slot band bo‘lsa, **Yordam** slot bo‘shashini kutish kerakligini aytadi.
 
-Har bir kartada faqat undagi qolgan piksellar soni ko‘rsatiladi. Barcha yetti rasmda har ustunning faqat oldingi (yuqoridagi) kartasini tanlash mumkin: uni bosib (yoki klaviaturada **1**–**5** tugmalari bilan) yuqoridagi bo‘sh slotga yuboring.
+## Saqlov
 
-Bo‘sh slotga istalgan oldingi kartani qo‘yish mumkin; agar hozircha shu rangga ochiq yo‘l bo‘lmasa, karta slotda yo‘l ochilishini kutadi. Slotga chiqqan karta barcha piksellarini yetkazmaguncha o‘sha yerda qoladi. **Yordam** tugmasi o‘ynash mumkin bo‘lgan oldingi kartani va doskadagi ochiq nishonlarni yoritadi.
+- Yangi kampaniya `pixelhunt.progress.v3` kalitiga yoziladi. `pixelhunt.progress.v1` o‘zgarishsiz qoladi. Undagi v1 yoki v2 eski kolleksiya bo‘lsa, menyu yangi rasmlar birinchi darajadan boshlanishini tushuntiradi. Eski albomni avvalgi mos versiyada ochish mumkin.
+- Eski kalitdagi v3 holati tekshirilib, yangi kalitga nusxalanadi. Keyingi ochilishda yangi kalit ustuvor. Eski energiya qiymati birinchi ochilishda o‘qiladi. Keyingi saqlovlarda doska va energiya bitta yozuvga tushadi, shu sabab qayta boshlash saqlanmasa, eski doska o‘zining energiya holati bilan qaytadi.
+- Lokal serverda oddiy o‘yin brauzer xotirasidan foydalanadi. CrazyGames’da mehmon va hisobga kirgan o‘yinchining ma’lumotlari faqat [SDK Data Module](https://docs.crazygames.com/sdk/data/) orqali olinadi. Portalda **Progress Save** yoqilishi kerak. O‘qish amalga oshmasa, sahifani qayta oching. Lokal mock sinovlari natijalari hisobotda berilgan.
+
+## O‘yin
+
+O‘nta rasm, 16 rang va beshta ishchi slot mavjud. Pastda uch qator ko‘rinadi. Har ustunning faqat oldingi kartasini bosing yoki klaviaturadagi **1**–**5** tugmalaridan foydalaning. Keyingi karta yuqoriga siljiydi.
+
+Yo‘l yopiq bo‘lsa, yuborilgan karta slotda kutadi. Boshqa rangdagi chumolilar yo‘l ochgach, u ishlay boshlaydi. **Yordam** keyingi kartani va mos ochiq piksellarni yoritadi. Besh slot ham tiqilib qolsa, bitta energiya sarflanadi.
+
+Birinchi rasm **Juicy Watermelon** tugaganda otkritkadan bir marta jilo o‘tadi. **Kamroq animatsiya** yoqilsa, rasm darhol tayyor ko‘rinadi.
+
+**Sozlamalar** orqali o‘zbek, ingliz yoki rus tilini tanlang. Til tanlanmagan bo‘lsa, brauzer tili ishlatiladi. Qo‘llanmagan til uchun inglizcha ochiladi.
 
 Birinchi bosishdan keyin fon musiqasi boshlanadi. **Sozlamalar** ichida **Musiqa** va **Effektlar** balandligini alohida o‘zgartiring. Foizni bosish ovozni o‘chiradi, **O‘chiq** tugmasi avvalgi balandlikni qaytaradi.
 
@@ -39,13 +51,14 @@ Server ishlamayotgan bo‘lsa, loyiha papkasida quyidagi buyruqni bajaring. Term
 python Tools/preview_pixelhunt.py
 ~~~
 
-Tekshiruvlarni boshqa terminalda shu papkadan bajaring. Kadrlar testi Python Pillow kutubxonasini ishlatadi.
+Windows regressiyasi uchun Playwright, Chrome, 64 bitli Python 3, Pillow, NumPy va mavjud Security jurnalini o‘qish huquqi kerak. Playwright odatiy modul yo‘lida bo‘lmasa, `PLAYWRIGHT_PATH` orqali uning manzilini bering. Server ishlab turganida boshqa terminaldan bajaring.
 
 ~~~powershell
-powershell -ExecutionPolicy Bypass -File Tools/test_rules.ps1
-python Tools/package_pixelhunt.py --check --url http://127.0.0.1:8523
-python Tests/Web/check-visual-captures.py
+node Tests/Web/check-browser-config.cjs
+node Tests/Web/check-regressions.cjs
 ~~~
+
+Ikkinchi buyruq Windows’da qoidalar, paket, lokal HTTP va brauzer sinovlarini bajaradi. Dalillar yangi vaqtinchalik papkaga yoziladi. Boshqa joy kerak bo‘lsa, `PIXELHUNT_TEST_OUTPUT` uchun yangi papka tanlang. [Windows kuzatuvi](Tests/Web/Windows-Playwright.md) jurnalni o‘qiy olmasa yoki yangi 4625 yoki 4740 chiqsa, sinovni to‘xtatadi.
 
 ## Loyiha xaritasi
 
@@ -70,6 +83,9 @@ Git’da manba, sinovlar, hisobotlar va avval qo‘shilgan media saqlanadi. Yang
 | [1.8.0 hisoboti](Builds/PixelHunt-1.8.0-QA.md) | Lantern Glade ko‘rinishi, 38 ta WebGL regressiya sinovi va FPS o‘lchovlari. |
 | [1.9.0 hisoboti](Builds/PixelHunt-1.9.0-QA.md) | Old qator va slot qoidalari, check/qulf/Undo olib tashlanishi (`pixelhunt.progress.v1` v2). |
 | [2.0.0 hisoboti](Builds/PixelHunt-2.0.0-QA.md) | Cobalt-Blue 3D UI, Settings/Pause kabineti, 10 ta yangi mozaika va `5/5` energiya tizimi. |
+| [2.2.1 hisoboti](Builds/PixelHunt-2.2.1-QA.md) | Avvalgi menyu, energiya, 3D qutilar va SDK bo‘yicha tarixiy qaydlar. |
+| [2.2.2 hisoboti](Builds/PixelHunt-2.2.2-QA.md) | Kampaniya va SDK saqlovi sinovlari. Eksport `Builds/Release-2.2.2/` ichida. |
+| [2.2.3 hisoboti](Builds/PixelHunt-2.2.3-QA.md) | Energiya tiklash, reklama javobi va doska saqlovi sinovlari. Eksport `Builds/Release-2.2.3/` ichida. |
 | Lokal `progress.md` va loyiha tashqarisidagi arxiv | Canvas va ilk Unity prototiplari, eski loglar, tiklash tartibi va fayllar ro‘yxati. |
 
 ## Tarjimalar va shrift

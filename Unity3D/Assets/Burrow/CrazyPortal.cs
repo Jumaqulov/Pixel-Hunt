@@ -15,7 +15,8 @@ namespace MosaicBurrow
         [DllImport("__Internal")] private static extern void PixelHunt_GameplayStart();
         [DllImport("__Internal")] private static extern void PixelHunt_GameplayStop();
         [DllImport("__Internal")] private static extern void PixelHunt_HappyTime();
-        [DllImport("__Internal")] private static extern int PixelHunt_RequestAd(string kind, string goName);
+        [DllImport("__Internal")] private static extern int PixelHunt_CanRequestRewardedAd();
+        [DllImport("__Internal")] private static extern int PixelHunt_RequestAd(string kind, string goName, string request);
 #endif
 
         internal static bool IsPlatformMuted()
@@ -44,10 +45,19 @@ namespace MosaicBurrow
 #endif
         }
 
-        internal static bool TryRequestAd(string kind, string goName)
+        internal static bool CanRequestRewardedAd()
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
-            return PixelHunt_RequestAd(kind, goName) == 1;
+            return PixelHunt_CanRequestRewardedAd() == 1;
+#else
+            return false;
+#endif
+        }
+
+        internal static bool TryRequestAd(string kind, string goName, string request)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            return PixelHunt_RequestAd(kind, goName, request) == 1;
 #else
             return false;
 #endif

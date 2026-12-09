@@ -3,6 +3,7 @@ import argparse
 import gzip
 import hashlib
 import json
+import re
 import urllib.request
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
@@ -28,6 +29,12 @@ sources = {p.relative_to(unity).as_posix(): sha(p.read_bytes())
            for p in sorted((unity / folder).rglob('*')) if p.is_file()}
 assert 'index.html' in files and 'Licenses/LilitaOne-OFL.txt' in files
 assert 'Licenses/Nunito-OFL.txt' in files
+settings = (unity / 'ProjectSettings/ProjectSettings.asset').read_text(encoding='utf8')
+version = re.search(r'^  bundleVersion: (\S+)', settings, re.M).group(1)
+android_code = int(re.search(r'^  AndroidBundleVersionCode: (\d+)', settings, re.M).group(1))
+exported = re.search(r'\bproductVersion:\s*"([^"]+)"', files['index.html'].read_text(encoding='utf8'))
+if not exported or exported.group(1) != version:
+    raise SystemExit(f'WebGL version differs from Unity {version}. Rebuild before packaging.')
 if args.url:
     for name, file in files.items():
         with urllib.request.urlopen(args.url.rstrip('/')+'/'+name, timeout=10) as response:
@@ -46,7 +53,8 @@ with ZipFile(target) as z:
     for name, file in files.items():
         assert z.read(name) == file.read_bytes(), name
     assert gzip.decompress(z.read(next(n for n in files if n.endswith('.wasm.gz')))).startswith(b'\0asm')
-fingerprints = dict(archive=sha(target.read_bytes()), web={n: sha(f.read_bytes()) for n,f in files.items()}, unity=sources)
+fingerprints = dict(productVersion=version, AndroidBundleVersionCode=android_code,
+                    archive=sha(target.read_bytes()), web={n: sha(f.read_bytes()) for n,f in files.items()}, unity=sources)
 if args.check:
     assert json.loads(manifest.read_text(encoding='utf8')) == fingerprints, 'Source or export changed since packaging'
 else:

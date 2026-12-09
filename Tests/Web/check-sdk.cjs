@@ -1,0 +1,108 @@
+'use strict';
+// Isolate mock accounts from raw localStorage and record attempts to touch player keys.
+const {entry,play,K,prefs,fresh,assert,inspect}=require('./player.cjs');
+function install({K,mode,cloud}){
+ const ss=sessionStorage;
+ if(!ss.account){ss.account='A';ss.cloud=JSON.stringify({A:cloud,B:{}});ss.trace='[]'}
+ const log=(...a)=>{const lines=JSON.parse(ss.trace);lines.push(a);ss.trace=JSON.stringify(lines)};
+ const raw=localStorage;
+ for(const op of ['getItem','setItem','removeItem']){
+  const fn=Storage.prototype[op];
+  Storage.prototype[op]=function(k,...args){if(this===raw&&Object.values(K).includes(k))log('raw',op,k);return fn.call(this,k,...args)};
+ }
+ const read=k=>{log('get',ss.account,k);if(mode==='read-error'&&k===K.game)throw Error('read denied');
+  return JSON.parse(ss.cloud)[ss.account][k]??null};
+ const write=(k,v)=>{
+  log('set',ss.account,k);
+  if(mode==='throw')throw Error('quota');
+  if(mode==='reject')return Promise.reject(Error('write rejected'));
+  if(mode==='false')return false;
+  const db=JSON.parse(ss.cloud);if(v===null)delete db[ss.account][k];else db[ss.account][k]=v;ss.cloud=JSON.stringify(db);
+ };
+ let auth;
+ window.switchAccount=()=>{ss.account='B';auth({username:'B'})};
+ window.CrazyGames={SDK:{
+  environment:'crazygames',init:async()=>{if(mode==='init-error')throw Error('offline')},
+  user:{addAuthListener(fn){auth=fn}},
+  data:mode==='no-module'?undefined:{getItem:read,setItem:write,removeItem:k=>write(k,null)},
+  game:{settings:{muteAudio:false},loadingStart(){},loadingStop(){},gameplayStart(){},gameplayStop(){},happytime(){}}
+ }};
+}
+const stale={[K.game]:JSON.stringify(fresh(5)),[K.old]:JSON.stringify(fresh(3)),[K.lang]:'ru',
+ [K.prefs]:JSON.stringify({...prefs,music:-4}),[K.energy]:JSON.stringify({version:1,energy:0,penalized:false})};
+async function scenario(browser,mode){
+ const blocked=['read-error','init-error','no-module','missing-script'].includes(mode);
+ const cloud=mode==='success'?{[K.old]:JSON.stringify(fresh(1)),[K.lang]:'uz',[K.prefs]:JSON.stringify(prefs)}:
+  mode==='read-error'?{[K.game]:JSON.stringify(fresh(3))}:{};
+ await play(browser,'sdk-'+mode,390,{blocked,query:mode==='missing-script'?'?useLocalSdk=true':'',init:async p=>{
+  await p.addInitScript(seed=>{for(const [k,v] of Object.entries(seed))localStorage[k]=v},stale);
+  if(mode==='missing-script')await p.route('https://sdk.crazygames.com/**',r=>r.fulfill({contentType:'application/javascript',body:'/* unavailable */'}));
+  else await p.addInitScript(install,{K,mode,cloud});
+ }},async t=>{
+  const {p,shot,tap,g,ready,reload,write,wait}=t;
+  const db=()=>p.evaluate(()=>JSON.parse(sessionStorage.cloud||'{}'));
+  const trace=()=>p.evaluate(()=>JSON.parse(sessionStorage.trace||'[]'));
+  const lang=()=>p.locator('html').getAttribute('lang');
+  const put=(k,v)=>p.evaluate(([k,v])=>PixelHuntCG.setData(k,v),[k,v]);
+  if(blocked){
+   await p.locator('#loader button').waitFor({timeout:12000});await shot('retry');
+   assert.equal(await p.evaluate(()=>!!PixelHuntCG.unity),false);
+   assert.equal(await put(K.game,'blank'),0);
+   if(mode!=='missing-script')assert.deepEqual((await db()).A,cloud);
+  }else if(mode==='success'){
+   assert.equal(await lang(),'uz');assert.deepEqual(JSON.parse((await db()).A[K.game]),fresh(1));
+   await tap(g.gear);await tap(g.panel(232,220));await tap(g.panel(280,95));await tap(g.panel(180,430));
+   await tap(g.play);await tap(g.card(1,0));await wait(600);await t.key('p');
+   const a=(await db()).A;assert.equal(a[K.old],cloud[K.old]);assert.equal(a[K.lang],'ru');
+   assert.equal(JSON.parse(a[K.prefs]).music,-2);assert.ok(inspect(JSON.parse(a[K.game])).trips.length);
+   await reload();assert.equal(await lang(),'ru');assert.deepEqual((await db()).A,a);
+   await Promise.all([p.waitForEvent('load'),p.evaluate(()=>window.switchAccount())]);await ready();
+   assert.equal(await lang(),'en');assert.deepEqual((await db()).B,{});
+   await tap(g.play);assert.equal(JSON.parse((await db()).B[K.game]).level,0);
+   assert.deepEqual((await db()).A,a);await shot('account-b');
+  }else if(mode==='stale'){
+   // A write before any successful read is rejected. A foreign checkpoint appearing
+   // after a successful null read also survives focus saves and the next reload.
+   assert.equal(await put('unread','unverified'),0);
+   await p.evaluate(([k,s])=>{const x=JSON.parse(sessionStorage.cloud);x.A[k]=s;sessionStorage.cloud=JSON.stringify(x)},[K.game,JSON.stringify(fresh(2))]);
+   await tap(g.play);await t.key('p');
+   assert.deepEqual(JSON.parse((await db()).A[K.game]),fresh(2));await reload();
+   await tap(g.play);assert.equal(JSON.parse((await db()).A[K.game]).level,2);
+  }else if(mode==='vanish'){
+   // Persist non-default settings and real cargo before disconnecting. Otherwise
+   // the first reload legitimately initializes the previously absent settings.
+   await tap(g.gear);await tap(g.panel(279,158));await tap(g.panel(180,430));
+   await tap(g.play);await tap(g.card(0,0));
+   await p.waitForFunction(k=>JSON.parse(JSON.parse(sessionStorage.cloud).A[k]).delivered.length>0,K.game);
+   await t.key('p');const before=await db();
+   assert.ok(JSON.parse(before.A[K.game]).trips.length);
+   await p.evaluate(()=>{window.savedModule=window.CrazyGames.SDK.data;window.CrazyGames.SDK.data=undefined});
+   await t.key('p');await tap(g.card(0,1));await t.key('p');assert.deepEqual(await db(),before);
+   assert.equal(await put(K.game,'blank'),0);
+   await p.evaluate(()=>{window.CrazyGames.SDK.data=window.savedModule});
+   assert.equal(await put(K.game,'stale-before-reload'),0);
+   await reload();assert.deepEqual(await db(),before);
+   // With a valid cloud save, a rejected write must leave the last successful
+   // checkpoint authoritative even if an unrelated raw save is present.
+   await p.evaluate(()=>{window.CrazyGames.SDK.data.setItem=()=>{throw Error('offline')}});
+   assert.equal(await put(K.game,'rejected'),0);
+   assert.equal(await p.evaluate(k=>PixelHuntCG.getData(k),K.game),before.A[K.game]);
+   await reload();assert.deepEqual(await db(),before);
+   write('preserved',before);
+  }else{
+   assert.equal(await lang(),'en');
+   assert.equal(await p.evaluate(k=>PixelHuntCG.getData(k),K.game),null);
+   assert.equal(await put(K.game,'rejected'),0);
+   await tap(g.gear);await tap(g.panel(232,220));await tap(g.panel(280,95));await shot('settings-error');
+   await tap(g.panel(180,430));await tap(g.play);await tap(g.card(0,0));await shot('not-saved');
+   assert.deepEqual((await db()).A,{});await reload();assert.equal(await lang(),'en');
+   for(const k of [K.game,K.prefs,K.lang])assert.ok((await trace()).some(e=>e[0]==='set'&&e[2]===k));
+  }
+  const events=await trace();write('calls',events);write('cloud',await db());
+  assert.ok(!events.some(e=>e[0]==='raw'),'raw storage accessed');
+  assert.deepEqual(await p.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,localStorage[k]])),Object.keys(stale)),stale);
+ });
+}
+const modes=['success','throw','false','reject','stale','vanish','read-error','no-module','init-error','missing-script'];
+entry(module,async(browser,mode)=>{for(const m of mode?[mode]:modes)await scenario(browser,m)});
+module.exports.modes=modes;

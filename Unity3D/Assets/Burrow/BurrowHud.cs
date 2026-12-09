@@ -148,6 +148,12 @@ namespace MosaicBurrow
                 Supply(l,!stuck);
                 Seats(l,!stuck);
                 Tools(l,!stuck);
+                if(!confirming && !stuck && game.CardHintText is string hintText)
+                {
+                    Rect notice=new(l.Stage.x+8,l.Stage.yMax-30,l.Stage.width-16,24);
+                    Box(notice,Deep,10);
+                    Label(Inset(notice,5,0),hintText,14,Color.white);
+                }
                 if(stuck && !confirming)Retry(l.Stage);
                 if(confirming)RestartDialog(l);
             }
@@ -326,13 +332,13 @@ namespace MosaicBurrow
 
         private void Retry(Rect stage)
         {
-            const float height=176;
+            bool empty=game.OutOfEnergy, offerAd=empty && game.CanWatchRewardedAd;
+            float height=offerAd?226:176;
             Rect pop=new(stage.center.x-146,stage.center.y-height/2,292,height);
             Box(new(pop.x,pop.y+5,pop.width,pop.height),Deep,20);
             Box(pop,GoldEdge,19);Box(Inset(pop,2,2),Gold,17.5f);Box(Inset(pop,4.5f,4.5f),Paper,15);
             Label(new(pop.x,pop.y+12,pop.width,30),Words.NoMoves,22,Ink);
 
-            bool empty=game.OutOfEnergy;
             Rect ePill=new(pop.center.x-82,pop.y+44,164,28);
             Box(ePill,empty?Hex("#FF647C"):DockRim,14);
             Box(Inset(ePill,1.5f,1.5f),empty?Hex("#5A1428"):Hex("#102754"),12.5f);
@@ -342,26 +348,22 @@ namespace MosaicBurrow
                 DrawBoltLabel(ePill,"-1   ·   "+game.Energy+"/"+game.MaxEnergy,14,18f,5f);
 
             Rect button=new(pop.center.x-124,pop.y+78,248,46);
-            if(empty)
+            Rect cap=EnamelKey.Draw(button,empty?Green:Gold);
+            Label(cap,empty?Words.FreeRetry:Words.Restart,18,empty?Color.white:Ink);
+            if(MenuKeys.Button(button))
             {
-                Rect adCap=EnamelKey.Draw(button,Green);
-                if(Event.current.type==EventType.Repaint && bolt!=null)
-                {
-                    float w=Words.Fit(display,Words.WatchAdBtn,19,adCap.width-48);
-                    float bx=adCap.center.x-(w+28)*.5f;
-                    GUI.DrawTexture(new Rect(bx,adCap.center.y-12,24,24),bolt);
-                    StrokedLabel(new Rect(bx+26,adCap.y,w+4,adCap.height),Words.WatchAdBtn,display.fontSize,Color.white,Deep);
-                }
-                if(MenuKeys.Button(button))game.StartRewardedAd();
+                if(empty)game.FreeRetry();
+                else game.RestartAfterLoss();
+                return;
             }
-            else
+            if(offerAd)
             {
-                Rect restartCap=EnamelKey.Draw(button,Gold);
-                Label(restartCap,Words.Restart,18,Ink);
-                if(MenuKeys.Button(button))game.RestartAfterLoss();
+                Rect ad=new(button.x,pop.y+129,button.width,button.height);
+                Label(EnamelKey.Draw(ad,Green),Words.WatchAdBtn,18,Color.white);
+                if(MenuKeys.Button(ad)){game.StartRewardedAd();return;}
             }
 
-            Rect homeBtn=new(pop.center.x-124,pop.y+129,248,38);
+            Rect homeBtn=new(pop.center.x-124,pop.y+(offerAd?180:129),248,38);
             Rect homeCap=EnamelKey.Draw(homeBtn,CobaltBtn);
             StrokedLabel(homeCap,Words.Home,16,Color.white,Deep);
             if(MenuKeys.Button(homeBtn))game.GoHome();

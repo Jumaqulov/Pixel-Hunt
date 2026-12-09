@@ -6,6 +6,8 @@ namespace MosaicBurrow
     {
         private bool Tutorial => LevelIndex==0 && !tutorialDone;
         private int recallSeat=-1;
+        private float slotHintUntil;
+        internal string CardHintText => Tray.FreeSlot<0 && HudTime<slotHintUntil ? Words.WaitForFreeSlot : null;
         private ColorTray.Card nextAfterRecall;
         private int recallLane;
         private void ApplyOpeningHint()
@@ -72,6 +74,11 @@ namespace MosaicBurrow
         internal void ShowHint()
         {
             recallSeat=-1;
+            if(Tray.FreeSlot<0){
+                HintLane=-1;
+                slotHintUntil=HudTime+4;
+                return;
+            }
             int best=-1,depth=-1,order=int.MaxValue;
             for(int i=0;i<Level.Columns;i++)for(int j=0;j<ColorTray.VisibleRows;j++){
                 var card=Tray.Peek(i,j);

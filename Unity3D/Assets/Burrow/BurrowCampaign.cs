@@ -16,6 +16,7 @@ namespace MosaicBurrow
             public int[] delivered;
             public ColorTray.SavedCard[] cards;
             public SavedTrip[] trips;
+            public EnergySave energyState;
         }
 
         [Serializable] private sealed class SavedTrip
@@ -31,7 +32,10 @@ namespace MosaicBurrow
         private int collectedMask;
         private bool dirty, tutorialDone;
         private float nextCheckpoint;
-        internal bool SaveFailed { get; private set; }
+        private bool campaignBlocked, campaignWriteFailed, energyWriteFailed;
+        private EnergySave restoredEnergy;
+        internal bool SaveFailed => campaignBlocked || campaignWriteFailed || energyWriteFailed;
+        internal bool ArchivedCampaign { get; private set; }
         internal bool Collected(int index) => (collectedMask & (1<<index))!=0;
         internal int NextMissing {
             get {
@@ -87,7 +91,7 @@ namespace MosaicBurrow
             return new Snapshot{
                 version=SaveVersion,level=LevelIndex,unlocked=Unlocked,collection=collectedMask,preferred=Tray.Preferred,
                 turn=turn,fast=Fast,tutorialDone=tutorialDone,nextLaunch=Mathf.Max(0,nextDispatch-waveTime),
-                delivered=arrivals,cards=Tray.Capture(),trips=trips.ToArray()
+                delivered=arrivals,cards=Tray.Capture(),trips=trips.ToArray(),energyState=CaptureEnergy()
             };
         }
 
@@ -95,9 +99,9 @@ namespace MosaicBurrow
         {
             // Browsing the album, changing settings or blurring a new home
             // screen must not turn the first Play button into Continue.
-            if(!HasStarted || !initialized || Tray==null)return;
+            if(!HasStarted || !initialized || Tray==null || campaignBlocked)return;
             var data=CaptureBoard();
-            SaveFailed=!ProgressStore.Write(JsonUtility.ToJson(data));
+            campaignWriteFailed=!ProgressStore.Write(JsonUtility.ToJson(data));
             dirty=false;nextCheckpoint=Time.unscaledTime+1;
         }
 
@@ -106,25 +110,33 @@ namespace MosaicBurrow
 
         private void LoadCampaign()
         {
-            string json=ProgressStore.Read();
             try {
-                if(string.IsNullOrEmpty(json)){PrepareLevel(0);return;}
+                if(!ProgressStore.ReadCampaign(out string json,out bool original))
+                    throw new InvalidOperationException("Storage unavailable");
+                if(json==null){PrepareLevel(0);return;}
                 var state=JsonUtility.FromJson<Snapshot>(json);
-                if(state!=null && state.version>0 && state.version<SaveVersion){
-                    collectedMask=0;HasStarted=false;PrepareLevel(0);ProgressStore.Write("");return;
+                if(original && state!=null && (state.version==1 || state.version==2)){
+                    ArchivedCampaign=true;
+                    PrepareLevel(0);
+                    return;
                 }
                 if(state==null || state.version!=SaveVersion)throw new ArgumentException("Save version");
                 ReadAlbum(state);
                 PrepareLevel(state.level);
                 Fast=state.fast;
                 Restore(state,WalkSpeed);
+                restoredEnergy=state.energyState;
                 HasStarted=true;
+                // Only publish a compatible checkpoint after validating its album, slots and routes.
+                if(original)campaignWriteFailed=!ProgressStore.Write(json);
             } catch(Exception error) {
                 Debug.LogWarning("Invalid PixelHunt checkpoint: "+error.Message);
-                PrepareLevel(Frontier);
-                HasStarted=collectedMask!=0;
+                // Never replace an unreadable or newer save with an empty board on focus loss.
+                campaignBlocked=true;
+                collectedMask=0;
+                HasStarted=false;
+                PrepareLevel(0);
                 Notify(()=>Words.RestoreFailed);
-                Save();
             }
             finally { SyncPause(); }
         }

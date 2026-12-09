@@ -14,16 +14,11 @@ Playwright 1.58.2 da standart ro‘yxat ichki moduldan olinadi. Yangi versiyada 
 
 Qulf fayli `%LOCALAPPDATA%\PixelHunt-Playwright-start.lock` ichida jarayon raqami yoziladi. Jarayon keskin uzilsa, fayl qolishi mumkin. Kutish 90 soniyadan oshsa, test eski qulfni avtomatik olib tashlamaydi. Bunday holatda avval egasi ishlayotganini va jurnalni tekshirish kerak.
 
-## Ko‘chirilgan 17 ta kirish nuqtasi
+## 2.2.2 regressiyasi
 
-| Guruh | Tests/Web ichidagi .cjs skriptlari |
-|---|---|
-| O‘yin va boshqaruv | check-buttons, check-campaign, check-edge-input, check-menus, check-postcard-sheen, check-rules, check-sound |
-| Til va saqlov | check-languages, check-menu-upgrade, check-storage-boundaries, check-update |
-| Tasvir va tezlik | check-glade, check-visual-report, time-berry, visual-sprint |
-| Video | record-buttons, record-cycle |
+`node Tests/Web/check-regressions.cjs` buyrug‘i Windows’da [kuzatuvchini](supervise.py) ishga tushiradi. U dastlab sun’iy hodisa va o‘qish uzilishini brauzersiz sinaydi. So‘ng [Security jurnalini](watch-security.ps1) taxminan har yarim soniyada o‘qiydi. Dastlab joriy hisobning oxirgi o‘n daqiqasi tekshiriladi. Keyin barcha hisoblar uchun avvalgi yozuv chegarasidan keyingi 4625 yoki 4740 hodisasi, jurnal uzilishi yoki kuzatuv javobining yo‘qolishi sinov guruhini yopadi. Yakunda brauzer yopilganidan keyin ham o‘n soniya kuzatiladi.
 
-Avvalgi GPU, audio va vaqt o‘lchash parametrlari saqlandi. Kampaniya testi kompyuter uchun Chrome, telefon uchun Edge ishlatadi. Ikkalasi tanlanganda ular navbat bilan ochiladi. [Umumiy regressiya buyrug‘i](check-regressions.cjs) menyu, tugmalar, til, qoidalar va otkritka sinovlariga bitta Chrome jarayonini beradi. Har bir holat o‘z brauzer kontekstida ishlaydi.
+Sinovlar bitta Chrome va alohida kontekstlardan foydalanadi. `PIXELHUNT_TEST_OUTPUT` yangi papkaga ishora qilishi mumkin. `live/security.jsonl` vaqt va bosqichlarni, `live/results.jsonl` tasdiqlarni, `live/result.json` yakuniy jarayonlar sonini saqlaydi. Xavfsizlik sababli to‘xtasa, qayta ishga tushirmang. Alohida tarixiy skriptlar faqat ishga tushirish himoyasini qo‘llaydi. Amaldagi to‘liq qamrov uchun umumiy regressiya buyrug‘ini ishlating.
 
 ## Mahalliy tekshiruv natijasi
 

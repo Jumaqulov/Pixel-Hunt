@@ -247,10 +247,12 @@ internal static class Verify
             Check(wallet.LoseOne() && wallet.Current == expected, $"Loss deduction expected {expected}/5.");
         Check(!wallet.LoseOne() && wallet.Current == 0, "Energy must clamp at 0/5.");
         Check(!wallet.CanPlay && wallet.CanWatchAd, "0/5 energy must block play and enable rewarded ad.");
-        Check(wallet.ClaimAdReward() && wallet.Current == 1 && wallet.CanPlay && !wallet.CanWatchAd,
-            "Claiming rewarded ad at 0/5 must restore 1/5 energy.");
-        Check(!wallet.ClaimAdReward() && wallet.Current == 1,
-            "Claiming rewarded ad when energy > 0 must not add extra energy.");
+        Check(wallet.ClaimFreeRetry() && wallet.Current == 1 && wallet.CanPlay && !wallet.CanWatchAd,
+            "A free retry at 0/5 must restore 1/5 energy.");
+        Check(!wallet.ClaimFreeRetry() && !wallet.ClaimAdReward() && wallet.Current == 1,
+            "An active wallet cannot claim either recovery twice.");
+        Check(wallet.LoseOne() && wallet.ClaimAdReward() && wallet.Current == 2,
+            "An optional rewarded ad at 0/5 must restore 2/5 energy.");
         wallet.Restore(99);
         Check(wallet.Current == 5, "Invalid saved energy should reset safely to 5/5.");
         wallet.Restore(3);

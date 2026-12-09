@@ -13,38 +13,36 @@ namespace MosaicBurrow
         }
 
         private const int EnergySaveVersion = 1;
-        private const float AdDuration = 3.0f;
+        private const float AdStartTimeout = 15f;
+        private const float AdFinishTimeout = 120f;
         private const float MidgameCooldown = 60f;
 
         private readonly EnergyWallet wallet = new();
-        private bool lossPenalized, externalAdPending;
-        private float adEndsAt, lastAdAt = -MidgameCooldown;
+        private bool lossPenalized, adStarted;
+        private string activeAd;
+        private int adSequence;
+        private float adDeadline, lastAdAt = -MidgameCooldown;
 
         internal int Energy => wallet.Current;
         internal int MaxEnergy => EnergyWallet.Max;
         internal bool OutOfEnergy => !wallet.CanPlay;
-        internal bool AdWatching { get; private set; }
+        internal bool AdWatching => activeAd != null;
+        internal bool AdIsPlaying => AdWatching && adStarted;
+        internal bool CanWatchRewardedAd => OutOfEnergy && CrazyPortal.CanRequestRewardedAd();
         internal bool MidgameBreak { get; private set; }
-        internal bool ExternalAdPending => externalAdPending;
         internal bool AdErrorNotice => Time.unscaledTime < adErrorUntil;
         private float adErrorUntil = -10f;
-        internal float AdRemaining => AdWatching && !externalAdPending ? Mathf.Max(0f, adEndsAt - Time.unscaledTime) : 0f;
-        internal float AdProgress => AdWatching
-            ? (externalAdPending ? .5f : Mathf.Clamp01(1f - (adEndsAt - Time.unscaledTime) / AdDuration))
-            : 0f;
 
         internal void LoadEnergy()
         {
-            string json = ProgressStore.ReadEnergy();
-            if (string.IsNullOrEmpty(json))
-            {
-                wallet.Restore(EnergyWallet.Max);
-                lossPenalized = false;
-                return;
-            }
             try
             {
-                var save = JsonUtility.FromJson<EnergySave>(json);
+                var save = restoredEnergy;
+                if (save == null || save.version != EnergySaveVersion)
+                {
+                    string json = ProgressStore.ReadEnergy();
+                    if (!string.IsNullOrEmpty(json)) save = JsonUtility.FromJson<EnergySave>(json);
+                }
                 if (save == null || save.version != EnergySaveVersion)
                 {
                     wallet.Restore(EnergyWallet.Max);
@@ -61,15 +59,20 @@ namespace MosaicBurrow
             }
         }
 
+        private EnergySave CaptureEnergy() => new EnergySave
+        {
+            version = EnergySaveVersion,
+            energy = wallet.Current,
+            penalized = lossPenalized
+        };
+
         private void SaveEnergy()
         {
-            var save = new EnergySave
-            {
-                version = EnergySaveVersion,
-                energy = wallet.Current,
-                penalized = lossPenalized
-            };
-            ProgressStore.WriteEnergy(JsonUtility.ToJson(save));
+            // Once a campaign exists, the wallet and its loss flag commit in
+            // the same checkpoint as the board they refer to.
+            if (HasStarted) Save();
+            else if (!campaignBlocked)
+                energyWriteFailed = !ProgressStore.WriteEnergy(JsonUtility.ToJson(CaptureEnergy()));
         }
 
         internal void CheckLossEnergy()
@@ -82,33 +85,17 @@ namespace MosaicBurrow
             }
         }
 
-        private void ClearLossPenaltyForNewBoard()
+        internal void FreeRetry()
         {
-            if (!lossPenalized) return;
-            lossPenalized = false;
-            SaveEnergy();
+            if (AdWatching || !wallet.ClaimFreeRetry()) return;
+            ContinueAfterRecovery();
         }
 
         internal void StartRewardedAd()
         {
-            if (!wallet.CanWatchAd || AdWatching) return;
+            if (!OutOfEnergy || AdWatching) return;
             adErrorUntil = -10f;
-            CrazyPortal.SyncGameplay(false);
-            if (CrazyPortal.TryRequestAd("rewarded", gameObject.name))
-            {
-                AdWatching = true;
-                MidgameBreak = false;
-                externalAdPending = true;
-                ApplyMasterMute();
-                SyncPause();
-                return;
-            }
-            AdWatching = true;
-            MidgameBreak = false;
-            externalAdPending = false;
-            adEndsAt = Time.unscaledTime + AdDuration;
-            ApplyMasterMute();
-            SyncPause();
+            if (!BeginAd("rewarded")) adErrorUntil = Time.unscaledTime + 3.5f;
         }
 
         internal void NextPictureWithAd()
@@ -119,33 +106,42 @@ namespace MosaicBurrow
                 OpenEnergy();
                 return;
             }
-            if (Time.unscaledTime - lastAdAt >= MidgameCooldown && CrazyPortal.TryRequestAd("midgame", gameObject.name))
-            {
-                CrazyPortal.SyncGameplay(false);
-                AdWatching = true;
-                MidgameBreak = true;
-                externalAdPending = true;
-                ApplyMasterMute();
-                SyncPause();
-                return;
-            }
+            if (Time.unscaledTime - lastAdAt >= MidgameCooldown && BeginAd("midgame")) return;
             NextPicture();
+        }
+
+        private bool BeginAd(string kind)
+        {
+            if (AdWatching) return false;
+            string request = (++adSequence).ToString();
+            activeAd = request;
+            adStarted = false;
+            MidgameBreak = kind == "midgame";
+            adDeadline = Time.unscaledTime + AdStartTimeout;
+            CrazyPortal.SyncGameplay(false);
+            SyncPause();
+            if (CrazyPortal.TryRequestAd(kind, gameObject.name, request)) return true;
+            CloseAd();
+            return false;
         }
 
         internal void TickRewardedAd()
         {
-            if (!AdWatching || externalAdPending) return;
-            if (Time.unscaledTime >= adEndsAt) CompleteRewardedAd();
+            if (AdWatching && Time.unscaledTime >= adDeadline) OnSdkAdError(activeAd);
         }
 
-        private void CompleteRewardedAd()
+        private void CloseAd()
         {
-            lastAdAt = Time.unscaledTime;
-            AdWatching = false;
+            activeAd = null;
+            adStarted = false;
             MidgameBreak = false;
-            externalAdPending = false;
-            if (wallet.ClaimAdReward()) SaveEnergy();
             ApplyMasterMute();
+            SyncPause();
+        }
+
+        private void ContinueAfterRecovery()
+        {
+            adErrorUntil = -10f;
             if (EnergyOpen) dialog = Dialog.None;
             if (NoMoves)
             {
@@ -153,54 +149,39 @@ namespace MosaicBurrow
                 ResetBoard();
                 return;
             }
+            SaveEnergy();
             SyncPause();
         }
 
-        public void OnSdkAdStarted(string kind)
+        public void OnSdkAdStarted(string request)
         {
-            AdWatching = true;
-            MidgameBreak = kind == "midgame";
-            externalAdPending = true;
-            CrazyPortal.SyncGameplay(false);
+            if (!AdWatching || request != activeAd || adStarted) return;
+            adStarted = true;
+            adDeadline = Time.unscaledTime + AdFinishTimeout;
             ApplyMasterMute();
-            SyncPause();
         }
 
-        public void OnSdkAdFinished(string kind)
+        public void OnSdkAdFinished(string request)
         {
+            if (!AdWatching || request != activeAd) return;
             lastAdAt = Time.unscaledTime;
-            bool wasMidgame = MidgameBreak || kind == "midgame";
-            MidgameBreak = false;
-            if (wasMidgame)
-            {
-                AdWatching = false;
-                externalAdPending = false;
-                ApplyMasterMute();
-                NextPicture();
-                return;
-            }
-            CompleteRewardedAd();
+            bool wasMidgame = MidgameBreak;
+            CloseAd();
+            if (wasMidgame) NextPicture();
+            else if (wallet.ClaimAdReward()) ContinueAfterRecovery();
         }
 
-        public void OnSdkAdError(string kind)
+        public void OnSdkAdError(string request)
         {
-            bool wasMidgame = MidgameBreak || kind == "midgame";
-            AdWatching = false;
-            MidgameBreak = false;
-            externalAdPending = false;
-            ApplyMasterMute();
+            if (!AdWatching || request != activeAd) return;
+            bool wasMidgame = MidgameBreak;
+            CloseAd();
             if (wasMidgame)
             {
                 NextPicture();
                 return;
             }
             adErrorUntil = Time.unscaledTime + 3.5f;
-            SyncPause();
-            Notify(() => Words.AdFailed);
         }
-
-        public void OnExternalAdRewarded() => OnSdkAdFinished("rewarded");
-
-        public void OnExternalAdFailed() => OnSdkAdError("rewarded");
     }
 }

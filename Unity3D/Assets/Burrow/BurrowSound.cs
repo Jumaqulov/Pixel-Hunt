@@ -10,7 +10,7 @@ namespace MosaicBurrow
         private int nextVoice, liftNote, nestNote;
         private float duckUntil;
         private bool musicStarted, platformMuted;
-        internal bool AudioSilenced => platformMuted || AdWatching;
+        internal bool AudioSilenced => platformMuted || AdIsPlaying;
         private static readonly float[] Pitches = { 1f, 1.12246f, .94387f, 1f, 1.25992f };
 
         private AudioSource Voice()

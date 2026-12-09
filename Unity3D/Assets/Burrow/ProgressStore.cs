@@ -8,7 +8,8 @@ namespace MosaicBurrow
 {
     internal static class ProgressStore
     {
-        private const string CampaignKey = "pixelhunt.progress.v1";
+        private const string CampaignKey = "pixelhunt.progress.v3";
+        private const string OriginalKey = "pixelhunt.progress.v1"; // Read only, including after a successful import.
         private const string SettingsKey = "pixelhunt.settings.v1";
         private const string EnergyKey = "pixelhunt.energy.v1";
 
@@ -17,7 +18,14 @@ namespace MosaicBurrow
         [DllImport("__Internal")] private static extern int PixelHunt_WriteProgress(string key, string json);
 #endif
 
-        internal static string Read() => ReadValue(CampaignKey);
+        internal static bool ReadCampaign(out string json, out bool original)
+        {
+            original=false;
+            if(!TryRead(CampaignKey,out json))return false;
+            if(json!=null)return true;
+            original=true;
+            return TryRead(OriginalKey,out json);
+        }
         internal static bool Write(string json) => WriteValue(CampaignKey, json);
         internal static string ReadSettings() => ReadValue(SettingsKey);
         internal static bool WriteSettings(string json) => WriteValue(SettingsKey, json);
@@ -26,23 +34,34 @@ namespace MosaicBurrow
 
         internal static string ReadValue(string key)
         {
+            TryRead(key,out string value);
+            return value;
+        }
+
+        private static bool TryRead(string key,out string value)
+        {
+            value=null;
             try
             {
 #if UNITY_WEBGL && !UNITY_EDITOR
-                return PixelHunt_ReadProgress(key);
+                string result=PixelHunt_ReadProgress(key);
+                if(result=="0")return true; // Successfully read a missing key.
+                if(string.IsNullOrEmpty(result) || result[0]!='1')return false;
+                value=result.Substring(1);
 #else
-                return PlayerPrefs.HasKey(key) ? PlayerPrefs.GetString(key) : null;
+                if(PlayerPrefs.HasKey(key))value=PlayerPrefs.GetString(key);
 #endif
+                return true;
             }
             catch (Exception)
             {
-                return null;
+                return false;
             }
         }
 
         internal static bool WriteValue(string key, string json)
         {
-            if (json == null) return false;
+            if (json == null || key == OriginalKey) return false;
             try
             {
 #if UNITY_WEBGL && !UNITY_EDITOR

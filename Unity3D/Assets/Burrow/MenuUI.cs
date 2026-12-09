@@ -128,6 +128,12 @@ namespace MosaicBurrow
                 if(MenuKeys.Button(ctaRect)){g.PlayFromHome();return;}
 
                 if(g.SaveFailed)Text(new(22,556,316,24),Words.GameNotSaved,15,Gold);
+                else if(g.ArchivedCampaign && !g.HasStarted)
+                {
+                    Box(new(8,550,344,55),Hex("#102754"),12);
+                    Text(new(12,553,336,23),Words.ArchiveNotice,15,Color.white);
+                    Text(new(12,576,336,23),Words.NewCatalog,15,Gold);
+                }
             }
             finally {GUI.matrix=prior;}
 
@@ -246,22 +252,23 @@ namespace MosaicBurrow
             DrawBoltLabel(meter,g.Energy+" / "+g.MaxEnergy,28,34f,7f,Color.white,Navy);
 
             Card(new(28,150,304,96));
-            Text(new(40,160,280,36),empty?Words.WatchAdPrompt:Words.EnergyReady,18,Ink);
+            Text(new(40,160,280,36),empty?Words.FreeRetryPrompt:Words.EnergyReady,18,Ink);
             Text(new(40,198,280,34),empty && g.AdErrorNotice?Words.AdFailed:Words.EnergyRule,15,empty && g.AdErrorNotice?Hex("#C92A42"):SubInk);
 
             if(empty)
             {
-                Rect adRect=new(40,270,280,66);
-                Rect adCap=EnamelKey.Draw(adRect,PlayGreen);
-                if(Event.current.type==EventType.Repaint && boltIcon!=null)
+                if(Key(new(40,270,280,60),Words.FreeRetry,PlayGreen,21,Symbol.Restart))
                 {
-                    float w=Words.Fit(font,Words.WatchAdBtn,23,adCap.width-52);
-                    float bx=adCap.center.x-(w+32)*.5f;
-                    GUI.DrawTexture(new Rect(bx,adCap.center.y-14,28,28),boltIcon);
-                    Stamp(new Rect(bx+30,adCap.y,w+4,adCap.height),Words.WatchAdBtn,font.fontSize,true);
+                    g.FreeRetry();
+                    return;
                 }
-                if(MenuKeys.Button(adRect)){g.StartRewardedAd();return;}
-                if(Key(new(40,350,280,54),Words.Back,Gold,21,Symbol.Back))g.CloseEnergy();
+                bool offerAd=g.CanWatchRewardedAd;
+                if(offerAd && Key(new(40,338,280,60),Words.WatchAdBtn,PlayGreen,21,Symbol.Play))
+                {
+                    g.StartRewardedAd();
+                    return;
+                }
+                if(Key(new(40,offerAd?406:338,280,54),Words.Back,Gold,21,Symbol.Back))g.CloseEnergy();
             }
             else
             {
@@ -288,25 +295,18 @@ namespace MosaicBurrow
                 Box(Inset(card,6,6),DeepBlue,19);
                 if(Event.current.type==EventType.Repaint && boltIcon!=null)
                     GUI.DrawTexture(new Rect(card.center.x-26,card.y+22,52,52),boltIcon);
-                StrokedText(new Rect(card.x+16,card.y+82,card.width-32,34),g.MidgameBreak?Words.CommercialBreak:Words.AdPlaying,21,Color.white,Navy);
+                string status=g.AdIsPlaying
+                    ? (g.MidgameBreak?Words.CommercialBreak:Words.AdPlaying)
+                    : Words.AdWaiting;
+                StrokedText(new Rect(card.x+16,card.y+82,card.width-32,34),status,21,Color.white,Navy);
                 Rect bar=new(card.x+32,card.y+126,card.width-64,20);
                 Box(bar,Navy,10);
                 Box(Inset(bar,2,2),Hex("#071D4E"),8);
-                if(g.ExternalAdPending)
-                {
-                    float wMax=bar.width-4;
-                    float seg=wMax*.34f;
-                    float xOff=Mathf.PingPong(Time.unscaledTime*1.3f,1f)*(wMax-seg);
-                    Box(new(bar.x+2+xOff,bar.y+2,seg,bar.height-4),PlayGreen,8);
-                    if(!g.MidgameBreak)DrawBoltLabel(new Rect(card.x+24,card.y+156,card.width-48,38),"+1",20,24f,5f,Gold,Navy);
-                }
-                else
-                {
-                    float fillW=Mathf.Max(14,(bar.width-4)*g.AdProgress);
-                    Box(new(bar.x+2,bar.y+2,fillW,bar.height-4),PlayGreen,8);
-                    int sec=Mathf.Max(1,Mathf.CeilToInt(g.AdRemaining));
-                    DrawBoltLabel(new Rect(card.x+24,card.y+156,card.width-48,38),"+1   ·   "+sec+" s",20,24f,5f,Gold,Navy);
-                }
+                float wMax=bar.width-4;
+                float seg=wMax*.34f;
+                float xOff=(g.ReducedMotion?.5f:Mathf.PingPong(Time.unscaledTime*1.3f,1f))*(wMax-seg);
+                Box(new(bar.x+2+xOff,bar.y+2,seg,bar.height-4),PlayGreen,8);
+                if(!g.MidgameBreak)DrawBoltLabel(new Rect(card.x+24,card.y+156,card.width-48,38),"+2",20,24f,5f,Gold,Navy);
             }
             finally {GUI.matrix=prior;}
         }

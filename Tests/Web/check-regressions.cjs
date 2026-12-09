@@ -1,10 +1,76 @@
-// Share only the executable. Each case still creates and closes its own context.
-const {withChrome}=require('./test-browser.cjs');
-const suites=['menus','buttons','languages','rules','postcard-sheen'];
-withChrome(async browser=>{
- for(const name of suites){
-  console.log('Running',name);
-  await require('./check-'+name+'.cjs')(browser);
-  if(browser.contexts().length)throw Error(name+' left a browser context open');
+'use strict';
+// One disposable browser, a fresh context per case, independent Windows event watchdog.
+const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');
+const worker=process.argv[2]==='--worker';
+const dir=path.resolve(worker?process.argv[3]:process.env.PIXELHUNT_TEST_OUTPUT||
+ fs.mkdtempSync(path.join(require('node:os').tmpdir(),'pixelhunt-qa-')));
+const run=(cmd,...args)=>cp.execFileSync(cmd,args,{stdio:'inherit',windowsHide:true});
+const stamp=name=>fs.writeFileSync(path.join(dir,'stage.txt'),name);
+function log(name,status,detail){
+ const line=JSON.stringify({utc:new Date(),name,status,detail});
+ console.log(line);fs.appendFileSync(path.join(dir,'results.jsonl'),line+'\n');
+}
+function cases(){
+ const list=new Map(),add=(id,file,args=[],method)=>list.set(id,b=>{
+  const suite=require('./check-'+file+'.cjs');return (method?suite[method]:suite)(b,...args);
+ });
+ for(const v of [1,2])add('legacy'+v,'storage',[v],'legacy');
+ add('import','storage',[],'current');add('damaged','storage',[],'damaged');
+ for(const check of ['atomic','hint','ads','midgame'])add('energy-'+check,'energy',[],check);
+ for(const mode of require('./check-sdk.cjs').modes)add('sdk-'+mode,'sdk',[mode]);
+ for(const w of [320,390,907])for(const name of ['menus','buttons'])add(name+w,name,[w]);
+ add('languages','languages');
+ for(const w of [390,907]){add('rules'+w,'rules',[w]);add('sheen'+w,'postcard-sheen',[w])}
+ add('campaign','campaign',[3],'full');add('endings','campaign',[3],'endings');
+ add('energy-started','energy',[],'started');
+ return list;
+}
+async function main(){
+ console.log('Evidence',dir);
+ if(process.platform==='win32'&&!worker){
+  for(const mode of ['synthetic-event','synthetic-loss','live'])run('python','-B',path.join(__dirname,'supervise.py'),mode,dir);
+  return;
  }
-}).catch(e=>{console.error(e);process.exitCode=1});
+ fs.mkdirSync(dir,{recursive:true});
+ process.env.PIXELHUNT_TEST_OUTPUT=dir;
+ if(worker){
+  stamp('C# rules');run('powershell.exe','-NoProfile','-NonInteractive','-File','Tools/test_rules.ps1');log('C#','pass');
+  stamp('package');run('python','-B','Tools/package_pixelhunt.py','--check','--url',process.env.PIXELHUNT_ORIGIN||'http://127.0.0.1:8523');log('package','pass');
+ }
+ const all=cases(),failed=new Set();
+ const selected=process.env.PIXELHUNT_TEST_CASES?.split(',') || [...all.keys()];
+ for(const name of selected)if(!all.has(name))throw Error('Unknown case '+name);
+ stamp('guarded Chrome startup');
+ await require('./test-browser.cjs').withChrome(async browser=>{
+  log('Chrome','pass',browser.version());
+  async function one(name){
+   if(!browser.isConnected())throw Error('Disconnected. No relaunch.');
+   const fn=all.get(name);if(!fn)throw Error('Unknown case '+name);
+   stamp(name);log(name,'start',process.env.PIXELHUNT_TEST_OUTPUT);
+   try{await fn(browser);if(browser.contexts().length)throw Error('Leaked context');failed.delete(name);log(name,'pass')}
+   catch(e){failed.add(name);log(name,'fail',e.stack)}
+   finally{for(const c of browser.contexts())await c.close()}
+  }
+  for(const name of selected)await one(name);
+  // Optional review of a failed assertion in the same guarded session. Only named
+  // suites can be repeated. Preserve the first results in their original directory.
+  if(process.env.PIXELHUNT_REVIEW==='1')for(let i=1;i<=8;i++){
+   stamp('review '+i);
+   const file=path.join(dir,'repeat-'+i+'.json'),until=Date.now()+480000;
+   while(!fs.existsSync(file)&&!fs.existsSync(path.join(dir,'finish'))&&Date.now()<until)await new Promise(r=>setTimeout(r,500));
+   if(!fs.existsSync(file))break;
+   process.env.PIXELHUNT_TEST_OUTPUT=path.join(dir,'repeat-'+i);
+   for(const f of Object.keys(require.cache))if(path.dirname(f)===__dirname&&/^(player|check-)/.test(path.basename(f)))delete require.cache[f];
+   for(const name of JSON.parse(fs.readFileSync(file,'utf8')))await one(name);
+  }
+  stamp('closing Chrome');
+ });
+ if(worker){
+  stamp('final Security check');
+  const audit=require('./windows-logon-events.cjs'),end=audit.counts();
+  log('end-account','read',end);audit.requireQuiet(end);
+ }
+ log('summary',failed.size?'fail':'pass',[...failed]);
+ if(failed.size)process.exitCode=1;
+}
+main().catch(e=>{console.error(e);process.exitCode=1});
