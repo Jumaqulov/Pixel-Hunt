@@ -85,7 +85,7 @@ async function run(phone){
    assert.ok(s.delivered.length>=last);last=s.delivered.length;
    if(s.cards.filter(c=>c.seat>=0).length<seats[level]){
     const open=available(s),depths=Array(cols[level]).fill(0);
-    const candidates=s.cards.filter(c=>c.seat<0).map(c=>({...c,depth:depths[c.lane]++})).filter(c=>c.depth<(level===6?1:4) && open.has(c.pigment)).sort((a,b)=>a.order-b.order);
+    const candidates=s.cards.filter(c=>c.seat<0).map(c=>({...c,depth:depths[c.lane]++})).filter(c=>c.depth<1 && open.has(c.pigment)).sort((a,b)=>a.order-b.order);
     if(candidates.length){const c=candidates[0];await click(layout.card(c.lane,c.depth));await wait(220);continue;}
    }
    await wait(360);

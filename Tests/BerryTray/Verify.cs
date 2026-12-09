@@ -27,7 +27,7 @@ internal static class Verify
         Check(all[5].Rows.Length*all[5].Rows[0].Length==1584,"Original picture size changed.");
         foreach(var level in all)
         {
-            Check(level.FrontOnly==(level==all[6]),"Only Ruby Cap should require the front card.");
+            Check(level.FrontOnly,"Every level must require the front card.");
             Check(level.Seats>=2 && level.Seats<=5 && level.Columns>=1 && level.Columns<=5,"Invalid tray dimensions.");
             var balance=new int[BerryPicture.Symbols.Length];
             var distinct=new HashSet<char>();
@@ -55,32 +55,35 @@ internal static class Verify
 
     private static void FirstMove()
     {
+        var (wTray,wNav)=Fresh(LevelCatalog.All[0]);
+        Check(wTray.CanPlace(0,0,wNav) && wTray.CanPlace(1,0,wNav) && wTray.CanPlace(2,0,wNav),"All front-row boxes should be selectable when a slot is free.");
+        Check(wNav.Available(Pig('T'))==24 && wNav.Remaining(Pig('T'))==31,"Unexpected initial highlight.");
+        Check(wTray.OpenCount(0,0,wNav)==24 && wTray.OpenCount(1,0,wNav)==0 && wTray.OpenCount(2,0,wNav)==0,"Unexpected initial open counts.");
+        Check(wTray.TryPlace(1,0,wNav,out int waitSeat,out var waitTrip) && waitTrip.Path==null && wTray.Slots[waitSeat].Flying==0 && wTray.Slots[waitSeat].Left==9,
+            "A zero-open front box should wait in the slot without dispatching.");
+        wTray.TapSlot(waitSeat);
+        Check(wTray.Slots[waitSeat]!=null && wTray.Slots[waitSeat].Left==9,"Occupied waiting box must stay in its slot.");
+
         var (tray,nav)=Fresh(LevelCatalog.All[0]);
-        Check(tray.CanPlace(0,0,nav) && !tray.CanPlace(1,0,nav) && !tray.CanPlace(2,0,nav),"The first move should be unambiguous.");
-        Check(nav.Available(Pig('T'))==24 && nav.Remaining(Pig('T'))==31,"Unexpected initial highlight.");
-        Check(!tray.TryPlace(1,0,nav,out _,out _) && tray.FreeSlot==0,"Locked card consumed a seat.");
         Check(tray.TryPlace(0,0,nav,out int seat,out var trip),"First move failed.");
         Check(!nav.Open(trip.Row,trip.Column,trip.Crew) && nav.Available(trip.Crew)==23,"Hint counted an already claimed bead.");
-        Check(!tray.CanPlace(1,0,nav),"The reserved bead is still solid.");
+        Check(tray.OpenCount(1,0,nav)==0,"The reserved bead is still solid.");
         nav.Collect(trip);tray.Arrive(seat);
-        Check(tray.CanPlace(1,0,nav) && tray.Slots[1]==null,"A new move should open without auto-selection.");
+        Check(tray.OpenCount(1,0,nav)>0 && tray.Slots[1]==null,"A new move should open without auto-selection.");
         while(tray.Slots[seat]!=null)
         {
             Check(nav.TryReserve(Pig('T'),out trip),"Opening color should be able to finish.");
             tray.Slots[seat].Flying++;
             nav.Collect(trip);tray.Arrive(seat);
         }
-        Check(tray.CanPlace(1,0,nav) && tray.CanPlace(2,0,nav),"Player should have two choices after clearing the background.");
+        Check(tray.OpenCount(1,0,nav)>0 && tray.OpenCount(2,0,nav)>0,"Player should have two open choices after clearing the background.");
     }
 
     private static void RecalledCardRoundTrip()
     {
-        // One source card can legitimately appear twice in the snapshot. Its idle
-        // quantity has returned to supply while one worker still owns a target.
         var level=LevelCatalog.All[0];
         var (tray,nav)=Fresh(level);
         Check(tray.TryPlace(0,0,nav,out int seat,out var trip),"Could not start snapshot fixture.");
-        tray.TapSlot(seat);
         var saved=tray.Capture();
         var (restored,routes)=Fresh(level);
         restored.Restore(level,saved,tray.Preferred);
@@ -88,10 +91,10 @@ internal static class Verify
         restored.Slots[seat].Flying++;
         Check(routes.Available(trip.Crew)==23 && !routes.Open(trip.Row,trip.Column,trip.Crew),
             "Restored target was counted as available.");
-        Check(restored.Peek(0,0).Size==30 && restored.Slots[seat].Left==1,"Split card lost units on restore.");
+        Check(restored.Slots[seat].Left==31,"Slot lost units on restore.");
         routes.Collect(trip);
         restored.Arrive(seat);
-        Check(restored.Slots[seat]==null && routes.Remaining(trip.Crew)==30 && restored.Peek(0,0).Size==30,
+        Check(restored.Slots[seat].Left==30 && routes.Remaining(trip.Crew)==30,
             "Delivery after restore lost or duplicated a bead.");
 
         saved[0].size++;
@@ -164,19 +167,13 @@ internal static class Verify
         CheckTargets(22,36);
         Check(tray.OpenCount(0,0,routes)==20 && tray.OpenCount(2,1,routes)==16,
             "Two violet previews must respect their individual capacities.");
-        Check(tray.TryPlace(0,0,routes,out int firstSeat,out var first), "20-card unavailable.");
+        Check(tray.QueueBlocked(2,1) && !tray.CanPlace(2,1,routes) && !tray.TryPlace(2,1,routes,out _,out _),
+            "Rear violet must wait behind the front card in Sunny Daisy.");
+        Check(tray.TryPlace(2,0,routes,out _,out _), "Front gold card should clear the way for rear violet.");
+        Check(!tray.QueueBlocked(2,0), "Promoted 16-card should not remain queue-blocked.");
+        Check(tray.TryPlace(2,0,routes,out int seat,out var second), "Promoted 16-card unavailable.");
         CheckTargets(21,36);
-        Check(tray.TryPlace(2,1,routes,out _,out var second), "16-card unavailable.");
-        CheckTargets(20,36);
-        routes.Collect(first);
-        tray.Arrive(firstSeat);
         Check(!routes.Open(second.Row,second.Column,violet), "Another card's reservation was highlighted.");
-        CheckTargets(20,35);
-
-        // Send the smaller card first. Three reservations bring the other
-        // preview below its cap, even though all three beads are still solid.
-        (tray,routes)=Fresh(level);
-        Check(tray.TryPlace(2,1,routes,out int seat,out _),"Rear violet should be playable in Sunny Daisy.");
         for(int i=0;i<2;i++)
         {
             Check(routes.TryReserve(violet,out _),"Expected an unclaimed violet target.");
@@ -227,36 +224,23 @@ internal static class Verify
         foreach (var slot in tray.Slots)
             Check(routes.Available(slot.Pigment)==0 && !ColorTray.IsWorking(slot,routes),
                 "All three star slots should be waiting for a new route.");
-        Check(!tray.Working(routes) && !tray.HasPlacement(routes),"Stranded stars should require a recall.");
-        Check(tray.FindRecall(routes,out int seat,out int lane,out int depth),"No recall found.");
-        var follow=tray.Peek(lane,depth);
-        Check(seat==pink && follow.Pigment==Pig('D'),"Expected pink recall followed by sky.");
-        Check(tray.FreeSlot<0 && tray.Slots[pink].Pigment==Pig('P'),"Preview must not perform the recall.");
-        int shifted=depth+(tray.Slots[seat].Lane==lane?1:0);
-        tray.TapSlot(seat);
-        Check(tray.Peek(lane,shifted)==follow && tray.CanPlace(lane,shifted,routes),
-            "Returning pink must preserve access to the suggested sky card.");
-        int before = routes.Remaining(Pig('D'));
-        int exposedHull = routes.Available(Pig('K'));
-        WorkCard(tray,routes,lane,shifted);
-        Check(routes.Remaining(Pig('D')) == before - follow.Size && routes.Available(Pig('K')) > exposedHull,
-            "Releasing a seat should clear more sky and expose more of the hull.");
-        Console.WriteLine($"Star Rocket returned pink slot {seat}, then played blue {follow.Size} at ({lane},{shifted}).");
+        Check(!tray.Working(routes) && !tray.HasPlacement(routes) && !tray.FindRecall(routes,out _,out _,out _),
+            "Occupied slots must not offer recall.");
+        tray.TapSlot(pink);
+        Check(tray.Slots[pink]!=null && tray.FreeSlot<0,"Occupied slots must not return to the tray.");
     }
 
     private static void RecallWouldHideCard()
     {
-        // Gold loses access after the corner. Returning the remainder pushes
-        // the only reachable card behind the front or below the visible rows.
         void CheckBlocked(LevelInfo level,int targetDepth)
         {
             var (tray,routes)=Fresh(level);
             int seat=WorkCard(tray,routes,0,0);
             Check(!tray.Working(routes) && !tray.HasPlacement(routes) &&
                 tray.OpenCount(0,targetDepth,routes)>0,"Expected a reachable outline with no free seat.");
-            Check(!tray.FindRecall(routes,out _,out _,out _),"Suggested a recall that hides the next card.");
+            Check(!tray.FindRecall(routes,out _,out _,out _),"Occupied slot recall must be disabled.");
             tray.TapSlot(seat);
-            Check(tray.Peek(0,0).Size==1 && !tray.HasPlacement(routes),"Recall should leave no legal next card.");
+            Check(tray.Slots[seat]!=null && tray.FreeSlot<0,"Tapping an occupied slot must leave it committed.");
         }
         CheckBlocked(new LevelInfo("Behind front",new[]{"HKK","KHK","KKK"},1,1,
             new[]{(0,'H',2,0),(0,'K',7,1)},frontOnly:true),0);
@@ -286,51 +270,64 @@ internal static class Verify
 
     private static void Admission()
     {
+        var (vTray,vNav)=Fresh();
+        var inside=vTray.Peek(4,0);Check(inside.Pigment==Pig('V'),"fixture should be violet");
+        Check(vTray.TryPlace(4,0,vNav,out int vSeat,out var vTrip) && vTrip.Path==null && vTray.Slots[vSeat].Flying==0 && vTray.Slots[vSeat].Pigment==inside.Pigment,
+            "Buried front box should be placeable in waiting state.");
+        vTray.TapSlot(vSeat);
+        Check(vTray.Slots[vSeat]!=null,"Occupied waiting box must remain in its slot.");
+
         var (tray,nav)=Fresh();
-        var inside=tray.Peek(4,0);Check(inside.Pigment==Pig('V'),"fixture should be violet");
-        Check(!tray.TryPlace(4,0,nav,out _,out _) && tray.Peek(4,0)==inside && tray.FreeSlot==0,
-            "Buried color spent a slot or moved in its lane.");
         var front=tray.Peek(0,0);var deeper=tray.Peek(0,1);var behind=tray.Peek(0,2);
-        Check(tray.CanPlace(0,1,nav),"Reachable cell should be enabled.");
-        Check(tray.TryPlace(0,1,nav,out int seat,out var first),
-            "A reachable box must work from a lower row.");
-        Check(front==tray.Peek(0,0) && behind==tray.Peek(0,1) && seat==0 && first.Crew==deeper.Pigment,
-            "Wrong box moved or reserved another color.");
+        Check(tray.QueueBlocked(0,1) && !tray.CanPlace(0,1,nav) && !tray.TryPlace(0,1,nav,out _,out _),
+            "Lower row box must wait until the front box leaves.");
+        Check(tray.TryPlace(0,0,nav,out int seat,out var first),
+            "The front box should be playable.");
+        Check(deeper==tray.Peek(0,0) && behind==tray.Peek(0,1) && seat==0 && first.Crew==front.Pigment,
+            "Promoting the second row moved the wrong box.");
     }
     private static void Return()
     {
         var(t,n)=Fresh();var card=t.Peek(0,0);
         t.TapSlot(3);Check(t.Preferred==3,"Empty seat selection lost.");
         Check(t.TryPlace(0,0,n,out int seat,out var reserved) && seat==3,"Wrong preferred seat.");
-        t.TapSlot(3);Check(t.Slots[3].Left==1 && t.Peek(0,0).Size==card.Size-1,"Recall spent the pending worker twice.");
-        n.Collect(reserved);t.Arrive(3);Check(t.Slots[3]==null,"Seat should release on last arrival.");
+        t.TapSlot(3);Check(t.Slots[3]!=null && t.Slots[3].Left==card.Size,"Occupied slot returned units.");
+        n.Collect(reserved);t.Arrive(3);
+        while(t.Slots[3]!=null)
+        {
+            Check(n.TryReserve(card.Pigment,out var next),"Expected remaining beads for slot.");
+            t.Slots[3].Flying++;n.Collect(next);t.Arrive(3);
+        }
+        Check(t.Slots[3]==null,"Seat should release only after all beads arrive.");
     }
     private static void LastTarget()
     {
-        var tray=new ColorTray(); var dummy=new int[3,3];
+        var tray=new ColorTray(new LevelInfo("Two blush",new[]{"KKK","KKK","KBK"},2,2,new[]{(0,'B',5,0),(1,'B',5,1)}));
+        var dummy=new int[3,3];
         for(int r=0;r<3;r++)for(int c=0;c<3;c++)dummy[r,c]=Pig('K');
         dummy[2,1]=Pig('B');
         var nav=new MosaicRoutes(3,3,BerryPicture.Symbols.Length);nav.Reset(dummy);
-        Check(tray.TryPlace(0,0,nav,out _,out var one),"One exposed target should permit the first box.");
-        Check(!tray.TryPlace(1,1,nav,out _,out _),"Two boxes reserved the same final pixel.");
+        Check(tray.TryPlace(0,0,nav,out _,out var one) && one.Path!=null,"One exposed target should permit the first box.");
+        Check(tray.TryPlace(1,0,nav,out int seat2,out var two) && two.Path==null && tray.Slots[seat2].Flying==0,"Second box waited without double-reserving the single pixel.");
         nav.Collect(one);
-        Check(!tray.TryPlace(1,1,nav,out _,out _),"A color absent from the board booked a slot.");
+        Check(!ColorTray.IsWorking(tray.Slots[seat2],nav),"A color absent from the board stayed waiting.");
     }
     private static void OpensAfterPickup()
     {
         var tray=new ColorTray();var a=new int[3,3];for(int r=0;r<3;r++)for(int c=0;c<3;c++)a[r,c]=Pig('B');
         a[1,1]=Pig('V');var nav=new MosaicRoutes(3,3,BerryPicture.Symbols.Length);nav.Reset(a);
-        Check(!tray.CanPlace(4,0,nav),"Sealed center should be unavailable.");
+        Check(tray.OpenCount(4,0,nav)==0,"Sealed center should have 0 open targets.");
+        Check(tray.TryPlace(4,0,nav,out int vSeat,out var none) && none.Path==null && !ColorTray.IsWorking(tray.Slots[vSeat],nav),"Buried color should enter slot in waiting state.");
         Check(tray.TryPlace(0,0,nav,out _,out var first),"Outside must be available.");
-        Check(!tray.CanPlace(4,0,nav),"Reserved pixels stay solid until they are picked up.");
+        Check(!ColorTray.IsWorking(tray.Slots[vSeat],nav),"Reserved pixels stay solid until they are picked up.");
         nav.Collect(first);
-        Check(tray.TryPlace(4,0,nav,out _,out var now)&&now.Row==1&&now.Column==1,"Newly exposed center did not unlock.");
+        Check(ColorTray.IsWorking(tray.Slots[vSeat],nav) && nav.TryReserve(Pig('V'),out var now) && now.Row==1 && now.Column==1,"Newly exposed center did not unlock waiting slot.");
     }
     private static void FullSlots()
     {
         var (tray,nav)=Fresh();int used=0;
-        for(int d=0;d<ColorTray.VisibleRows&&used<5;d++)for(int c=0;c<5&&used<5;c++)
-            if(tray.TryPlace(c,d,nav,out _,out _))used++;
+        for(int pass=0;pass<ColorTray.VisibleRows&&used<5;pass++)for(int c=0;c<5&&used<5;c++)
+            if(tray.TryPlace(c,0,nav,out _,out _))used++;
         Check(used==5 && tray.FreeSlot<0,"All five bays should be full.");
         for(int i=0;i<5;i++)Check(!tray.TryPlace(i,0,nav,out _,out _),"Full slots consumed a box.");
     }
@@ -345,7 +342,7 @@ internal static class Verify
                 int best=int.MaxValue,col=-1,depth=-1;
                 for(int c=0;c<level.Columns;c++)for(int d=0;d<ColorTray.VisibleRows;d++){
                     var card=tray.Peek(c,d);
-                    if(card!=null && card.Order<best && tray.CanPlace(c,d,nav)) {best=card.Order;col=c;depth=d;}
+                    if(card!=null && card.Order<best && tray.CanPlace(c,d,nav) && tray.OpenCount(c,d,nav)>0) {best=card.Order;col=c;depth=d;}
                 }
                 if(col>=0 && tray.TryPlace(col,depth,nav,out int seat,out var first)){
                     cards++;pending.Enqueue((seat,first));

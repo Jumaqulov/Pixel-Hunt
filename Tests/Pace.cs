@@ -28,7 +28,7 @@ internal static class Pace
             double t=frame*multiplier/60.0;
             if(frame%12==0 && tray.FreeSlot>=0){
                 for(int lane=0;lane<5;lane++)for(int j=0;j<4;j++){
-                    if(tray.Peek(lane,j)?.Order!=order || !tray.TryPlace(lane,j,nav,out int seat,out var d))continue;
+                    if(tray.Peek(lane,j)?.Order!=order || tray.OpenCount(lane,j,nav)==0 || !tray.TryPlace(lane,j,nav,out int seat,out var d))continue;
                     queued.Enqueue(new Trip{seat=seat,d=d});order++;goto placed;
                 }
             }
