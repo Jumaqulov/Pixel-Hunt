@@ -37,15 +37,14 @@ Shader "PixelHunt/EnamelKey"
                 float aa=max(.48,fwidth(edge)*.65);
                 float2 normal=sign(i.p)*max(q,0)/max(.01,length(max(q,0)));
                 float3 base=saturate(_Tint.rgb-_Tint.a);
-                float3 ink=float3(.22,.10,.16)+base*.10;
+                float3 ink=float3(.045,.145,.38)+base*.08;
                 float3 color;
                 if(i.cap<.5)
                 {
-                    // A darker, warm return under the lip and a narrow reflected
-                    // strip on the cylindrical corners make the travel visible.
+                    // Cool cobalt return under the lip and crisp vertical rim highlight.
                     float shine=abs(normal.x)-.56;
-                    float side=.47+.21*i.height-.09*normal.x+.14*exp(-55*shine*shine);
-                    color=base*float3(1.05,.84,.81)*side+float3(.09,.022,.04);
+                    float side=.50+.22*i.height-.08*normal.x+.14*exp(-55*shine*shine);
+                    color=base*float3(.74,.83,.97)*side+float3(.015,.045,.115);
                     color=lerp(ink,color,smoothstep(.6,1.9,i.height*_Shape.w));
                     color=lerp(color,ink,smoothstep(.95,1.,abs(normal.x)));
                 }
@@ -54,7 +53,7 @@ Shader "PixelHunt/EnamelKey"
                     float bevel=clamp(h.y*.32,3,8);
                     float facing=dot(normal,float2(-.43,-.90));
                     float rim=1-smoothstep(1,bevel+1,edge);
-                    float3 low=base*float3(.98,.78,.83);
+                    float3 low=base*float3(.83,.90,.99);
                     float3 high=lerp(base,1,.22);
                     color=lerp(high,low,smoothstep(.03,1,uv.y+.12*uv.x));
                     color=lerp(color,base,.34);

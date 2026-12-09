@@ -48,7 +48,7 @@ namespace MosaicBurrow
         {
             float press=Travel(hit,menu,enabled);
             float depth=Mathf.Clamp(r.height*.157f,4,11);
-            float radius=Mathf.Min(Mathf.Min(r.width,r.height)*.31f,21);
+            float radius=Mathf.Abs(r.width-r.height)<6f?Mathf.Min(r.width,r.height)*.45f:Mathf.Min(Mathf.Min(r.width,r.height)*.31f,21);
             float down=press*(depth-1.3f);
             Rect cap=new(r.x,r.y+down,r.width,r.height-depth);
             if(Event.current.type!=EventType.Repaint)return cap;
@@ -64,7 +64,7 @@ namespace MosaicBurrow
                 Rect shade=new(r.x-spread*.76f,r.y+depth*.54f+spread*.35f,
                     r.width+spread*1.52f,r.height-depth*.54f+spread+.8f);
                 GUI.DrawTexture(shade,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
-                    new Color(.065f,.021f,.016f,i==0?.32f:.09f),0,radius+spread);
+                    new Color(.02f,.08f,.25f,i==0?.34f:.10f),0,radius+spread);
             }
             var m=GUI.matrix;
             Vector3 origin=m.MultiplyPoint3x4(new Vector3(cap.center.x,cap.center.y,0));

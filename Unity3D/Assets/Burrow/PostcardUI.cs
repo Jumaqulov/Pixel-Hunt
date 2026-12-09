@@ -5,10 +5,10 @@ namespace MosaicBurrow
     // The album reads the original patterns, independently of removed or travelling beads.
     internal static class PostcardUI
     {
-        private static readonly Color Ink = Hex("#49364A"), Cocoa = Hex("#80503C"),
-            Paper = Hex("#FFF8E7"), Border = Hex("#CF996B"), Gold = Hex("#FFC559"),
-            Aqua = Hex("#84DDE0"), Coral = Hex("#EF686F"), Plum = Hex("#7D688E"),
-            Light = Hex("#FFFFF7"), Shadow = new Color(.28f,.15f,.15f,.23f);
+        private static readonly Color Ink = Hex("#102961"), Cocoa = Hex("#4E6EA8"),
+            Paper = Hex("#F4F8FF"), Border = Hex("#F5BD28"), Gold = Hex("#FFC82C"),
+            Aqua = Hex("#28C848"), Coral = Hex("#3298FF"), Plum = Hex("#1959CA"),
+            Light = Hex("#FFFFFF"), Shadow = new Color(.03f,.09f,.25f,.42f);
         private static GUIStyle title, body;
         private static Texture2D wood, padlock, sheen;
         private static Texture2D[] pictures;
@@ -41,13 +41,7 @@ namespace MosaicBurrow
             if (title == null) Init();
             title.font=Words.Display;
             Words.Body(body);
-            Rect viewport = new Rect(0, 0, layout.Width, layout.Height);
-            if (Event.current.type == EventType.Repaint)
-            {
-                Box(viewport, Hex("#F4D5A9"));
-                if (wood != null)
-                    GUI.DrawTextureWithTexCoords(viewport, wood, new Rect(0,0,1,layout.Height/layout.Width));
-            }
+            MenuUI.DrawBackdrop(layout);
 
             // Same logical postcard size for a phone, an embedded desktop window, and a high-DPI canvas.
             float scale = Mathf.Min(layout.Width / 360f, layout.Height / 680f);
@@ -59,8 +53,8 @@ namespace MosaicBurrow
                 int count = 0;
                 for (int i=0; i<LevelCatalog.All.Length; i++) if (game.Collected(i)) count++;
                 if(game.CollectionOpen)
-                    Text(new Rect(19,7,140,32), Application.productName, 22, Ink, TextAnchor.MiddleLeft);
-                Text(new Rect(159,9,181,29), Words.Postcards(count,LevelCatalog.All.Length), 14, Cocoa,
+                    Text(new Rect(19,7,140,32), Application.productName, 22, Gold, TextAnchor.MiddleLeft);
+                Text(new Rect(159,9,181,29), Words.Postcards(count,LevelCatalog.All.Length), 14, Light,
                     TextAnchor.MiddleRight, true);
                 if (game.CollectionOpen)
                 {
@@ -107,8 +101,9 @@ namespace MosaicBurrow
 
         private static void Heading(string main, string sub)
         {
-            Text(new Rect(5,48,350,39), main, 31, Ink);
-            Text(new Rect(5,88,350,24), sub, 14, Cocoa, TextAnchor.MiddleCenter, true);
+            Text(new Rect(5,49,350,39), main, 31, Hex("#081C4A"));
+            Text(new Rect(5,48,350,39), main, 31, Light);
+            Text(new Rect(5,88,350,24), sub, 14, Hex("#CFE2FF"), TextAnchor.MiddleCenter, true);
         }
 
         private static void Album(BurrowGame game, int count)
@@ -117,20 +112,20 @@ namespace MosaicBurrow
             for (int i=0; i<LevelCatalog.All.Length; i++)
             {
                 bool single = i==LevelCatalog.All.Length-1 && i%2==0;
-                Rect r = new Rect(single ? 107 : 26+(i%2)*162, 119+(i/2)*110, 146, 101);
+                Rect r = new Rect(single ? 107 : 26+(i%2)*162, 115+(i/2)*97, 146, 89);
                 if (game.Collected(i))
                 {
                     Rect cap=EnamelKey.Draw(r,Paper);
-                    Picture(i, new Rect(cap.x+10,cap.y+7,cap.width-20,57));
-                    Text(new Rect(cap.x+3,cap.y+66,cap.width-6,23), Words.PictureName(i), 17, Ink);
+                    Picture(i, new Rect(cap.x+10,cap.y+5,cap.width-20,49));
+                    Text(new Rect(cap.x+3,cap.y+56,cap.width-6,22), Words.PictureName(i), 16, Ink);
                     if (MenuKeys.Button(r)) selected=i;
                 }
                 else if (game.CanStartPicture(i))
                 {
                     Frame(r);
-                    Text(new Rect(r.x,r.y+10,r.width,18), Words.Picture(i+1), 13, Cocoa);
-                    Text(new Rect(r.x+3,r.y+27,r.width-6,19), Words.PictureName(i), 17, Ink);
-                    if (Button(new Rect(r.x+12,r.y+49,r.width-24,44),Words.Play,Aqua,18))
+                    Text(new Rect(r.x,r.y+7,r.width,16), Words.Picture(i+1), 12, Cocoa);
+                    Text(new Rect(r.x+3,r.y+22,r.width-6,18), Words.PictureName(i), 16, Ink);
+                    if (Button(new Rect(r.x+12,r.y+42,r.width-24,39),Words.Play,Aqua,17))
                     {
                         game.StartPicture(i);
                         return;
@@ -138,15 +133,15 @@ namespace MosaicBurrow
                 }
                 else
                 {
-                    Box(r, Border, 11);
-                    Box(new Rect(r.x+1,r.y+3,r.width-2,r.height-4), Hex("#E7C69F"), 10);
-                    Box(new Rect(r.center.x-23,r.center.y-39,46,46), Hex("#F6DAB3"), 23);
+                    Box(r, Hex("#2966D6"), 11);
+                    Box(new Rect(r.x+1,r.y+3,r.width-2,r.height-4), Hex("#103B96"), 10);
+                    Box(new Rect(r.center.x-20,r.center.y-34,40,40), Hex("#1D56C4"), 20);
                     if (Event.current.type == EventType.Repaint && padlock != null)
-                        GUI.DrawTexture(new Rect(r.center.x-13,r.center.y-32,26,31),padlock);
-                    Text(new Rect(r.x,r.center.y+14,r.width,24), Words.Picture(i+1), 18, Cocoa);
+                        GUI.DrawTexture(new Rect(r.center.x-11,r.center.y-28,22,27),padlock);
+                    Text(new Rect(r.x,r.center.y+10,r.width,22), Words.Picture(i+1), 16, Hex("#CFE2FF"));
                 }
             }
-            if (Button(new Rect(47,573,266,54), Words.Back, Aqua, 22)) { selected=-1; game.CloseCollection(); }
+            if (Button(new Rect(47,608,266,50), Words.Back, Coral, 22)) { selected=-1; game.CloseCollection(); }
         }
 
         private static void Detail(BurrowGame game, int index)
@@ -234,9 +229,13 @@ namespace MosaicBurrow
             int w=rows[0].Length, h=rows.Length;
             var palette = new Color[BerryPicture.Hex.Length];
             for(int i=0;i<palette.Length;i++) palette[i]=Hex(BerryPicture.Hex[i]);
+            Color bg=Hex("#E6EEFC");
             var pixels = new Color[w*h];
             for(int y=0;y<h;y++) for(int x=0;x<w;x++)
-                pixels[(h-1-y)*w+x]=palette[BerryPicture.Symbols.IndexOf(rows[y][x])];
+            {
+                int p=BerryPicture.Symbols.IndexOf(rows[y][x]);
+                pixels[(h-1-y)*w+x]=p>=0?palette[p]:bg;
+            }
             var result=new Texture2D(w,h,TextureFormat.RGB24,false)
                 { name="Postcard "+(index+1), filterMode=FilterMode.Point, wrapMode=TextureWrapMode.Clamp };
             result.SetPixels(pixels);
@@ -250,10 +249,11 @@ namespace MosaicBurrow
             float extra=Mathf.Max(0,60-r.height)*.5f;
             Rect hit=new(r.x,r.y-extra,r.width,r.height+2*extra);
             Rect cap=EnamelKey.Draw(r,face,hit,true,true);
+            bool dark=face==Aqua || face==Coral;
             cap.y+=1;
-            Text(cap,caption,size,Light);
+            Text(cap,caption,size,dark?Hex("#082054"):Light);
             cap.y-=1;
-            Text(cap,caption,size,Ink);
+            Text(cap,caption,size,dark?Light:Ink);
             return MenuKeys.Button(hit);
         }
 

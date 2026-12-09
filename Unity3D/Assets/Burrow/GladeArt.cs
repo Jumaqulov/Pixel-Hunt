@@ -74,38 +74,57 @@ namespace MosaicBurrow
 
         internal void CreateEnvironment(Transform stage)
         {
-            var maple = Material("Honey maple","#E8F1F5",.065f);
-            maple.mainTexture=Resources.Load<Texture2D>("Maple");
-            // Each ring is below the previous one. The wooden surface has a real opening.
-            float[] radii = { 108f,.87f,.79f,.71f,.64f,.49f,0f };
-            float[] depth = { -.025f,-.025f,.052f,.025f,-.14f,-.40f,-.42f };
-            Material[] surfaces={maple,Material("Burnished lip","#A36842"),Material("Cut maple","#F7BF70"),
-                Material("Light in throat","#985831"),Material("Earth in shadow","#542628"),Material("Burrow floor","#251823")};
-            const int segments=80;
-            for(int band=0;band<surfaces.Length;band++)
+            var maple = Material("Royal cobalt backdrop", "#FFFFFF", .08f);
+            maple.mainTexture = Resources.Load<Texture2D>("Maple");
+            // Explicit flat +Y quad (avoid RoundedBox(radius=0) NaN normals), large soft 45-deg diamond scale.
+            var backdrop = new Mesh
             {
-                var verts=new Vector3[(segments+1)*2]; var uvs=new Vector2[verts.Length];
-                var tris=new int[segments*6];
-                for(int j=0;j<=segments;j++)
+                name = "Cobalt floor",
+                vertices = new[] { new Vector3(-120f, 0f, -120f), new Vector3(120f, 0f, -120f), new Vector3(120f, 0f, 120f), new Vector3(-120f, 0f, 120f) },
+                normals = new[] { Vector3.up, Vector3.up, Vector3.up, Vector3.up },
+                uv = new[] { new Vector2(-4.8f, -4.8f), new Vector2(4.8f, -4.8f), new Vector2(4.8f, 4.8f), new Vector2(-4.8f, 4.8f) },
+                triangles = new[] { 0, 2, 1, 0, 3, 2 },
+            };
+            backdrop.RecalculateBounds();
+            Shape("Cobalt floor", stage, backdrop, maple, new Vector3(0, -.55f, 0), Vector3.one, false);
+
+            // Clean natural dark-earth oval burrow pit inside the soft-ivory arena floor.
+            float[] radii = { .92f, .86f, .76f, .64f, .44f, 0f };
+            float[] depth = { -.020f, -.005f, -.035f, -.16f, -.38f, -.40f };
+            Material[] surfaces = {
+                Material("Earth lip", "#7C5234", .14f),
+                Material("Earth throat", "#4B2B17", .10f),
+                Material("Earth shadow", "#2D180E", .06f),
+                Material("Burrow throat", "#1C0E08", .04f),
+                Material("Burrow deep", "#120805", .02f)
+            };
+            const int segments = 80;
+            for (int band = 0; band < surfaces.Length; band++)
+            {
+                var verts = new Vector3[(segments + 1) * 2]; var uvs = new Vector2[verts.Length];
+                var tris = new int[segments * 6];
+                for (int j = 0; j <= segments; j++)
                 {
-                    float a=(j%segments)*Mathf.PI*2/segments;
-                    for(int k=0;k<2;k++)
+                    float a = (j % segments) * Mathf.PI * 2 / segments;
+                    for (int k = 0; k < 2; k++)
                     {
-                        int ring=band+k, i=2*j+k;
-                        float r=radii[ring];
-                        if(ring==0) r/=Mathf.Max(Mathf.Abs(Mathf.Cos(a)),Mathf.Abs(Mathf.Sin(a)));
-                        verts[i]=new Vector3(Mathf.Cos(a)*r,depth[ring],Portal.z+Mathf.Sin(a)*r*(ring==0?1:.63f));
-                        uvs[i]=new Vector2(verts[i].x,verts[i].z)/8.4f;
+                        int ring = band + k, i = 2 * j + k;
+                        float r = radii[ring];
+                        verts[i] = new Vector3(Mathf.Cos(a) * r, depth[ring], Portal.z + Mathf.Sin(a) * r * .48f);
+                        uvs[i] = new Vector2(verts[i].x, verts[i].z) / 8.4f;
                     }
-                    if(j==segments)continue;
-                    int t=j*6,i0=j*2;
-                    tris[t]=i0+1;tris[t+1]=i0+3;tris[t+2]=i0+2;
-                    tris[t+3]=i0+1;tris[t+4]=i0+2;tris[t+5]=i0;
+                    if (j == segments) continue;
+                    int t = j * 6, i0 = j * 2;
+                    tris[t] = i0 + 1; tris[t + 1] = i0 + 3; tris[t + 2] = i0 + 2;
+                    tris[t + 3] = i0 + 1; tris[t + 4] = i0 + 2; tris[t + 5] = i0;
                 }
-                var mesh=new Mesh{name=surfaces[band].name,vertices=verts,uv=uvs,triangles=tris};
+                var mesh = new Mesh { name = surfaces[band].name, vertices = verts, uv = uvs, triangles = tris };
                 mesh.RecalculateNormals(); mesh.RecalculateBounds();
-                Shape(mesh.name,stage,mesh,surfaces[band],Vector3.zero,Vector3.one,false);
+                Shape(mesh.name, stage, mesh, surfaces[band], Vector3.zero, Vector3.one, false);
             }
+            // Tiny decorative burrow pebbles right beside the hole.
+            Box("Burrow pebble A", stage, new Vector3(1.06f, .02f, Portal.z + .16f), new Vector3(.24f, .09f, .17f), .04f, Material("Pebble light", "#C8B08F", .25f), false);
+            Box("Burrow pebble B", stage, new Vector3(1.26f, .01f, Portal.z + .02f), new Vector3(.15f, .07f, .12f), .03f, Material("Pebble dark", "#9F8466", .22f), false);
         }
 
         private const int FinishSize=64;
@@ -164,18 +183,100 @@ namespace MosaicBurrow
             {
                 float x=(i+.5f)/FinishSize,y=(j+.5f)/FinishSize;
                 float edge=Mathf.Min(Mathf.Min(x,1-x),Mathf.Min(y,1-y));
-                float grain=.016f*Mathf.Sin(x*132+Mathf.Sin(y*9))+.01f*Mathf.Sin(x*55+y);
-                float lip=Mathf.SmoothStep(.66f,1,edge/.042f);
-                well[j*FinishSize+i]=new Color(1,.98f,.95f)*(lip+grain);
-                float gleam=Bell((x-.66f)/.10f)*Mathf.SmoothStep(0,1,(y-.62f)/.25f);
-                Color aqua=Color.Lerp(new Color(.20f,.39f,.39f),new Color(.51f,.72f,.65f),y);
-                rail[j*FinishSize+i]=Color.Lerp(aqua,Color.white,.34f*gleam);
+                float lip=Mathf.SmoothStep(0,1,edge/.075f);
+                // Cool soft ivory center transitioning to gentle royal-blue inner shadow at frame perimeter.
+                Color inner=new Color(.965f,.980f,1f), cushion=new Color(.82f,.89f,.98f);
+                well[j*FinishSize+i]=Color.Lerp(cushion,inner,lip);
+                float gleam=Bell((x-.66f)/.12f)*Mathf.SmoothStep(0,1,(y-.55f)/.30f);
+                Color cobalt=Color.Lerp(new Color(.11f,.40f,.88f),new Color(.33f,.66f,1f),y);
+                rail[j*FinishSize+i]=Color.Lerp(cobalt,Color.white,.42f*gleam);
             }
+            bed.color=Color.white;
             bed.mainTexture=Finish("Satin inset",well);
-            inset.color=new Color(.17f,.29f,.28f);
+            inset.color=new Color(.06f,.21f,.54f);
             trim.color=Color.white;
             trim.mainTexture=Finish("Polished rail",rail);
-            trim.SetFloat("_Glossiness",.32f);
+            trim.SetFloat("_Glossiness",.45f);
+        }
+
+        private static List<Vector2> RoundedPerimeter(float halfW, float minZ, float maxZ, float cornerRadius)
+        {
+            var path = new List<Vector2>();
+            void Arc(float cx, float cz, float startAngle)
+            {
+                for (int i = 0; i <= 12; i++)
+                {
+                    float a = startAngle + i * Mathf.PI * .5f / 12f;
+                    path.Add(new Vector2(cx + Mathf.Cos(a) * cornerRadius, cz + Mathf.Sin(a) * cornerRadius));
+                }
+            }
+            void Edge(Vector2 a, Vector2 b, int steps)
+            {
+                for (int i = 1; i < steps; i++)
+                    path.Add(Vector2.Lerp(a, b, i / (float)steps));
+            }
+            Arc(-halfW + cornerRadius, maxZ - cornerRadius, Mathf.PI * .5f);
+            Edge(path[^1], new(-halfW, minZ + cornerRadius), 8);
+            Arc(-halfW + cornerRadius, minZ + cornerRadius, Mathf.PI);
+            Edge(path[^1], new(halfW - cornerRadius, minZ), 8);
+            Arc(halfW - cornerRadius, minZ + cornerRadius, Mathf.PI * 1.5f);
+            Edge(path[^1], new(halfW, maxZ - cornerRadius), 8);
+            Arc(halfW - cornerRadius, maxZ - cornerRadius, 0f);
+            Edge(path[^1], path[0], 8);
+            return path;
+        }
+
+        internal static Mesh ArenaPlate(float halfW, float minZ, float maxZ, float holeZ, float holeRx, float holeRz, float cornerRadius)
+        {
+            var outer = RoundedPerimeter(halfW, minZ, maxZ, cornerRadius);
+            int n = outer.Count;
+            var verts = new Vector3[(n + 1) * 2];
+            var uvs = new Vector2[verts.Length];
+            var tris = new int[n * 6];
+            for (int j = 0; j <= n; j++)
+            {
+                Vector2 p = outer[j % n];
+                float a = Mathf.Atan2(p.y - holeZ, p.x);
+                verts[2 * j] = new Vector3(p.x, 0, p.y);
+                uvs[2 * j] = new Vector2(Mathf.InverseLerp(-halfW, halfW, p.x), Mathf.InverseLerp(minZ, maxZ, p.y));
+                verts[2 * j + 1] = new Vector3(Mathf.Cos(a) * holeRx, 0, holeZ + Mathf.Sin(a) * holeRz);
+                uvs[2 * j + 1] = new Vector2(Mathf.InverseLerp(-halfW, halfW, verts[2 * j + 1].x), Mathf.InverseLerp(minZ, maxZ, verts[2 * j + 1].z));
+                if (j == n) continue;
+                int t = j * 6, i0 = j * 2;
+                tris[t] = i0 + 1; tris[t + 1] = i0 + 3; tris[t + 2] = i0 + 2;
+                tris[t + 3] = i0 + 1; tris[t + 4] = i0 + 2; tris[t + 5] = i0;
+            }
+            var mesh = new Mesh { name = "Arena floor", vertices = verts, uv = uvs, triangles = tris };
+            mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        internal static Mesh ClosedFrameRail(float halfW, float minZ, float maxZ, float cornerRadius, float rx, float ry)
+        {
+            var path = RoundedPerimeter(halfW, minZ, maxZ, cornerRadius);
+            const int ring = 16;
+            int nPts = path.Count;
+            var v = new Vector3[nPts * ring]; var n = new Vector3[v.Length]; var uv = new Vector2[v.Length];
+            Vector3 lightSide = new Vector3(1, 0, -1).normalized;
+            var idx = new List<int>();
+            for (int i = 0; i < nPts; i++)
+            {
+                var tangent = (path[(i + 1) % nPts] - path[(i - 1 + nPts) % nPts]).normalized;
+                var side = new Vector3(tangent.y, 0, -tangent.x); var center = new Vector3(path[i].x, 0, path[i].y);
+                int nextI = (i + 1) % nPts;
+                for (int j = 0; j < ring; j++)
+                {
+                    float a = j * Mathf.PI * 2 / ring, cs = Mathf.Cos(a), sn = Mathf.Sin(a);
+                    int k = i * ring + j, kn = i * ring + (j + 1) % ring;
+                    int kNext = nextI * ring + j, knNext = nextI * ring + (j + 1) % ring;
+                    v[k] = center + rx * cs * side + ry * sn * Vector3.up;
+                    n[k] = (ry * cs * side + rx * sn * Vector3.up).normalized;
+                    uv[k] = new Vector2(.5f + .5f * Vector3.Dot(n[k], lightSide), Mathf.Max(0, n[k].y));
+                    idx.AddRange(new[] { k, kn, kNext, kn, knNext, kNext });
+                }
+            }
+            var mesh = new Mesh { name = "Arena frame rail", vertices = v, normals = n, uv = uv };
+            mesh.SetTriangles(idx, 0); mesh.RecalculateBounds(); return mesh;
         }
 
         internal static Mesh FrameRail(float width,float height,float rx,float ry)

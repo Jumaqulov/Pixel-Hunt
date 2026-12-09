@@ -51,6 +51,7 @@ namespace MosaicBurrow
                 }
         }
         internal int DenseHint => Total>=400 && HudTime>=messageUntil ? HighlightPigment : -1;
+        internal bool HasToast => HudTime<messageUntil || (Tray!=null && Tray.FreeSlot<0) || (HighlightPigment>=0 && !Working);
 
         internal string Guidance
         {
