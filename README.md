@@ -1,20 +1,18 @@
-# PixelHunt 1.8.0
+# PixelHunt 1.9.0
 
 Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yopiq ranglarga yo‘l ochib, yettita otkritkani yig‘ing.
 
 [Ishga tushirish](#lokal-ishga-tushirish) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
 
-1.8.0 da faol slotlar yashil emal qatorida, navbat kartalari och taglikda turadi. Zich mozaikalarda uya oldidagi yo‘l kengroq ko‘rinadi. [Oldingi va yangi kadrlar](Builds/Glade/compare.html) hamda [Berry Swirl videosi](Builds/Glade/berry.mp4) lokal saqlanadi.
+1.9.0 da faol slotlar yashil emal qatorida, navbat kartalari och taglikda turadi. Kartalar va piksellardan ortiqcha belgilar olib tashlangan, barcha yetti rasmda old qator va slot qoidalari bir xil ishlaydi. Zich mozaikalarda uya oldidagi yo‘l kengroq ko‘rinadi. [Oldingi va yangi kadrlar](Builds/Glade/compare.html) hamda [Berry Swirl videosi](Builds/Glade/berry.mp4) lokal saqlanadi.
 
 Candy Heart’da 49-piksel uyaga kelganda otkritka ustidan bir marta jilo o‘tadi. **Kamroq animatsiya** yoqilganida rasm darhol tayyor ko‘rinadi.
 
 Bosh menyu yoki pauzadan **Sozlamalar / Settings / Настройки** oynasini oching. Yuqori qatorda **O‘zbekcha**, **English** yoki **Русский** ni tanlang. Til darhol almashadi. Birinchi tashrifda o‘yin brauzer tilini oladi. U qo‘llanmasa, inglizcha ochiladi. Qo‘lda tanlangan til shu brauzerda o‘yin natijasidan alohida saqlanadi.
 
-Kartadagi katta son sig‘imni, doira esa hozir olinadigan piksellar sonini bildiradi. Kartani yuborish uchun qisqa bosing. 450 ms yoki uzoqroq bosib tursangiz, izoh chiqadi. Qo‘yib yuborganda karta joyida qoladi. Yuborish uchun yana qisqa bosing.
+Har bir kartada faqat undagi qolgan piksellar soni ko‘rsatiladi. Barcha yetti rasmda har ustunning faqat oldingi (yuqoridagi) kartasini tanlash mumkin: uni bosib (yoki klaviaturada **1**–**5** tugmalari bilan) yuqoridagi bo‘sh slotga yuboring.
 
-Slotdagi uch nuqta chumolilar ishlayotganini, qumsoat esa karta yo‘l ochilishini kutayotganini bildiradi. Joylar band bo‘lib, chumolilar to‘xtasa, **Yordam** qaysi kartani qaytarish va keyin qaysi kartani yuborishni ko‘rsatadi.
-
-Har urinishda bir marta **Bekor qilish** yoki **Z** bilan oxirgi karta yuborilishidan oldingi holatga qayting. Birinchi olti rasmda ochiq rangga mos istalgan ko‘rinib turgan kartani tanlash mumkin. Yettinchi rasm **Ruby Cap** da har ustunning faqat birinchi kartasi o‘ynaladi.
+Bo‘sh slotga istalgan oldingi kartani qo‘yish mumkin; agar hozircha shu rangga ochiq yo‘l bo‘lmasa, karta slotda yo‘l ochilishini kutadi. Slotga chiqqan karta barcha piksellarini yetkazmaguncha o‘sha yerda qoladi. **Yordam** tugmasi o‘ynash mumkin bo‘lgan oldingi kartani va doskadagi ochiq nishonlarni yoritadi.
 
 Birinchi bosishdan keyin fon musiqasi boshlanadi. **Sozlamalar** ichida **Musiqa** va **Effektlar** balandligini alohida o‘zgartiring. Foizni bosish ovozni o‘chiradi, **O‘chiq** tugmasi avvalgi balandlikni qaytaradi.
 
@@ -69,6 +67,7 @@ Git’da manba, sinovlar, hisobotlar va avval qo‘shilgan media saqlanadi. Yang
 | [1.6.1 hisoboti](Builds/PixelHunt-1.6.1-QA.md) | Slot belgilari va kartani oldindan ko‘rish. Til tanlovi qo‘shilishidan oldingi eksport `Builds/Release-1.6.1/` ichida. |
 | [1.7.0 hisoboti](Builds/PixelHunt-1.7.0-QA.md) | Uch tildagi interfeys va til tanlash sinovlari. Eski eksport `Builds/Release-1.7.0/` ichida. |
 | [1.7.1 hisoboti](Builds/PixelHunt-1.7.1-QA.md) | Candy Heart jilosi. Avvalgi eksport, ZIP va manifest `Builds/Release-1.7.1/` ichida. |
+| [1.8.0 hisoboti](Builds/PixelHunt-1.8.0-QA.md) | Lantern Glade ko‘rinishi, 38 ta WebGL regressiya sinovi va FPS o‘lchovlari. |
 | Lokal `progress.md` va loyiha tashqarisidagi arxiv | Canvas va ilk Unity prototiplari, eski loglar, tiklash tartibi va fayllar ro‘yxati. |
 
 ## Tarjimalar va shrift
