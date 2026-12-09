@@ -1,10 +1,10 @@
-# PixelHunt 2.0.0
+# PixelHunt 2.1.1
 
-Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yopiq ranglarga yo‘l ochib, o‘nta mozaika otkritkasini yig‘ing.
+Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi (**CrazyGames SDK v3** bilan to‘liq integratsiya qilingan). Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yopiq ranglarga yo‘l ochib, o‘nta mozaika otkritkasini yig‘ing.
 
 [Ishga tushirish](#lokal-ishga-tushirish) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
 
-2.0.0 da Royal Cobalt-Blue va Oltin 3D interfeys (Bosh menyuda Korgi orolcha dioramasi, yoy egilgan logotip, pastki `Albom | O‘ynash | Sozlamalar` paneli), 3D yog‘och qutilar, yangilangan Sozlamalar / Pauza kabineti, 16 rangli 10 ta yuqori pikselli mozaika bosqichlari (322 dan 1024 gacha piksel) hamda `5/5` energiya tizimi (yutqazganda `-1` energiya, `0/5` bo‘lganda reklama ko‘rib `+1` energiya olish) joriy qilindi. [Oldingi va yangi kadrlar](Builds/Glade/compare.html) hamda [Berry Swirl videosi](Builds/Glade/berry.mp4) lokal saqlanadi.
+2.1.1 da `2.1.0` CrazyGames SDK v3 integratsiyasi ustiga ko‘zga qulay **Muted Dusk Slate-Blue** fon va mat alabastr maydon, 3D markazlashgan chaqmoq energiya kapsulasi, ixcham 3D oltin progress paneli hamda suzuvchi HUD bannerini olib tashlash kiritildi. Avvalroq 2.1.0 da rasmiy **CrazyGames HTML5 / Unity WebGL SDK v3** (`init`, `loadingStart`/`loadingStop`, `gameplayStart`/`gameplayStop`, `happytime`, `SDK.data` bulutli saqlash, `SDK.game.settings.muteAudio` ustuvor ovoz o‘chirish hamda `rewarded` / `midgame` reklama modullari) to‘liq ulandi; lokal muhitda esa avtomatik zaxira rejimi saqlab qolindi. Portalga yuklashda `Builds/PixelHunt-Web.zip` faylini topshiring va CrazyGames Developer Portal’da **Progress Save** funksiyasini yoqing. [Oldingi va yangi kadrlar](Builds/Glade/compare.html) hamda [Berry Swirl videosi](Builds/Glade/berry.mp4) lokal saqlanadi.
 
 Candy Heart’da 49-piksel uyaga kelganda otkritka ustidan bir marta jilo o‘tadi. **Kamroq animatsiya** yoqilganida rasm darhol tayyor ko‘rinadi.
 
@@ -69,6 +69,7 @@ Git’da manba, sinovlar, hisobotlar va avval qo‘shilgan media saqlanadi. Yang
 | [1.7.1 hisoboti](Builds/PixelHunt-1.7.1-QA.md) | Candy Heart jilosi. Avvalgi eksport, ZIP va manifest `Builds/Release-1.7.1/` ichida. |
 | [1.8.0 hisoboti](Builds/PixelHunt-1.8.0-QA.md) | Lantern Glade ko‘rinishi, 38 ta WebGL regressiya sinovi va FPS o‘lchovlari. |
 | [1.9.0 hisoboti](Builds/PixelHunt-1.9.0-QA.md) | Old qator va slot qoidalari, check/qulf/Undo olib tashlanishi (`pixelhunt.progress.v1` v2). |
+| [2.0.0 hisoboti](Builds/PixelHunt-2.0.0-QA.md) | Cobalt-Blue 3D UI, Settings/Pause kabineti, 10 ta yangi mozaika va `5/5` energiya tizimi. |
 | Lokal `progress.md` va loyiha tashqarisidagi arxiv | Canvas va ilk Unity prototiplari, eski loglar, tiklash tartibi va fayllar ro‘yxati. |
 
 ## Tarjimalar va shrift
