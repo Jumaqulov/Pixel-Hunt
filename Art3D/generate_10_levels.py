@@ -1,0 +1,300 @@
+"""Generate BerryPicture.cs, BerryDeck.cs, and LevelCatalog.cs from Art3D/levels_10_data.json."""
+from __future__ import annotations
+
+import json
+import random
+from collections import deque
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA_PATH = ROOT / "Art3D" / "levels_10_data.json"
+BURROW = ROOT / "Unity3D" / "Assets" / "Burrow"
+
+PALETTE = [
+    ("K", "Cocoa", "#231F26"),
+    ("R", "Cherry", "#F0323C"),
+    ("P", "Pink", "#F55CA0"),
+    ("F", "Blush", "#FF9EC4"),
+    ("W", "White", "#FFFFFF"),
+    ("Y", "Sunny", "#FFD928"),
+    ("O", "Orange", "#FA8420"),
+    ("N", "Umber", "#632B26"),
+    ("C", "Cyan", "#2ED8CE"),
+    ("S", "Sky", "#36B8FF"),
+    ("B", "Royal", "#1970C6"),
+    ("G", "Forest", "#198C32"),
+    ("L", "Lime", "#6BE03B"),
+    ("V", "Violet", "#AC8BF7"),
+    ("I", "Cream", "#FFDAB8"),
+    ("T", "Tan", "#D68945"),
+]
+
+VALID_SYMBOLS = {sym for sym, _, _ in PALETTE}
+
+
+def build_deck(level: dict) -> tuple[int, int, list[tuple[int, str, int, int]]]:
+    rows = level["rows"]
+    h = len(rows)
+    w = len(rows[0])
+    seats = 5
+    columns = 3 if level["id"] <= 3 else 5
+
+    board = [[None if ch == "." else ch for ch in row] for row in rows]
+    active_total = sum(1 for row in board for ch in row if ch is not None)
+    rng = random.Random(9100 + level["id"])
+
+    def edges() -> dict[str, list[tuple[int, int]]]:
+        q = deque([(h, w // 2)])
+        seen = set(q)
+        res: dict[str, list[tuple[int, int]]] = {}
+        while q:
+            r, c = q.popleft()
+            for dr, dc in ((1, 0), (0, -1), (0, 1), (-1, 0)):
+                p = (r + dr, c + dc)
+                y, x = p
+                if p in seen or not (-1 <= y <= h and -1 <= x <= w):
+                    continue
+                seen.add(p)
+                ch = board[y][x] if 0 <= y < h and 0 <= x < w else None
+                if ch is None:
+                    q.append(p)
+                else:
+                    res.setdefault(ch, []).append(p)
+        return res
+
+    order: list[tuple[str, int]] = []
+    last: dict[str, int] = {}
+    removed = 0
+    while removed < active_total:
+        k = len(order)
+        exposed = edges()
+        assert exposed, f"Stalled at {removed}/{active_total} on level {level['id']}"
+        ch = max(
+            exposed,
+            key=lambda c: min(len(exposed[c]), 32) + min(k - last.get(c, -8), 12) * 2 + rng.random() * 5,
+        )
+        want = rng.randint(20, 35)
+        n = 0
+        while n < want and ch in exposed:
+            y, x = exposed[ch][0]
+            board[y][x] = None
+            n += 1
+            exposed = edges()
+        order.append((ch, n))
+        last[ch] = k
+        removed += n
+
+    # Check every box size fits in 1..39 and totals match active_total
+    assert removed == active_total
+    assert all(1 <= n <= 39 for _, n in order)
+
+    # Compute symbols reachable from outside at board start (0 pixels delivered).
+    def open_at_start(src_rows: list[str]) -> set[str]:
+        q = deque([(h, w // 2)])
+        seen = set(q)
+        res: set[str] = set()
+        while q:
+            r, c = q.popleft()
+            for dr, dc in ((1, 0), (0, -1), (0, 1), (-1, 0)):
+                p = (r + dr, c + dc)
+                y, x = p
+                if p in seen or not (-1 <= y <= h and -1 <= x <= w):
+                    continue
+                seen.add(p)
+                ch = src_rows[y][x] if 0 <= y < h and 0 <= x < w else "."
+                if ch == ".":
+                    q.append(p)
+                else:
+                    res.add(ch)
+        return res
+
+    initial_open = open_at_start(rows)
+    buried = [i for i, (sym, _) in enumerate(order) if sym not in initial_open]
+    cols = [[] for _ in range(columns)]
+    if len(buried) >= seats:
+        trap_col = columns - 1
+        trap_indices = buried[-seats:]
+        trap_set = set(trap_indices)
+        # Put 5 genuinely buried cards at the front of the rightmost lane, then any trailing cards >= trap_indices[-1].
+        for i in trap_indices:
+            sym, n = order[i]
+            cols[trap_col].append((trap_col, sym, n, i))
+        other_cols = list(range(columns - 1))
+        other_pos = 0
+        for i, (sym, n) in enumerate(order):
+            if i in trap_set:
+                continue
+            if i == 0:
+                col = 0
+            else:
+                col = other_cols[other_pos % len(other_cols)]
+                other_pos += 1
+            cols[col].append((col, sym, n, i))
+        if level["id"] == 3:
+            assert all(sym not in initial_open for _, sym, _, _ in cols[trap_col][:seats]), \
+                "Level 3 trap lane top 5 cards must all be initially unexposed."
+    else:
+        for start in range(0, len(order), columns):
+            lanes = list(range(columns))
+            if start:
+                rng.shuffle(lanes)
+            for off, (col, (sym, n)) in enumerate(zip(lanes, order[start : start + columns])):
+                cols[col].append((col, sym, n, start + off))
+
+    deal = [card for col_cards in cols for card in col_cards]
+
+    # Verify front-only solvability using the exact order or greedy front-row simulation
+    sim_board = [[None if ch == "." else ch for ch in row] for row in rows]
+    sim_cols = [list(c) for c in cols]
+
+    def sim_edges() -> dict[str, list[tuple[int, int]]]:
+        q = deque([(h, w // 2)])
+        seen = set(q)
+        res: dict[str, list[tuple[int, int]]] = {}
+        while q:
+            r, c = q.popleft()
+            for dr, dc in ((1, 0), (0, -1), (0, 1), (-1, 0)):
+                p = (r + dr, c + dc)
+                y, x = p
+                if p in seen or not (-1 <= y <= h and -1 <= x <= w):
+                    continue
+                seen.add(p)
+                ch = sim_board[y][x] if 0 <= y < h and 0 <= x < w else None
+                if ch is None:
+                    q.append(p)
+                else:
+                    res.setdefault(ch, []).append(p)
+        return res
+
+    # Simulate exact Order 0..N-1 in front-only mode
+    expected = 0
+    sim_removed = 0
+    while expected < len(order):
+        found_col = None
+        for ci, col_cards in enumerate(sim_cols):
+            if col_cards and col_cards[0][3] == expected:
+                found_col = ci
+                break
+        assert found_col is not None, f"Level {level['id']}: order {expected} is buried behind another card!"
+        _, sym, size, _ = sim_cols[found_col].pop(0)
+        for _ in range(size):
+            ex = sim_edges()
+            assert sym in ex, f"Level {level['id']}: {sym} not reachable at order {expected}"
+            y, x = ex[sym][0]
+            sim_board[y][x] = None
+            sim_removed += 1
+        expected += 1
+    assert sim_removed == active_total
+    return seats, columns, deal
+
+
+def q(s: str) -> str:
+    return f'"{s}"'
+
+
+def main() -> None:
+    data = json.loads(DATA_PATH.read_text(encoding="utf-8"))
+    levels = data["levels"]
+    assert len(levels) == 10, f"Expected 10 levels, got {len(levels)}"
+
+    # Verify all row symbols exist in PALETTE
+    for lvl in levels:
+        for row in lvl["rows"]:
+            for ch in row:
+                assert ch == "." or ch in VALID_SYMBOLS, f"Unknown symbol {ch!r} in level {lvl['id']}"
+
+    # 1. Generate BerryPicture.cs
+    symbols = "".join(sym for sym, _, _ in PALETTE)
+    names = [name for _, name, _ in PALETTE]
+    hexes = [hx for _, _, hx in PALETTE]
+    bp = "// Generated by Art3D/generate_10_levels.py.\nnamespace MosaicBurrow\n{\n    internal static class BerryPicture\n    {\n"
+    bp += f"        internal const string Symbols = {q(symbols)};\n"
+    bp += "        internal static readonly string[] Names =\n        {\n            " + ",\n            ".join(map(q, names)) + "\n        };\n"
+    bp += "        internal static readonly string[] Hex =\n        {\n            " + ",\n            ".join(map(q, hexes)) + "\n        };\n"
+    bp += "    }\n}\n"
+    (BURROW / "BerryPicture.cs").write_text(bp, encoding="utf-8")
+
+    # 2. Generate BerryDeck.cs and LevelCatalog.cs
+    deck_lines = [
+        "// Generated by Art3D/generate_10_levels.py. Order records a verified front-only route per level.",
+        "namespace MosaicBurrow",
+        "{",
+        "    internal static class BerryDeck",
+        "    {",
+    ]
+    cat_entries = []
+
+    for lvl in levels:
+        seats, columns, deal = build_deck(lvl)
+        idx_tag = f"{lvl['id']:02d}"
+        rows = lvl["rows"]
+        active = sum(1 for row in rows for ch in row if ch != ".")
+
+        deck_lines.append(f"        internal static readonly string[] Rows{idx_tag} =")
+        deck_lines.append("        {")
+        for r_i, row in enumerate(rows):
+            comma = "," if r_i < len(rows) - 1 else ""
+            deck_lines.append(f'            "{row}"{comma}')
+        deck_lines.append("        };")
+        deck_lines.append(f"        internal static readonly (int Lane, char Symbol, int Size, int Order)[] Deal{idx_tag} =")
+        deck_lines.append("        {")
+        for c_i, (lane, sym, size, ord_i) in enumerate(deal):
+            comma = "," if c_i < len(deal) - 1 else ""
+            deck_lines.append(f"            ({lane}, '{sym}', {size}, {ord_i}){comma}")
+        deck_lines.append("        };")
+
+        cat_entries.append(
+            f'            new LevelInfo("{lvl["name"]}", BerryDeck.Rows{idx_tag}, {seats}, {columns}, BerryDeck.Deal{idx_tag}),'
+        )
+        print(
+            f"Level {idx_tag} {lvl['name']:<18} {len(rows[0])}x{len(rows)} "
+            f"active={active:4d} seats={seats} cols={columns} boxes={len(deal):2d} first={deal[0]}"
+        )
+
+    deck_lines.append("    }")
+    deck_lines.append("}")
+    (BURROW / "BerryDeck.cs").write_text("\n".join(deck_lines) + "\n", encoding="utf-8")
+
+    cat = """// Generated by Art3D/generate_10_levels.py.
+namespace MosaicBurrow
+{
+    internal sealed class LevelInfo
+    {
+        internal readonly string Name;
+        internal readonly string[] Rows;
+        internal readonly int Seats, Columns, ActiveCount;
+        internal readonly bool FrontOnly;
+        internal readonly (int Lane, char Symbol, int Size, int Order)[] Deal;
+
+        internal LevelInfo(string name, string[] rows, int seats, int columns,
+            (int Lane, char Symbol, int Size, int Order)[] deal, bool frontOnly = true)
+        {
+            Name = name;
+            Rows = rows;
+            Seats = seats;
+            Columns = columns;
+            Deal = deal;
+            FrontOnly = frontOnly;
+            int active = 0;
+            foreach (string row in rows)
+                foreach (char ch in row)
+                    if (ch != '.') active++;
+            ActiveCount = active;
+        }
+    }
+
+    internal static class LevelCatalog
+    {
+        // A picture uses the same 16-color palette and row order as its playable 3D beads.
+        internal static readonly LevelInfo[] All =
+        {
+""" + "\n".join(cat_entries) + """
+        };
+    }
+}
+"""
+    (BURROW / "LevelCatalog.cs").write_text(cat, encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

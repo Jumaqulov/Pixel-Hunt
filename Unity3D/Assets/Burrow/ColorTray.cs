@@ -23,7 +23,7 @@ namespace MosaicBurrow
             internal int Left,Flying;
             internal Slot(Card c,int lane) => (Pigment,Left,Lane,Order,Flying)=(c.Pigment,c.Size,lane,c.Order,1);
         }
-        internal ColorTray() : this(LevelCatalog.All[5]) {}
+        internal ColorTray() : this(LevelCatalog.All[^1]) {}
         internal ColorTray(LevelInfo level)
         {
             frontOnly=level.FrontOnly;
