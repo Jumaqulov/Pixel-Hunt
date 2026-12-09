@@ -74,7 +74,7 @@ namespace MosaicBurrow
 
         internal void CreateEnvironment(Transform stage)
         {
-            var maple = Material("Royal cobalt backdrop", "#FFFFFF", .08f);
+            var maple = Material("Muted slate backdrop", "#DDD8D0", 0f);
             maple.mainTexture = Resources.Load<Texture2D>("Maple");
             // Explicit flat +Y quad (avoid RoundedBox(radius=0) NaN normals), large soft 45-deg diamond scale.
             var backdrop = new Mesh
@@ -184,19 +184,20 @@ namespace MosaicBurrow
                 float x=(i+.5f)/FinishSize,y=(j+.5f)/FinishSize;
                 float edge=Mathf.Min(Mathf.Min(x,1-x),Mathf.Min(y,1-y));
                 float lip=Mathf.SmoothStep(0,1,edge/.075f);
-                // Cool soft ivory center transitioning to gentle royal-blue inner shadow at frame perimeter.
-                Color inner=new Color(.965f,.980f,1f), cushion=new Color(.82f,.89f,.98f);
+                // Matte warm pearl-alabaster center with calm slate shadow & bezel rail.
+                Color inner=new Color(.795f,.796f,.782f), cushion=new Color(.695f,.712f,.726f);
                 well[j*FinishSize+i]=Color.Lerp(cushion,inner,lip);
                 float gleam=Bell((x-.66f)/.12f)*Mathf.SmoothStep(0,1,(y-.55f)/.30f);
-                Color cobalt=Color.Lerp(new Color(.11f,.40f,.88f),new Color(.33f,.66f,1f),y);
-                rail[j*FinishSize+i]=Color.Lerp(cobalt,Color.white,.42f*gleam);
+                Color cobalt=Color.Lerp(new Color(.19f,.29f,.44f),new Color(.35f,.49f,.67f),y);
+                rail[j*FinishSize+i]=Color.Lerp(cobalt,new Color(.86f,.90f,.95f),.24f*gleam);
             }
             bed.color=Color.white;
             bed.mainTexture=Finish("Satin inset",well);
-            inset.color=new Color(.06f,.21f,.54f);
+            bed.SetFloat("_Glossiness",.03f);
+            inset.color=new Color(.08f,.14f,.24f);
             trim.color=Color.white;
             trim.mainTexture=Finish("Polished rail",rail);
-            trim.SetFloat("_Glossiness",.45f);
+            trim.SetFloat("_Glossiness",.28f);
         }
 
         private static List<Vector2> RoundedPerimeter(float halfW, float minZ, float maxZ, float cornerRadius)

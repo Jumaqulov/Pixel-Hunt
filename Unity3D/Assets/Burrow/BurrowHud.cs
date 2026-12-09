@@ -10,19 +10,19 @@ namespace MosaicBurrow
         private GUIStyle display, small;
         private readonly Texture2D[] paints=new Texture2D[BerryPicture.Hex.Length];
         private Texture2D numbers, states, speed2x, speed1x, hint, restart, album,
-            vignette, medallion, pauseBars, hudPlaque, goldPill, bolt;
+            vignette, medallion, pauseBars, hudPlaque, bolt;
         private static Texture2D marks;
         private readonly Color[] pigments=new Color[BerryPicture.Hex.Length];
-        private int rejected=-1;
-        private float rejectedAt=-1;
+        private int rejected=-1, progressLevel=-1;
+        private float rejectedAt=-1, shownProgress;
         private ColorTray.Card pressedCard;
         private int pressedColumn,pressedRow;
 
         private static Color Hex(string s){ColorUtility.TryParseHtmlString(s,out var c);return c;}
         private static readonly Color Ink=Hex("#102961"), Cream=Hex("#F3F8FF"), SubText=Hex("#DCEAFF"),
-            Navy=Hex("#09235C"), DockBlue=Hex("#1B5EC9"), DockRim=Hex("#4C9CFF"), SlotWell=Hex("#0A2663"),
+            Navy=Hex("#09235C"), DockBlue=Hex("#24487C"), DockRim=Hex("#5E86BC"), SlotWell=Hex("#142747"),
             Deep=Hex("#06173B"), Slot=Hex("#D6E4FA"), Glow=Hex("#FFDF49"), Gold=Hex("#FFC92E"),
-            GoldEdge=Hex("#A66006"), Aqua=Hex("#3BE6FF"), Rim=Hex("#2A6FDB"), Red=Hex("#E53E4E"),
+            GoldEdge=Hex("#A66006"), Aqua=Hex("#3BE6FF"), Rim=Hex("#36598E"), Red=Hex("#E53E4E"),
             CobaltBtn=Hex("#1B66E6"), CobaltDim=Hex("#123985"), Paper=Hex("#F3F7FF"), Green=Hex("#28C848");
 
         private void Awake()
@@ -32,7 +32,7 @@ namespace MosaicBurrow
             numbers=Art("numbers"); marks=Art("pigment-marks"); states=Art("tray-states");
             speed2x=Art("speed_2x"); speed1x=Art("speed_1x"); hint=Art("hint"); restart=Art("restart"); album=Art("album");
             vignette=Art("vignette"); medallion=Art("medallion"); pauseBars=Art("pause_bars");
-            hudPlaque=Art("hud_plaque"); goldPill=Art("gold_pill"); bolt=Art("bolt");
+            hudPlaque=Art("hud_plaque"); bolt=Art("bolt");
             for(int i=0;i<pigments.Length;i++)pigments[i]=Hex(BerryPicture.Hex[i]);
         }
         private static Texture2D Art(string name)=>Resources.Load<Texture2D>("TrayArt/"+name);
@@ -41,6 +41,22 @@ namespace MosaicBurrow
         private void OnApplicationFocus(bool focused){if(!focused)CancelCard();}
         private void OnApplicationPause(bool paused){if(paused)CancelCard();}
         private void OnDisable()=>CancelCard();
+
+        private void Update()
+        {
+            if(game==null || game.Total<=0)return;
+            float target=Mathf.Clamp01((float)game.Progress/game.Total);
+            if(progressLevel!=game.LevelIndex || target<shownProgress-.001f || target==0f || game.ReducedMotion)
+            {
+                progressLevel=game.LevelIndex;
+                shownProgress=target;
+            }
+            else
+            {
+                shownProgress=Mathf.Lerp(shownProgress,target,1f-Mathf.Exp(-11f*Time.unscaledDeltaTime));
+                if(Mathf.Abs(target-shownProgress)<.0005f)shownProgress=target;
+            }
+        }
 
         private void CancelCard(){pressedCard=null;}
 
@@ -122,7 +138,7 @@ namespace MosaicBurrow
                 if(Event.current.type==EventType.Repaint && vignette!=null)
                 {
                     var prevCol=GUI.color;
-                    GUI.color=new Color(1,1,1,.24f);
+                    GUI.color=new Color(1,1,1,.45f);
                     GUI.DrawTexture(new Rect(0,0,l.Width,l.Height),vignette,ScaleMode.StretchToFill);
                     GUI.color=prevCol;
                 }
@@ -130,7 +146,6 @@ namespace MosaicBurrow
                 Header(l);
                 bool stuck=game.NoMoves;
                 Seats(l,!stuck);
-                if(game.HasToast)Instructions(l.Stage);
                 Supply(l,!stuck);
                 Tools(l,!stuck);
                 if(stuck && !confirming)Retry(l.Stage);
@@ -142,53 +157,60 @@ namespace MosaicBurrow
         private void Header(BurrowLayout l)
         {
             Rect p=l.Panel;float y=l.Header-52;
-            // Circular gold-rimmed royal-blue Pause medallion on left.
-            Rect pause=new(p.x+6,y+1,50,50);
+            // Circular gold-rimmed Pause medallion on left.
+            Rect pause=new(p.x+6,y+2,48,48);
             bool pDown=!game.OverlayOpen && pause.Contains(Event.current.mousePosition) && Input.GetMouseButton(0);
             Rect pDraw=pDown?new Rect(pause.x,pause.y+1.8f,pause.width,pause.height):pause;
             if(Event.current.type==EventType.Repaint)
             {
                 if(medallion!=null)GUI.DrawTexture(pDraw,medallion);
-                if(pauseBars!=null)GUI.DrawTexture(new Rect(pDraw.center.x-14,pDraw.center.y-15,28,28),pauseBars);
+                if(pauseBars!=null)GUI.DrawTexture(new Rect(pDraw.center.x-13,pDraw.center.y-14,26,26),pauseBars);
             }
             if(Tap(pause))game.OpenPause();
 
-            // 2-tier Cobalt & Metallic-Gold Level + Progress Plaque centered in header.
+            // Top-right 5/5 Energy Pill matching Main Menu.
+            Rect ep=new(p.xMax-76,y+12,72,28);
+            bool empty=game.OutOfEnergy;
+            Box(ep,empty?Hex("#FF647C"):DockRim,14);
+            Box(Inset(ep,1.5f,1.5f),empty?Hex("#5A1428"):Hex("#102754"),12.5f);
+            DrawBoltLabel(ep,game.Energy+"/"+game.MaxEnergy,15,19f,4f);
+            if(Tap(ep))game.OpenEnergy();
+
+            // Compact 2-tier Metallic-Gold & Slate-Navy Level + Progress Badge optically centered between Pause & Energy.
             float pulse=Mathf.Clamp01(game.DeliveryPulse);
-            float cx=p.center.x-6;
-            Rect plaque=new(cx-90,y-1,180,55);
+            float cx=Mathf.Round((pause.xMax+ep.x)*.5f);
+            Rect plaque=new(cx-74,y+4,148,44);
             if(Event.current.type==EventType.Repaint && hudPlaque!=null)
                 GUI.DrawTexture(plaque,hudPlaque,ScaleMode.StretchToFill);
-            Rect tag=new(cx-44,y+3,88,18);
+
+            Rect tag=new(plaque.x+36f,plaque.y+2.5f,76f,15.5f);
             if(game.SaveFailed)
             {
-                Box(tag,Red,9f);
-                Label(tag,Words.Unsaved,13,Color.white);
+                Box(Inset(tag,1f,1f),Red,6.5f);
+                Label(tag,Words.Unsaved,11,Color.white);
             }
             else
             {
-                StrokedLabel(tag,Words.Level(game.LevelIndex+1),13,Color.white,Deep);
+                StrokedLabel(tag,Words.Level(game.LevelIndex+1),12,Color.white,Deep);
             }
 
-            Rect track=new(cx-72,y+27,144,16);
-            if(game.Progress>0)
+            Rect track=new(plaque.x+8.5f,plaque.y+21.5f,131f,14f);
+            if(Event.current.type==EventType.Repaint && shownProgress>0.0001f)
             {
-                float fillW=Mathf.Max(14,track.width*game.Progress/game.Total);
-                Box(new(track.x,track.y,fillW,track.height),Color.Lerp(Hex("#2585FF"),Green,pulse*.7f+.3f),8f);
+                float rawW=track.width*shownProgress;
+                float clipW=Mathf.Clamp(rawW,3.5f,track.width);
+                float pillW=Mathf.Max(track.height,clipW);
+                GUI.BeginGroup(new Rect(track.x,track.y,clipW,track.height));
+                try
+                {
+                    Box(new(0,0,pillW,14f),Hex("#B85D04"),7f);
+                    Box(new(0,0,pillW,12.2f),Color.Lerp(Hex("#F6AD14"),Hex("#FFD330"),.35f+.65f*pulse),6.1f);
+                    Box(new(.8f,.7f,pillW-1.6f,6.4f),Color.Lerp(Hex("#FFD43B"),Hex("#FFEC7A"),pulse),3.2f);
+                    Box(new(3.2f,1.4f,Mathf.Max(4f,pillW-6.4f),2.6f),new Color(1f,.99f,.86f,.80f),1.3f);
+                }
+                finally { GUI.EndGroup(); }
             }
-            if(Event.current.type==EventType.Repaint && goldPill!=null)
-                GUI.DrawTexture(new Rect(track.x+2,track.y+1.5f-pulse,22,13),goldPill);
-            StrokedLabel(new(cx-48,y+24.5f-pulse,116,20),game.Progress+"/"+game.Total,14,Color.white,Deep);
-
-            // Top-right 5/5 Energy Pill matching Main Menu.
-            Rect ep=new(p.xMax-72,y+14,68,26);
-            bool empty=game.OutOfEnergy;
-            Box(ep,empty?Hex("#FF647C"):DockRim,13);
-            Box(Inset(ep,1.4f,1.4f),empty?Hex("#5A1428"):Hex("#0B2A6E"),11.6f);
-            if(Event.current.type==EventType.Repaint && bolt!=null)
-                GUI.DrawTexture(new Rect(ep.x-4,ep.y-1,26,26),bolt);
-            StrokedLabel(new(ep.x+16,ep.y,ep.width-20,ep.height),game.Energy+"/"+game.MaxEnergy,14,Color.white,Deep);
-            if(Tap(ep))game.OpenEnergy();
+            StrokedLabel(new(plaque.x+12f,plaque.y+19.5f-pulse*.6f,124f,18f),game.Progress+"/"+game.Total,13,Color.white,Hex("#061539"));
         }
 
         private void Seats(BurrowLayout l,bool interactive)
@@ -198,7 +220,7 @@ namespace MosaicBurrow
             Rect rail=Rect.MinMaxRect(first.x-6,first.y-5,last.xMax+6,last.yMax+5);
             Box(new(rail.x,rail.y+4,rail.width,rail.height),new Color(.02f,.08f,.26f,.55f),14);
             Box(rail,DockRim,14);
-            Box(new(rail.x+1.5f,rail.y+2.5f,rail.width-3f,rail.height-2.5f),Hex("#0D3482"),12.5f);
+            Box(new(rail.x+1.5f,rail.y+2.5f,rail.width-3f,rail.height-2.5f),Hex("#173059"),12.5f);
             Box(Inset(rail,1.8f,2f),DockBlue,12);
             for(int i=0;i<seats;i++)
             {
@@ -232,24 +254,6 @@ namespace MosaicBurrow
             Box(chip,Ink,10);
             Box(Inset(chip,1,1),Glow,9);
             Label(chip,step.ToString(),16,Ink);
-        }
-
-        private void Instructions(Rect stage)
-        {
-            if(Event.current.type!=EventType.Repaint)return;
-            bool full=game.Tray.FreeSlot<0;
-            string text=game.Guidance;
-            Rect r=new(stage.center.x-132,stage.yMax-30,264,26);
-            Box(new(r.x,r.y+2,r.width,r.height),new Color(.02f,.07f,.22f,.45f),13);
-            Box(r,full?Gold:DockRim,13);
-            Box(Inset(r,1.5f,1.5f),Hex("#0B2A6E"),11.5f);
-            r=Inset(r,8,2);
-            small.alignment=TextAnchor.MiddleCenter;small.wordWrap=true;
-            small.fontSize=13;
-            var content=new GUIContent(text);
-            while(small.fontSize>10 && small.CalcHeight(content,r.width)>r.height)small.fontSize--;
-            small.normal.textColor=full?Gold:Color.white;
-            GUI.Label(r,content,small);
         }
 
         private void Supply(BurrowLayout l,bool interactive)
@@ -313,12 +317,13 @@ namespace MosaicBurrow
             Label(new(pop.x,pop.y+12,pop.width,30),Words.NoMoves,22,Ink);
 
             bool empty=game.OutOfEnergy;
-            Rect ePill=new(pop.center.x-82,pop.y+44,164,26);
-            Box(ePill,empty?Hex("#FF647C"):DockRim,13);
-            Box(Inset(ePill,1.4f,1.4f),empty?Hex("#5A1428"):Hex("#0B2A6E"),11.6f);
-            if(Event.current.type==EventType.Repaint && bolt!=null)
-                GUI.DrawTexture(new Rect(ePill.x+8,ePill.y+2,22,22),bolt);
-            StrokedLabel(new(ePill.x+26,ePill.y,ePill.width-32,ePill.height),"-1 ⚡   ·   "+game.Energy+"/"+game.MaxEnergy,14,Color.white,Deep);
+            Rect ePill=new(pop.center.x-82,pop.y+44,164,28);
+            Box(ePill,empty?Hex("#FF647C"):DockRim,14);
+            Box(Inset(ePill,1.5f,1.5f),empty?Hex("#5A1428"):Hex("#102754"),12.5f);
+            if(empty && game.AdErrorNotice)
+                StrokedLabel(Inset(ePill,6,0),Words.AdFailed,13,Color.white,Deep);
+            else
+                DrawBoltLabel(ePill,"-1   ·   "+game.Energy+"/"+game.MaxEnergy,14,18f,5f);
 
             Rect button=new(pop.center.x-124,pop.y+78,248,46);
             if(empty)
@@ -427,6 +432,17 @@ namespace MosaicBurrow
             }
             StrokedLabel(new(hit.x,rDraw.yMax-13,hit.width,18),text,13,enabled?Color.white:SubText,Deep);
             return enabled && Tap(hit);
+        }
+
+        private void DrawBoltLabel(Rect box,string label,int fontSize,float iconSize,float gap)
+        {
+            if(Event.current.type!=EventType.Repaint)return;
+            float tw=Words.Fit(display,label,fontSize,box.width-iconSize-gap-10f);
+            int actual=display.fontSize;
+            float startX=Mathf.Round(box.center.x-(iconSize+gap+tw)*.5f);
+            if(bolt!=null)
+                GUI.DrawTexture(new Rect(startX,Mathf.Round(box.center.y-iconSize*.5f),iconSize,iconSize),bolt);
+            StrokedLabel(new Rect(startX+iconSize+gap-4f,box.y,tw+8f,box.height),label,actual,Color.white,Deep);
         }
 
         private void StrokedLabel(Rect r,string text,int size,Color fill,Color stroke)

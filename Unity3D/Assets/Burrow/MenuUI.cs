@@ -41,7 +41,7 @@ namespace MosaicBurrow
             if(backdrop==null)Init();
             if(Event.current.type!=EventType.Repaint)return;
             Rect screen=new(0,0,l.Width,l.Height);
-            Box(screen,Hex("#1A64E2"),0);
+            Box(screen,Hex("#354D6E"),0);
             if(backdrop!=null)
                 GUI.DrawTextureWithTexCoords(screen,backdrop,new Rect(0,0,l.Width/270f,l.Height/270f));
             if(vignette!=null)
@@ -59,7 +59,7 @@ namespace MosaicBurrow
                 Home(game,l);
                 return;
             }
-            Box(new(0,0,l.Width,l.Height),new Color(.02f,.08f,.24f,.34f),0);
+            Box(new(0,0,l.Width,l.Height),new Color(.05f,.09f,.16f,.40f),0);
             const float w=360, h=500;
             float scale=Mathf.Min(l.Width/w,l.Height/h);
             var prior=GUI.matrix;
@@ -93,15 +93,12 @@ namespace MosaicBurrow
             GUI.matrix=prior*Matrix4x4.TRS(new Vector3(ox,oy,0),Quaternion.identity,new Vector3(scale,scale,1));
             try
             {
-                // Top-right dark-navy capsule with protruding golden lightning bolt + silver 3D gear.
-                Rect pill=new(224,18,82,28);
+                // Top-right dark-navy capsule with centered 3D golden lightning bolt + silver 3D gear.
+                Rect pill=new(222,18,84,28);
                 bool empty=g.OutOfEnergy;
-                Box(pill,empty?Hex("#FF647C"):Hex("#2F7CF2"),14);
-                Box(Inset(pill,1.4f,1.4f),empty?Hex("#5A1428"):Hex("#0B2A6E"),12.6f);
-                if(Event.current.type==EventType.Repaint && boltIcon!=null)
-                    GUI.DrawTexture(new Rect(pill.x-6,pill.y-2,30,30),boltIcon);
-                Text(new Rect(pill.x+20,pill.y+1,pill.width-24,pill.height),g.Energy+"/"+g.MaxEnergy,15,Navy);
-                Text(new Rect(pill.x+20,pill.y,pill.width-24,pill.height),g.Energy+"/"+g.MaxEnergy,15,Color.white);
+                Box(pill,empty?Hex("#FF647C"):Hex("#5E86BC"),14);
+                Box(Inset(pill,1.5f,1.5f),empty?Hex("#5A1428"):Hex("#102754"),12.5f);
+                DrawBoltLabel(pill,g.Energy+"/"+g.MaxEnergy,15,19f,4f,Color.white,Navy);
                 if(MenuKeys.Button(pill)){g.OpenEnergy();return;}
 
                 Rect gearHit=new(313,14,36,36);
@@ -228,20 +225,29 @@ namespace MosaicBurrow
             if(Key(new(40,346,280,58),Words.Home,Gold,22,Symbol.Home))g.GoHome();
         }
 
+        private static void DrawBoltLabel(Rect box,string label,int fontSize,float iconSize,float gap,Color fill,Color stroke)
+        {
+            if(Event.current.type!=EventType.Repaint)return;
+            float tw=Words.Fit(font,label,fontSize,box.width-iconSize-gap-10f);
+            int actual=font.fontSize;
+            float startX=Mathf.Round(box.center.x-(iconSize+gap+tw)*.5f);
+            if(boltIcon!=null)
+                GUI.DrawTexture(new Rect(startX,Mathf.Round(box.center.y-iconSize*.5f),iconSize,iconSize),boltIcon);
+            StrokedText(new Rect(startX+iconSize+gap-4f,box.y,tw+8f,box.height),label,actual,fill,stroke);
+        }
+
         private static void Energy(BurrowGame g)
         {
             if(CloseButton(new(310,28,40,40))){g.CloseEnergy();return;}
             bool empty=g.OutOfEnergy;
             Rect meter=new(88,82,184,54);
-            Box(meter,empty?Hex("#FF647C"):Hex("#2F7CF2"),18);
-            Box(Inset(meter,2f,2f),empty?Hex("#5A1428"):Hex("#0B2A6E"),16);
-            if(Event.current.type==EventType.Repaint && boltIcon!=null)
-                GUI.DrawTexture(new Rect(meter.x+14,meter.center.y-19,38,38),boltIcon);
-            StrokedText(new Rect(meter.x+48,meter.y,meter.width-58,meter.height),g.Energy+" / "+g.MaxEnergy,28,Color.white,Navy);
+            Box(meter,empty?Hex("#FF647C"):Hex("#5E86BC"),18);
+            Box(Inset(meter,2f,2f),empty?Hex("#5A1428"):Hex("#102754"),16);
+            DrawBoltLabel(meter,g.Energy+" / "+g.MaxEnergy,28,34f,7f,Color.white,Navy);
 
             Card(new(28,150,304,96));
             Text(new(40,160,280,36),empty?Words.WatchAdPrompt:Words.EnergyReady,18,Ink);
-            Text(new(40,198,280,34),Words.EnergyRule,15,SubInk);
+            Text(new(40,198,280,34),empty && g.AdErrorNotice?Words.AdFailed:Words.EnergyRule,15,empty && g.AdErrorNotice?Hex("#C92A42"):SubInk);
 
             if(empty)
             {
@@ -282,14 +288,25 @@ namespace MosaicBurrow
                 Box(Inset(card,6,6),DeepBlue,19);
                 if(Event.current.type==EventType.Repaint && boltIcon!=null)
                     GUI.DrawTexture(new Rect(card.center.x-26,card.y+22,52,52),boltIcon);
-                StrokedText(new Rect(card.x+16,card.y+82,card.width-32,34),Words.AdPlaying,21,Color.white,Navy);
+                StrokedText(new Rect(card.x+16,card.y+82,card.width-32,34),g.MidgameBreak?Words.CommercialBreak:Words.AdPlaying,21,Color.white,Navy);
                 Rect bar=new(card.x+32,card.y+126,card.width-64,20);
                 Box(bar,Navy,10);
                 Box(Inset(bar,2,2),Hex("#071D4E"),8);
-                float fillW=Mathf.Max(14,(bar.width-4)*g.AdProgress);
-                Box(new(bar.x+2,bar.y+2,fillW,bar.height-4),PlayGreen,8);
-                int sec=Mathf.Max(1,Mathf.CeilToInt(g.AdRemaining));
-                StrokedText(new Rect(card.x+24,card.y+156,card.width-48,38),"+1 ⚡   ·   "+sec+" s",20,Gold,Navy);
+                if(g.ExternalAdPending)
+                {
+                    float wMax=bar.width-4;
+                    float seg=wMax*.34f;
+                    float xOff=Mathf.PingPong(Time.unscaledTime*1.3f,1f)*(wMax-seg);
+                    Box(new(bar.x+2+xOff,bar.y+2,seg,bar.height-4),PlayGreen,8);
+                    if(!g.MidgameBreak)DrawBoltLabel(new Rect(card.x+24,card.y+156,card.width-48,38),"+1",20,24f,5f,Gold,Navy);
+                }
+                else
+                {
+                    float fillW=Mathf.Max(14,(bar.width-4)*g.AdProgress);
+                    Box(new(bar.x+2,bar.y+2,fillW,bar.height-4),PlayGreen,8);
+                    int sec=Mathf.Max(1,Mathf.CeilToInt(g.AdRemaining));
+                    DrawBoltLabel(new Rect(card.x+24,card.y+156,card.width-48,38),"+1   ·   "+sec+" s",20,24f,5f,Gold,Navy);
+                }
             }
             finally {GUI.matrix=prior;}
         }
