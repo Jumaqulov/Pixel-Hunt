@@ -30,9 +30,15 @@ namespace MosaicBurrow.Editor
 
         private static void PrepareTrayTextures()
         {
+            var paths = new System.Collections.Generic.List<string>();
             foreach(string guid in AssetDatabase.FindAssets("t:Texture2D",new[]{"Assets/Burrow/Resources/TrayArt"}))
+                paths.Add(AssetDatabase.GUIDToAssetPath(guid));
+            paths.Add("Assets/Burrow/Resources/MenuTitle.png");
+            paths.Add("Assets/Burrow/Resources/MenuDiorama.png");
+            paths.Add("Assets/Burrow/Resources/MenuIcons.png");
+            foreach(string assetPath in paths)
             {
-                var importer=AssetImporter.GetAtPath(AssetDatabase.GUIDToAssetPath(guid)) as TextureImporter;
+                var importer=AssetImporter.GetAtPath(assetPath) as TextureImporter;
                 if(importer==null || (importer.textureCompression==TextureImporterCompression.Uncompressed &&
                     importer.npotScale==TextureImporterNPOTScale.None && importer.alphaIsTransparency && !importer.mipmapEnabled))continue;
                 importer.textureCompression=TextureImporterCompression.Uncompressed;

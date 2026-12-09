@@ -8,22 +8,22 @@
     <style>
       html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
       body {
-        display:grid; place-items:center; background-color:#223638;
-        background-image: radial-gradient(ellipse at center,transparent 20%,#14252fae 100%),
-          radial-gradient(#829b9152 1px,transparent 1.4px),linear-gradient(120deg,#33514f,#294445 51%,#30474a);
-        background-size:100% 100%,20px 20px,100% 100%;
+        display:grid; place-items:center; background-color:#0E368A;
+        background-image: radial-gradient(ellipse at center,#1E6AE6 0%,#1246AE 56%,#0A2766 100%);
+
+
       }
       #cabinet { position:relative; overflow:hidden; width:100%; height:100%;
-        box-shadow:0 0 0 2px #ddcbaa9c,0 12px 55px #0b191dc9; background:#f2d3aa; }
+        box-shadow:0 0 0 2px #4A94FF80,0 12px 55px #04102EC9; background:#1450C0; }
       canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
       /* Unity draws the focus ring on the selected button inside the canvas. */
       #loader {
         position: absolute; inset: 0; display: grid; place-content: center; gap: 14px;
-        color: #20344b; font: 600 18px system-ui, sans-serif; text-align: center;
+        color: #FFFFFF; font: 600 18px system-ui, sans-serif; text-align: center;
         width: min(80%, 340px); margin: auto; pointer-events: none;
       }
       #loader[hidden] { display: none; }
-      progress { width: 100%; accent-color: #18bacc; }
+      progress { width: 100%; accent-color: #FFC92E; }
     </style>
   </head>
   <body>
