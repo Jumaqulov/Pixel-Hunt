@@ -9,7 +9,7 @@ namespace MosaicBurrow
         internal readonly (int Lane, char Symbol, int Size, int Order)[] Deal;
 
         internal LevelInfo(string name, string[] rows, int seats, int columns,
-            (int Lane, char Symbol, int Size, int Order)[] deal, bool frontOnly = false)
+            (int Lane, char Symbol, int Size, int Order)[] deal, bool frontOnly = true)
         {
             Name = name;
             Rows = rows;
