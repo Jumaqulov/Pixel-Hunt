@@ -1,10 +1,10 @@
-# PixelHunt 2.1.1
+# PixelHunt 2.2.1
 
 Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi (**CrazyGames SDK v3** bilan to‘liq integratsiya qilingan). Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yopiq ranglarga yo‘l ochib, o‘nta mozaika otkritkasini yig‘ing.
 
 [Ishga tushirish](#lokal-ishga-tushirish) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
 
-2.1.1 da `2.1.0` CrazyGames SDK v3 integratsiyasi ustiga ko‘zga qulay **Muted Dusk Slate-Blue** fon va mat alabastr maydon, 3D markazlashgan chaqmoq energiya kapsulasi, ixcham 3D oltin progress paneli hamda suzuvchi HUD bannerini olib tashlash kiritildi. Avvalroq 2.1.0 da rasmiy **CrazyGames HTML5 / Unity WebGL SDK v3** (`init`, `loadingStart`/`loadingStop`, `gameplayStart`/`gameplayStop`, `happytime`, `SDK.data` bulutli saqlash, `SDK.game.settings.muteAudio` ustuvor ovoz o‘chirish hamda `rewarded` / `midgame` reklama modullari) to‘liq ulandi; lokal muhitda esa avtomatik zaxira rejimi saqlab qolindi. Portalga yuklashda `Builds/PixelHunt-Web.zip` faylini topshiring va CrazyGames Developer Portal’da **Progress Save** funksiyasini yoqing. [Oldingi va yangi kadrlar](Builds/Glade/compare.html) hamda [Berry Swirl videosi](Builds/Glade/berry.mp4) lokal saqlanadi.
+2.2.1 da chumolilar 3D quti ichidagi teshikdan (yuqori chetidan oshib) chiqadi va pikselni olgach Arena o‘rtasidagi markaziy yer iniga olib borib tashlaydi; 2.2.0 da pastki qutichalar panjarasi 3 qator ko‘rinishiga tushirilib, pastdan konveyer kabi ko‘tarilib chiqadigan qilindi. Avvalgi 2.1.2/2.1.1 da Level va Progress kapsulalari ajratildi, ko‘zga qulay **Muted Dusk Slate-Blue** fon va mat alabastr maydon, 3D chaqmoq energiya kapsulasi, ixcham 3D oltin progress paneli hamda 2.1.0 da rasmiy **CrazyGames HTML5 / Unity WebGL SDK v3** (`init`, `loadingStart`/`loadingStop`, `gameplayStart`/`gameplayStop`, `happytime`, `SDK.data` bulutli saqlash, `SDK.game.settings.muteAudio` ustuvor ovoz o‘chirish hamda `rewarded` / `midgame` reklama modullari) to‘liq ulandi. Portalga yuklashda `Builds/PixelHunt-Web.zip` faylini topshiring va CrazyGames Developer Portal’da **Progress Save** funksiyasini yoqing. [Oldingi va yangi kadrlar](Builds/Glade/compare.html) hamda [Berry Swirl videosi](Builds/Glade/berry.mp4) lokal saqlanadi.
 
 Candy Heart’da 49-piksel uyaga kelganda otkritka ustidan bir marta jilo o‘tadi. **Kamroq animatsiya** yoqilganida rasm darhol tayyor ko‘rinadi.
 
