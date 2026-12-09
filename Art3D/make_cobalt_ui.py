@@ -52,14 +52,14 @@ def make_cobalt_backdrop() -> None:
     soft_seam = np.clip(dist_edge / 0.045, 0.0, 1.0)
     soft_seam = soft_seam * soft_seam * (3.0 - 2.0 * soft_seam)
 
-    tl_glow = np.clip(1.0 - (u * 0.65 + v * 0.65), 0.0, 1.0) * 0.045
+    tl_glow = np.clip(1.0 - (u * 0.65 + v * 0.65), 0.0, 1.0) * 0.015
 
-    base_r, base_g, base_b = 27.0, 102.0, 224.0  # #1B66E0
-    face_r = base_r + checker * 2.5 + tl_glow * 42.0
-    face_g = base_g + checker * 5.0 + tl_glow * 55.0
-    face_b = base_b + checker * 7.5 + tl_glow * 30.0
+    base_r, base_g, base_b = 58.0, 82.0, 114.0  # #3A5272 muted slate-blue
+    face_r = base_r + checker * 1.1 + tl_glow * 18.0
+    face_g = base_g + checker * 1.5 + tl_glow * 22.0
+    face_b = base_b + checker * 2.0 + tl_glow * 16.0
 
-    seam_r, seam_g, seam_b = 22.0, 88.0, 206.0
+    seam_r, seam_g, seam_b = 54.0, 77.0, 108.0
     r = seam_r + (face_r - seam_r) * soft_seam
     g = seam_g + (face_g - seam_g) * soft_seam
     b = seam_b + (face_b - seam_b) * soft_seam
@@ -67,7 +67,7 @@ def make_cobalt_backdrop() -> None:
     arr = np.uint8(np.clip(np.stack([r, g, b], axis=-1), 0, 255))
     Image.fromarray(arr).save(RES / "Maple.jpg", quality=94)
 
-    # Radial spotlight center + deep royal-blue edge vignette
+    # Calm soft neutral center + gentle deep dusk-slate edge vignette
     vn = 512
     yy, xx = np.mgrid[:vn, :vn] / (vn - 1)
     dx = (xx - 0.5) * 1.15
@@ -78,11 +78,10 @@ def make_cobalt_backdrop() -> None:
     edge_dark = np.clip((dist - 0.34) / 0.56, 0.0, 1.0) ** 1.45
 
     vig = np.zeros((vn, vn, 4), dtype=np.float32)
-    # Bright sky-cobalt glow center (#52AEFF)
-    vig[..., 0] = 82.0 * center_glow + 8.0 * edge_dark
-    vig[..., 1] = 174.0 * center_glow + 32.0 * edge_dark
-    vig[..., 2] = 255.0 * center_glow + 104.0 * edge_dark
-    vig[..., 3] = np.clip(center_glow * 0.25 + edge_dark * 0.54, 0.0, 0.65) * 255.0
+    vig[..., 0] = 176.0 * center_glow + 18.0 * edge_dark
+    vig[..., 1] = 192.0 * center_glow + 27.0 * edge_dark
+    vig[..., 2] = 214.0 * center_glow + 44.0 * edge_dark
+    vig[..., 3] = np.clip(center_glow * 0.05 + edge_dark * 0.46, 0.0, 0.52) * 255.0
 
     TRAY.mkdir(parents=True, exist_ok=True)
     Image.fromarray(np.uint8(np.clip(vig, 0, 255))).save(TRAY / "vignette.png", optimize=True)
@@ -559,14 +558,8 @@ def make_medallions_and_chrome() -> None:
         TRAY / "play_triangle.png", optimize=True
     )
 
-    # 9. Gold 3D Lightning Bolt (96x96) for Top-Right "0/10" Badge
-    bt = Image.new("RGBA", (192, 192), (0, 0, 0, 0))
-    btd = ImageDraw.Draw(bt)
-    bolt_pts = [(114, 18), (42, 106), (92, 106), (72, 174), (150, 82), (98, 82)]
-    btd.polygon([(x, y + 6) for x, y in bolt_pts], fill=navy)
-    btd.polygon(bolt_pts, fill=gold_mid, outline=navy, width=8)
-    btd.polygon([(108, 30), (58, 96), (98, 96)], fill=gold_hi)
-    bt.resize((96, 96), Image.Resampling.LANCZOS).save(TRAY / "bolt.png", optimize=True)
+    # 9. Plump 3D Casual-Game Lightning Bolt (128x128)
+    make_bolt_icon()
 
     # 10. Gold-Framed Emerald-Green "LEVEL 1 · PLAY" CTA Pill (640x168)
     cw, ch = 1280, 336
@@ -600,29 +593,8 @@ def make_medallions_and_chrome() -> None:
     cta.alpha_composite(green_hi_layer)
     cta.resize((640, 168), Image.Resampling.LANCZOS).save(TRAY / "cta_play.png", optimize=True)
 
-    # 11. 2-Tier Sculpted Gameplay Header Plaque + Gold Pill (440x128 & 64x36)
-    hw, hh = 880, 256
-    hud = Image.new("RGBA", (hw, hh), (0, 0, 0, 0))
-    hd2 = ImageDraw.Draw(hud)
-    # Drop shadow
-    sh2 = Image.new("RGBA", (hw, hh), (0, 0, 0, 0))
-    s2d = ImageDraw.Draw(sh2)
-    s2d.rounded_rectangle((40, 96, hw - 40, hh - 20), radius=66, fill=(6, 22, 68, 150))
-    hud.alpha_composite(sh2.filter(ImageFilter.GaussianBlur(10)))
-    hd2 = ImageDraw.Draw(hud)
-    # Bottom cobalt housing
-    hd2.rounded_rectangle((40, 88, hw - 40, hh - 28), radius=66, fill="#0C317B", outline=navy, width=8)
-    hd2.rounded_rectangle((46, 92, hw - 46, hh - 40), radius=60, fill="#2B7EF5")
-    hd2.rounded_rectangle((54, 102, hw - 54, hh - 46), radius=52, fill="#1652BE")
-    # Recessed dark-navy capsule track
-    hd2.rounded_rectangle((74, 122, hw - 74, hh - 60), radius=34, fill="#082058", outline="#2E7BF0", width=4)
-    # Top chamfered Level tag tab overlapping upper edge
-    poly_outer = [(250, 20), (hw - 250, 20), (hw - 216, 62), (hw - 244, 102), (244, 102), (216, 62)]
-    poly_inner = [(256, 28), (hw - 256, 28), (hw - 226, 62), (hw - 250, 94), (250, 94), (226, 62)]
-    hd2.polygon([(x, y + 6) for x, y in poly_outer], fill=navy)
-    hd2.polygon(poly_outer, fill=gold_mid, outline=gold_lo, width=6)
-    hd2.polygon(poly_inner, fill="#1B5EC9", outline=gold_hi, width=3)
-    hud.resize((440, 128), Image.Resampling.LANCZOS).save(TRAY / "hud_plaque.png", optimize=True)
+    # 11. Compact 2-Tier Sculpted Gameplay Header Plaque + Gold Pill (444x132 & 64x36)
+    make_hud_plaque()
 
     # Gold Pill Indicator inside HUD track (64x36)
     gp = Image.new("RGBA", (128, 72), (0, 0, 0, 0))
@@ -803,6 +775,165 @@ def make_modal_chrome() -> None:
                 d.ellipse((cx_ - 29, cy_ - 29, cx_ + 29, cy_ + 29), fill=wh)
         icons.paste(tile.resize((100, 100), Image.Resampling.LANCZOS), (100 * n, 0))
     icons.save(RES / "MenuIcons.png", optimize=True)
+
+
+def make_bolt_icon() -> None:
+    """Plump rounded 3D casual-game golden lightning bolt (384x384 SDF -> 128x128)."""
+    sw = 384
+    yy, xx = np.mgrid[:sw, :sw]
+
+    def sd_poly(px: np.ndarray, py: np.ndarray, verts: list[tuple[float, float]]) -> np.ndarray:
+        n = len(verts)
+        d2 = np.full(px.shape, 1e12, dtype=np.float32)
+        inside = np.zeros(px.shape, dtype=bool)
+        for i in range(n):
+            x1, y1 = verts[i]
+            x2, y2 = verts[(i + 1) % n]
+            ex, ey = x2 - x1, y2 - y1
+            wx, wy = px - x1, py - y1
+            denom = ex * ex + ey * ey
+            t = np.clip((wx * ex + wy * ey) / denom, 0.0, 1.0)
+            dx, dy = wx - ex * t, wy - ey * t
+            d2 = np.minimum(d2, dx * dx + dy * dy)
+            cond = ((y1 > py) != (y2 > py)) & (px < (x2 - x1) * (py - y1) / (y2 - y1 + 1e-12) + x1)
+            inside ^= cond
+        d = np.sqrt(d2)
+        return np.where(inside, -d, d)
+
+    verts = [(226.0, 46.0), (92.0, 196.0), (176.0, 196.0), (154.0, 326.0), (292.0, 180.0), (208.0, 180.0)]
+    sdf_face = sd_poly(xx, yy, verts) - 14.0
+    sdf_extrude = sd_poly(xx, yy - 13.0, verts) - 14.0
+    sdf_body = np.minimum(sdf_face, sdf_extrude)
+    sdf_border = sdf_body - 10.5
+    sdf_shadow = sd_poly(xx, yy - 21.0, verts) - 16.0
+
+    arr = np.zeros((sw, sw, 4), dtype=np.float32)
+    sh_a = np.clip(1.0 - sdf_shadow / 16.0, 0.0, 1.0) * 0.42
+    arr[..., 0] = 5.0
+    arr[..., 1] = 16.0
+    arr[..., 2] = 44.0
+    arr[..., 3] = sh_a * 255.0
+
+    # Smooth dark-navy outer contour (#071A42)
+    bm = sdf_border <= 0.0
+    baa = np.clip(-sdf_border / 2.2, 0.0, 1.0)
+    b_blend = baa[bm]
+    arr[bm, 0] = arr[bm, 0] * (1.0 - b_blend) + 7.0 * b_blend
+    arr[bm, 1] = arr[bm, 1] * (1.0 - b_blend) + 26.0 * b_blend
+    arr[bm, 2] = arr[bm, 2] * (1.0 - b_blend) + 66.0 * b_blend
+    arr[bm, 3] = np.maximum(arr[bm, 3], baa[bm] * 255.0)
+
+    # Warm 3D amber-orange downward extrusion
+    em = sdf_extrude <= 0.0
+    eaa = np.clip(-sdf_extrude / 2.2, 0.0, 1.0)
+    vt_e = np.clip((yy - 40.0) / 300.0, 0.0, 1.0)
+    er = 214.0 + (176.0 - 214.0) * vt_e
+    eg = 104.0 + (78.0 - 104.0) * vt_e
+    eb = 6.0 + (4.0 - 6.0) * vt_e
+    e_blend = eaa[em]
+    arr[em, 0] = arr[em, 0] * (1.0 - e_blend) + er[em] * e_blend
+    arr[em, 1] = arr[em, 1] * (1.0 - e_blend) + eg[em] * e_blend
+    arr[em, 2] = arr[em, 2] * (1.0 - e_blend) + eb[em] * e_blend
+    arr[em, 3] = np.maximum(arr[em, 3], eaa[em] * 255.0)
+
+    # Glossy golden top face gradient + top-left inner bevel gleam
+    fm = sdf_face <= 0.0
+    faa = np.clip(-sdf_face / 2.2, 0.0, 1.0)
+    vt = np.clip((yy - 32.0) / 308.0, 0.0, 1.0)
+    # Piecewise lemon-gold -> vibrant gold -> juicy amber-gold
+    mid = np.clip(vt / 0.52, 0.0, 1.0)
+    low = np.clip((vt - 0.52) / 0.48, 0.0, 1.0)
+    fr = np.where(vt <= 0.52, 255.0, 255.0)
+    fg = np.where(vt <= 0.52, 245.0 + (200.0 - 245.0) * mid, 200.0 + (148.0 - 200.0) * low)
+    fb = np.where(vt <= 0.52, 108.0 + (24.0 - 108.0) * mid, 24.0 + (12.0 - 24.0) * low)
+
+    gy, gx = np.gradient(sdf_face)
+    norm = np.sqrt(gx * gx + gy * gy) + 1e-6
+    nx, ny = gx / norm, gy / norm
+    rim = np.exp(-(((-sdf_face - 6.5) / 5.5) ** 2)) * np.clip(-(0.62 * nx + 0.78 * ny), 0.0, 1.0)
+    sheen = 0.26 * np.clip(1.0 - (yy - 36.0) / 145.0, 0.0, 1.0)
+    spec = np.clip(0.72 * rim + sheen, 0.0, 0.85)
+    fr = fr + (255.0 - fr) * spec
+    fg = fg + (253.0 - fg) * spec
+    fb = fb + (224.0 - fb) * spec
+
+    f_blend = faa[fm]
+    arr[fm, 0] = arr[fm, 0] * (1.0 - f_blend) + fr[fm] * f_blend
+    arr[fm, 1] = arr[fm, 1] * (1.0 - f_blend) + fg[fm] * f_blend
+    arr[fm, 2] = arr[fm, 2] * (1.0 - f_blend) + fb[fm] * f_blend
+    arr[fm, 3] = np.maximum(arr[fm, 3], faa[fm] * 255.0)
+
+    TRAY.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(np.uint8(np.clip(arr, 0, 255))).resize((128, 128), Image.Resampling.LANCZOS).save(
+        TRAY / "bolt.png", optimize=True
+    )
+
+
+def make_hud_plaque() -> None:
+    """Compact 2-tier sculpted metallic-gold & slate-cobalt HUD plaque (888x264 -> 444x132)."""
+    TRAY.mkdir(parents=True, exist_ok=True)
+    hw, hh = 888, 264
+    hud = Image.new("RGBA", (hw, hh), (0, 0, 0, 0))
+
+    # Lower Progress Housing drop shadow
+    sh_low = Image.new("RGBA", (hw, hh), (0, 0, 0, 0))
+    ImageDraw.Draw(sh_low).rounded_rectangle((18, 108, 870, 256), radius=74, fill=(6, 18, 46, 145))
+    hud.alpha_composite(sh_low.filter(ImageFilter.GaussianBlur(8)))
+
+    d = ImageDraw.Draw(hud)
+    d.rounded_rectangle((14, 96, 874, 248), radius=76, fill="#071A42")
+    d.rounded_rectangle((20, 102, 868, 242), radius=70, fill="#9E5B06")
+    d.rounded_rectangle((20, 100, 868, 238), radius=69, fill="#F5BA28")
+
+    # Clipped upper glossy cream-gold highlight on lower bezel
+    low_hi = Image.new("RGBA", (hw, hh), (255, 243, 161, 220))
+    low_mask = Image.new("L", (hw, hh), 0)
+    ImageDraw.Draw(low_mask).rounded_rectangle((24, 102, 864, 234), radius=66, fill=255)
+    lm_arr = np.array(low_mask)
+    lm_arr[146:, :] = 0
+    low_hi.putalpha(Image.fromarray(lm_arr))
+    hud.alpha_composite(low_hi)
+
+    d = ImageDraw.Draw(hud)
+    d.rounded_rectangle((29, 109, 859, 231), radius=61, fill="#081E4B")
+    d.rounded_rectangle((32, 112, 856, 228), radius=58, fill="#4876B8")
+    d.rounded_rectangle((32, 115, 856, 228), radius=56, fill="#244B86")
+    d.rounded_rectangle((38, 117, 850, 225), radius=54, fill="#05122E")
+    d.rounded_rectangle((42, 121, 846, 223), radius=51, fill="#0A1F4A")
+
+    # Top Compact Rounded-Shield Level Crown drop shadow onto lower bar
+    sh_top = Image.new("RGBA", (hw, hh), (0, 0, 0, 0))
+    ImageDraw.Draw(sh_top).rounded_rectangle((202, 16, 686, 132), radius=58, fill=(5, 16, 44, 135))
+    hud.alpha_composite(sh_top.filter(ImageFilter.GaussianBlur(5)))
+
+    d = ImageDraw.Draw(hud)
+    d.rounded_rectangle((198, 6, 690, 123), radius=58, fill="#071A42")
+    d.rounded_rectangle((204, 12, 684, 117), radius=52, fill="#9E5B06")
+    d.rounded_rectangle((204, 10, 684, 113), radius=51, fill="#F5BA28")
+
+    # Clipped upper glossy cream-gold highlight on crown bezel
+    top_hi = Image.new("RGBA", (hw, hh), (255, 243, 161, 220))
+    top_mask = Image.new("L", (hw, hh), 0)
+    ImageDraw.Draw(top_mask).rounded_rectangle((208, 12, 680, 109), radius=48, fill=255)
+    tm_arr = np.array(top_mask)
+    tm_arr[48:, :] = 0
+    top_hi.putalpha(Image.fromarray(tm_arr))
+    hud.alpha_composite(top_hi)
+
+    d = ImageDraw.Draw(hud)
+    d.rounded_rectangle((213, 19, 675, 106), radius=43, fill="#081E4B")
+    d.rounded_rectangle((216, 21, 672, 103), radius=41, fill="#19499B")
+
+    # Clipped upper glossy blue sheen on crown plate
+    blue_hi = Image.new("RGBA", (hw, hh), (45, 108, 216, 215))
+    blue_mask = Image.new("L", (hw, hh), 0)
+    ImageDraw.Draw(blue_mask).rounded_rectangle((220, 23, 668, 99), radius=38, fill=255)
+    bm_arr = np.array(blue_mask)
+    bm_arr[58:, :] = 0
+    blue_hi.putalpha(Image.fromarray(bm_arr))
+    hud.alpha_composite(blue_hi)
+
+    hud.resize((444, 132), Image.Resampling.LANCZOS).save(TRAY / "hud_plaque.png", optimize=True)
 
 
 def main() -> None:
