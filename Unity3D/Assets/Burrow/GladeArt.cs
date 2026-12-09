@@ -7,7 +7,6 @@ namespace MosaicBurrow
     internal sealed class GladeArt
     {
         private readonly Shader shader;
-        internal static readonly Vector3 Portal = new(0f, 0.035f, 6.05f);
 
         internal GladeArt(Shader worldShader) =>
             shader = worldShader != null ? worldShader : Shader.Find("Standard");
@@ -87,10 +86,13 @@ namespace MosaicBurrow
             };
             backdrop.RecalculateBounds();
             Shape("Cobalt floor", stage, backdrop, maple, new Vector3(0, -.55f, 0), Vector3.one, false);
+        }
 
-            // Clean natural dark-earth oval burrow pit inside the soft-ivory arena floor.
-            float[] radii = { .92f, .86f, .76f, .64f, .44f, 0f };
-            float[] depth = { -.020f, -.005f, -.035f, -.16f, -.38f, -.40f };
+        internal Transform CreateBurrowPit(Transform parent)
+        {
+            var pit = Node("Central burrow nest", parent, Vector3.zero).transform;
+            float[] radii = { .72f, .67f, .59f, .49f, .33f, 0f };
+            float[] depth = { -.020f, -.005f, -.035f, -.16f, -.36f, -.38f };
             Material[] surfaces = {
                 Material("Earth lip", "#7C5234", .14f),
                 Material("Earth throat", "#4B2B17", .10f),
@@ -98,7 +100,7 @@ namespace MosaicBurrow
                 Material("Burrow throat", "#1C0E08", .04f),
                 Material("Burrow deep", "#120805", .02f)
             };
-            const int segments = 80;
+            const int segments = 64;
             for (int band = 0; band < surfaces.Length; band++)
             {
                 var verts = new Vector3[(segments + 1) * 2]; var uvs = new Vector2[verts.Length];
@@ -110,7 +112,7 @@ namespace MosaicBurrow
                     {
                         int ring = band + k, i = 2 * j + k;
                         float r = radii[ring];
-                        verts[i] = new Vector3(Mathf.Cos(a) * r, depth[ring], Portal.z + Mathf.Sin(a) * r * .48f);
+                        verts[i] = new Vector3(Mathf.Cos(a) * r, depth[ring], Mathf.Sin(a) * r * .48f);
                         uvs[i] = new Vector2(verts[i].x, verts[i].z) / 8.4f;
                     }
                     if (j == segments) continue;
@@ -120,11 +122,11 @@ namespace MosaicBurrow
                 }
                 var mesh = new Mesh { name = surfaces[band].name, vertices = verts, uv = uvs, triangles = tris };
                 mesh.RecalculateNormals(); mesh.RecalculateBounds();
-                Shape(mesh.name, stage, mesh, surfaces[band], Vector3.zero, Vector3.one, false);
+                Shape(mesh.name, pit, mesh, surfaces[band], Vector3.zero, Vector3.one, false);
             }
-            // Tiny decorative burrow pebbles right beside the hole.
-            Box("Burrow pebble A", stage, new Vector3(1.06f, .02f, Portal.z + .16f), new Vector3(.24f, .09f, .17f), .04f, Material("Pebble light", "#C8B08F", .25f), false);
-            Box("Burrow pebble B", stage, new Vector3(1.26f, .01f, Portal.z + .02f), new Vector3(.15f, .07f, .12f), .03f, Material("Pebble dark", "#9F8466", .22f), false);
+            Box("Burrow pebble A", pit, new Vector3(.84f, .02f, .12f), new Vector3(.20f, .075f, .14f), .035f, Material("Pebble light", "#C8B08F", .25f), false);
+            Box("Burrow pebble B", pit, new Vector3(1.01f, .01f, .01f), new Vector3(.13f, .06f, .10f), .028f, Material("Pebble dark", "#9F8466", .22f), false);
+            return pit;
         }
 
         private const int FinishSize=64;
@@ -249,6 +251,20 @@ namespace MosaicBurrow
             }
             var mesh = new Mesh { name = "Arena floor", vertices = verts, uv = uvs, triangles = tris };
             mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        internal static Mesh ScreenAlignedQuad()
+        {
+            var mesh = new Mesh
+            {
+                name = "Screen aligned quad",
+                vertices = new[] { new Vector3(.5f,0,-.5f), new Vector3(-.5f,0,-.5f), new Vector3(-.5f,0,.5f), new Vector3(.5f,0,.5f) },
+                normals = new[] { Vector3.up, Vector3.up, Vector3.up, Vector3.up },
+                uv = new[] { new Vector2(0,1), new Vector2(1,1), new Vector2(1,0), new Vector2(0,0) },
+                triangles = new[] { 0, 1, 2, 0, 2, 3 }
+            };
+            mesh.RecalculateBounds();
             return mesh;
         }
 

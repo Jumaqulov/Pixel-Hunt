@@ -183,15 +183,12 @@ namespace MosaicBurrow
                 float distance=t.elapsed*savedSpeed;
                 float elapsed=savedSpeed==WalkSpeed ? t.elapsed : distance/WalkSpeed;
                 var w=Spawn(t.seat,trip,elapsed);
-                float length=w.Path.Length;
-                if(float.IsNaN(distance) || float.IsInfinity(distance) || distance<0 || distance>=2*length ||
-                    (distance>=length)!=t.carrying)throw new ArgumentException("Trip time");
-                // Division by the new speed can round onto the pickup or arrival.
-                // Keep the stored cargo phase authoritative until the first real tick.
-                if((elapsed*WalkSpeed>=length)!=t.carrying || elapsed*WalkSpeed>=2*length){
-                    float epsilon=length*0.000002f;
-                    float adjusted=t.carrying ? Mathf.Clamp(distance,length+epsilon,2*length-epsilon) : length-epsilon;
-                    w=new Worker(w.Slot,w.Delivery,w.Pigment,waveTime-adjusted/WalkSpeed,w.Path,w.Actor);
+                float outLen=w.Outbound.Length, totalLen=outLen+w.Inbound.Length;
+                if(float.IsNaN(distance) || float.IsInfinity(distance) || distance<0)throw new ArgumentException("Trip time");
+                float clamped=t.carrying ? Mathf.Clamp(distance,outLen+outLen*0.000002f,totalLen-totalLen*0.000002f) :
+                    Mathf.Min(distance,outLen-outLen*0.000002f);
+                if(Mathf.Abs(elapsed*WalkSpeed-clamped)>0.0001f || (elapsed*WalkSpeed>=outLen)!=t.carrying || elapsed*WalkSpeed>=totalLen){
+                    w=new Worker(w.Slot,w.Delivery,w.Pigment,waveTime-clamped/WalkSpeed,w.Outbound,w.Inbound,w.Actor);
                     workers[workers.Count-1]=w;
                 }
                 if(t.carrying)AttachCargo(w);

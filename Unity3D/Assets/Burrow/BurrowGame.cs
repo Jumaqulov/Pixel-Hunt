@@ -13,14 +13,6 @@ namespace MosaicBurrow
         // Leave the outside route clear of the raised rail on the dense pictures.
         private float FrameMargin => Mathf.Max(.59f,Cell*.69f);
         private Transform ground;
-        // Only stretch the visible approach. Route lengths and saved travel times
-        // remain in board coordinates, including on a mid-trip restore.
-        private float ApproachSpace => Mathf.Clamp(Height*Cell*.5f-4.12f,0,1.12f);
-        private Vector3 DisplayPosition(Vector3 point)
-        {
-            point.z+=ApproachSpace*Mathf.InverseLerp(Height*Cell*.5f,GladeArt.Portal.z,point.z);
-            return point;
-        }
         private GladeArt art;
         private Material trim,inset,bed;
         private bool initialized;
@@ -31,13 +23,143 @@ namespace MosaicBurrow
         private float WalkSpeed => Total >= 1000 ? 2.10f : Total >= 400 ? 1.90f : Total >= 200 ? 1.72f : 1.55f;
         private float GaitSpeed => (Fast ? 1.8f : .9f) * (WalkSpeed / 1.55f);
         private const float TraySurface = 0.081f;
-        private static readonly Vector3 TunnelApproach = new(0, 0.025f, 5.55f);
         public static readonly string[] CrewNames = BerryPicture.Names;
         public static readonly string[] CrewColors = BerryPicture.Hex;
         internal readonly float[] RaisedAt=new float[ColorTray.Columns];
         internal readonly int[] ToSeat=new int[ColorTray.Columns];
         internal readonly ColorTray.Card[] MovedCard=new ColorTray.Card[ColorTray.Columns];
         internal readonly int[] FromDepth=new int[ColorTray.Columns];
+        internal readonly float[] SeatPlacedAt=new float[ColorTray.SlotCount];
+        internal readonly int[] SeatFromLane=new int[ColorTray.SlotCount];
+        private MeshFilter arenaPlateFilter, arenaUndercutFilter, arenaBezelFilter;
+        private Mesh arenaPlateMesh, arenaUndercutMesh, arenaBezelMesh;
+        private Transform burrowNest, dockRoot;
+        private float NestZ => Height * Cell * 0.5f + 1.15f;
+        internal bool SeatSettled(int seat) => ReducedMotion || (Time.unscaledTime - SeatPlacedAt[seat]) >= 0.22f;
+
+        private Mesh dockQuadMesh;
+        private readonly Texture2D[] crateTextures = new Texture2D[BerryPicture.Hex.Length];
+        private Transform dockOuterQuad, dockRimQuad, dockBevelQuad, dockBodyQuad;
+        private Material dockOuterMat, dockRimMat, dockBevelMat, dockBodyMat;
+        private readonly Transform[] slotRimQuads = new Transform[ColorTray.SlotCount];
+        private readonly Transform[] slotWellQuads = new Transform[ColorTray.SlotCount];
+        private readonly Transform[] slotGlowQuads = new Transform[ColorTray.SlotCount];
+        private readonly Transform[] slotTunnelQuads = new Transform[ColorTray.SlotCount];
+        private readonly Transform[] slotCrateQuads = new Transform[ColorTray.SlotCount];
+        private readonly Material[] slotRimMats = new Material[ColorTray.SlotCount];
+        private readonly Material[] slotWellMats = new Material[ColorTray.SlotCount];
+        private readonly Material[] slotGlowMats = new Material[ColorTray.SlotCount];
+        private readonly Material[] slotTunnelMats = new Material[ColorTray.SlotCount];
+        private readonly Material[] slotCrateMats = new Material[ColorTray.SlotCount];
+
+        private static Color HexCol(string s) { ColorUtility.TryParseHtmlString(s, out var c); return c; }
+
+        private Vector3 HudPointToWorld(float hudX, float hudY, float worldY)
+        {
+            Vector3 screen = new(hudX * Layout.Scale, Screen.height - hudY * Layout.Scale, 0f);
+            Ray ray = gladeCamera.ScreenPointToRay(screen);
+            float t = Mathf.Abs(ray.direction.y) > 0.0001f ? (worldY - ray.origin.y) / ray.direction.y : 28f;
+            return ray.origin + ray.direction * t;
+        }
+
+        private void PositionHudQuad(Transform quad, Material mat, Rect r, float worldY, float radiusPt)
+        {
+            Vector3 tl = HudPointToWorld(r.x, r.y, worldY);
+            Vector3 br = HudPointToWorld(r.xMax, r.yMax, worldY);
+            quad.position = new Vector3((tl.x + br.x) * 0.5f, worldY, (tl.z + br.z) * 0.5f);
+            quad.localScale = new Vector3(Mathf.Max(0.01f, tl.x - br.x), 1f, Mathf.Max(0.01f, br.z - tl.z));
+            mat.SetVector("_Size", new Vector4(r.width, r.height, 0f, 0f));
+            mat.SetFloat("_Radius", radiusPt);
+        }
+
+        private void BuildDock3D()
+        {
+            var shader = Resources.Load<Shader>("DockCard");
+            if (shader == null) return;
+            dockQuadMesh = GladeArt.ScreenAlignedQuad();
+            for (int c = 0; c < crateTextures.Length; c++)
+                crateTextures[c] = Resources.Load<Texture2D>("TrayArt/box" + c.ToString("00"));
+            dockRoot = GladeArt.Node("3D Work Dock", transform, Vector3.zero).transform;
+            (Transform, Material) MakeQuad(string name, Color col, Texture tex = null, bool punch = false)
+            {
+                var mat = new Material(shader) { color = col, mainTexture = tex != null ? tex : Texture2D.whiteTexture };
+                if (punch) mat.SetFloat("_PunchHole", 1f);
+                var go = GladeArt.Shape(name, dockRoot, dockQuadMesh, mat, Vector3.zero, Vector3.one, false);
+                return (go.transform, mat);
+            }
+            (dockOuterQuad, dockOuterMat) = MakeQuad("Dock outer", HexCol("#0A214E"));
+            (dockRimQuad, dockRimMat) = MakeQuad("Dock rim", HexCol("#5E86BC"));
+            (dockBevelQuad, dockBevelMat) = MakeQuad("Dock bevel", HexCol("#173059"));
+            (dockBodyQuad, dockBodyMat) = MakeQuad("Dock body", HexCol("#24487C"));
+            for (int i = 0; i < ColorTray.SlotCount; i++)
+            {
+                (slotRimQuads[i], slotRimMats[i]) = MakeQuad("Slot rim " + i, HexCol("#36598E"));
+                (slotWellQuads[i], slotWellMats[i]) = MakeQuad("Slot well " + i, HexCol("#142747"));
+                (slotGlowQuads[i], slotGlowMats[i]) = MakeQuad("Slot glow " + i, HexCol("#3BE6FF"));
+                (slotTunnelQuads[i], slotTunnelMats[i]) = MakeQuad("Slot tunnel " + i, HexCol("#050812"));
+                (slotCrateQuads[i], slotCrateMats[i]) = MakeQuad("Slot crate " + i, Color.white, crateTextures[0], true);
+                slotGlowQuads[i].gameObject.SetActive(false);
+                slotTunnelQuads[i].gameObject.SetActive(false);
+                slotCrateQuads[i].gameObject.SetActive(false);
+            }
+        }
+
+        private void LayoutDock3D()
+        {
+            if (dockRoot == null || Level == null || Layout.Width <= 0f) return;
+            int seats = Level.Seats;
+            Rect first = Layout.Seat(0, seats), last = Layout.Seat(seats - 1, seats);
+            Rect rail = Rect.MinMaxRect(first.x - 6f, first.y - 5f, last.xMax + 6f, last.yMax + 5f);
+            PositionHudQuad(dockOuterQuad, dockOuterMat, new(rail.x - 1f, rail.y - .5f, rail.width + 2f, rail.height + 2f), 0.222f, 14.5f);
+            PositionHudQuad(dockRimQuad, dockRimMat, rail, 0.225f, 14f);
+            PositionHudQuad(dockBevelQuad, dockBevelMat, new(rail.x + 1.5f, rail.y + 2.5f, rail.width - 3f, rail.height - 2.5f), 0.228f, 12.5f);
+            PositionHudQuad(dockBodyQuad, dockBodyMat, new(rail.x + 1.8f, rail.y + 2f, rail.width - 3.6f, rail.height - 4f), 0.231f, 12f);
+            for (int i = 0; i < seats; i++)
+            {
+                Rect hit = Layout.Seat(i, seats);
+                Rect r = new(hit.x + 2.5f, hit.y + 2.5f, hit.width - 5f, hit.height - 5f);
+                Rect crateR = new(r.x + 1f, r.y + 1f, r.width - 2f, r.height - 2f);
+                PositionHudQuad(slotRimQuads[i], slotRimMats[i], r, 0.234f, 10f);
+                PositionHudQuad(slotWellQuads[i], slotWellMats[i], new(r.x + 1.4f, r.y + 1.4f, r.width - 2.8f, r.height - 2.8f), 0.237f, 8.6f);
+                PositionHudQuad(slotGlowQuads[i], slotGlowMats[i], new(crateR.x - 2f, crateR.y - 2f, crateR.width + 4f, crateR.height + 4f), 0.244f, 9f);
+                PositionHudQuad(slotTunnelQuads[i], slotTunnelMats[i], new(crateR.x + crateR.width * .28f, crateR.y + crateR.height * .03f, crateR.width * .44f, crateR.height * .26f), 0.250f, 3f);
+                PositionHudQuad(slotCrateQuads[i], slotCrateMats[i], crateR, 0.720f, 0f);
+            }
+        }
+
+        private void SyncDock3D()
+        {
+            if (dockRoot == null || Tray == null) return;
+            bool show = initialized && (!OverlayOpen || RestartOpen) && !AdWatching;
+            if (dockRoot.gameObject.activeSelf != show) dockRoot.gameObject.SetActive(show);
+            if (!show) return;
+            Color aqua = HexCol("#3BE6FF"), gold = HexCol("#FFC92E");
+            for (int i = 0; i < Tray.Slots.Length; i++)
+            {
+                var slot = Tray.Slots[i];
+                bool active = slot != null && SeatSettled(i);
+                slotGlowQuads[i].gameObject.SetActive(active);
+                slotTunnelQuads[i].gameObject.SetActive(active);
+                slotCrateQuads[i].gameObject.SetActive(active);
+                if (!active) continue;
+                slotCrateMats[i].mainTexture = crateTextures[slot.Pigment];
+                slotGlowMats[i].color = ColorTray.IsWorking(slot, navigation) ? aqua : gold;
+            }
+        }
+
+        private float SlotColumnFloat(int slot)
+        {
+            int seats = Level != null ? Level.Seats : ColorTray.SlotCount;
+            float u = seats > 1 ? (float)slot / (seats - 1) : 0.5f;
+            return Mathf.Lerp(0.5f, Width - 1.5f, u);
+        }
+
+        private Vector3 SlotCanonicalApron(int slot)
+        {
+            float col = SlotColumnFloat(slot);
+            Vector3 local = new((Width * 0.5f - col - 0.5f) * Cell, TraySurface, (Height * 0.5f + 0.5f) * Cell);
+            return board != null ? board.TransformPoint(local) : local;
+        }
         internal int HintDepth {get; private set;}
         internal int HintLane {get; private set;}=-1;
         private float hintUntil;
@@ -113,6 +235,7 @@ namespace MosaicBurrow
             art.SetLighting(transform);
             ground=GladeArt.Node("Maple and burrow",transform,Vector3.zero).transform;
             art.CreateEnvironment(ground);
+            burrowNest=art.CreateBurrowPit(ground);
             trim=art.Material("Cobalt bezel","#FFFFFF",.42f);
             inset=art.Material("Navy shadow","#123A8A",.25f);
             bed=art.Material("Soft ivory well","#F4F8FF",.14f);
@@ -126,6 +249,7 @@ namespace MosaicBurrow
             }
             sparkMesh=GladeArt.RoundedBox(new Vector3(.056f,.056f,.056f),.013f);
             CreateCamera();
+            BuildDock3D();
             colony = GladeArt.Node("Animated ant colony", transform, Vector3.zero).transform;
             antPaint[0] = art.Material("Copper carapace", "#D5531D", 0.62f);
             antPaint[1] = art.Material("Honey shell", "#B43C18", 0.60f);
@@ -157,12 +281,15 @@ namespace MosaicBurrow
             float w = Width*Cell, h = Height*Cell;
             beadIds=new int[Height,Width];tileColors=new int[Height,Width];
             navigation=new MosaicRoutes(Width,Height,CrewNames.Length);
-            float arenaHalfW=Mathf.Max(w*0.5f+FrameMargin+1.05f,6.35f);
+            float arenaHalfW=Mathf.Max(w*0.5f+FrameMargin+0.65f,5.65f);
             float arenaMinZ=-h*0.5f-FrameMargin-0.22f;
-            float arenaMaxZ=GladeArt.Portal.z+ApproachSpace+1.72f;
-            GladeArt.Shape("Arena plate",board,GladeArt.ArenaPlate(arenaHalfW,arenaMinZ,arenaMaxZ,GladeArt.Portal.z+ApproachSpace,.90f,.90f*.48f,.56f),bed,new(0,-.020f,0),Vector3.one,false);
-            GladeArt.Shape("Arena undercut",board,GladeArt.ClosedFrameRail(arenaHalfW,arenaMinZ,arenaMaxZ,.56f,.18f,.085f),inset,new(0,.025f,0),Vector3.one,false);
-            GladeArt.Shape("Arena cobalt bezel",board,GladeArt.ClosedFrameRail(arenaHalfW,arenaMinZ,arenaMaxZ,.56f,.165f,.095f),trim,new(0,.095f,0),Vector3.one);
+            float arenaMaxZ=h*0.5f+2.45f;
+            arenaPlateMesh=GladeArt.ArenaPlate(arenaHalfW,arenaMinZ,arenaMaxZ,NestZ,.70f,.70f*.48f,.56f);
+            arenaUndercutMesh=GladeArt.ClosedFrameRail(arenaHalfW,arenaMinZ,arenaMaxZ,.56f,.18f,.085f);
+            arenaBezelMesh=GladeArt.ClosedFrameRail(arenaHalfW,arenaMinZ,arenaMaxZ,.56f,.165f,.095f);
+            arenaPlateFilter=GladeArt.Shape("Arena plate",board,arenaPlateMesh,bed,new(0,-.020f,0),Vector3.one,false).GetComponent<MeshFilter>();
+            arenaUndercutFilter=GladeArt.Shape("Arena undercut",board,arenaUndercutMesh,inset,new(0,.025f,0),Vector3.one,false).GetComponent<MeshFilter>();
+            arenaBezelFilter=GladeArt.Shape("Arena cobalt bezel",board,arenaBezelMesh,trim,new(0,.095f,0),Vector3.one).GetComponent<MeshFilter>();
             tileMesh=GladeArt.RoundedBox(new Vector3(Cell*.963f,.12f,Cell*.963f),Mathf.Min(.052f,Cell*.13f),2);
             tileRoot=GladeArt.Node("Individual mosaic pieces",board,Vector3.zero).transform;
             var groups = new List<Vector3>[CrewNames.Length];
@@ -193,28 +320,49 @@ namespace MosaicBurrow
             gladeCamera.farClipPlane = 80;
         }
 
+        private void RebuildArenaFrame(float halfW, float minZ, float maxZ)
+        {
+            if (arenaPlateFilter == null) return;
+            if (arenaPlateMesh != null) Destroy(arenaPlateMesh);
+            if (arenaUndercutMesh != null) Destroy(arenaUndercutMesh);
+            if (arenaBezelMesh != null) Destroy(arenaBezelMesh);
+            arenaPlateMesh = GladeArt.ArenaPlate(halfW, minZ, maxZ, NestZ, .70f, .70f * .48f, .56f);
+            arenaUndercutMesh = GladeArt.ClosedFrameRail(halfW, minZ, maxZ, .56f, .18f, .085f);
+            arenaBezelMesh = GladeArt.ClosedFrameRail(halfW, minZ, maxZ, .56f, .165f, .095f);
+            arenaPlateFilter.sharedMesh = arenaPlateMesh;
+            arenaUndercutFilter.sharedMesh = arenaUndercutMesh;
+            arenaBezelFilter.sharedMesh = arenaBezelMesh;
+        }
+
         private void UpdateViewport()
         {
             viewportWidth = Screen.width;
             viewportHeight = Screen.height;
             Layout = new BurrowLayout(viewportWidth, viewportHeight, Level);
-            ground.localPosition=Vector3.forward*ApproachSpace;
-            Rect stage=Layout.Stage;
-            float top=-Height*Cell*.5f-FrameMargin-.42f;
-            float bottom=GladeArt.Portal.z+ApproachSpace+.92f;
-            // Both views share the same physical playfield and paths. Fit the projected
-            // top of the rail and bottom of the entrance between the HUD and the seats.
-            float sin=Mathf.Sin(cameraPitch*Mathf.Deg2Rad),cos=Mathf.Cos(cameraPitch*Mathf.Deg2Rad);
-            float height=(bottom-top)*sin+.26f*cos;
-            float arenaOuterW=2f*(Mathf.Max(Width*Cell*0.5f+FrameMargin+1.05f,6.35f)+0.22f);
-            float pxPerUnit=Mathf.Min(stage.width/arenaOuterW,stage.height/height);
-            gladeCamera.rect=new Rect(0,0,1,1);
-            gladeCamera.aspect=Layout.Width/Layout.Height;
-            gladeCamera.orthographicSize=Layout.Height/(2*pxPerUnit);
-            var cam=gladeCamera.transform;
-            Vector3 center=new(0,.085f,(top+bottom)*.5f);
-            cam.position=center-cam.forward*28+cam.right*((Layout.Width*.5f-stage.center.x)/pxPerUnit)
-                +cam.up*((stage.center.y-Layout.Height*.5f)/pxPerUnit);
+            ground.localPosition = Vector3.zero;
+            if (burrowNest != null) burrowNest.localPosition = new Vector3(0f, 0.015f, NestZ);
+            Rect stage = Layout.Stage;
+            float w = Width * Cell, h = Height * Cell;
+            float arenaHalfW = Mathf.Max(w * 0.5f + FrameMargin + 0.65f, 5.65f);
+            float arenaMinZ = -h * 0.5f - FrameMargin - 0.22f;
+            float top = arenaMinZ - 0.20f;
+            float minBottom = h * 0.5f + 2.15f;
+            float sin = Mathf.Sin(cameraPitch * Mathf.Deg2Rad), cos = Mathf.Cos(cameraPitch * Mathf.Deg2Rad);
+            float minHeight = (minBottom - top) * sin + 0.26f * cos;
+            float arenaOuterW = 2f * (arenaHalfW + 0.22f);
+            float pxPerUnit = Mathf.Min(stage.width / arenaOuterW, stage.height / minHeight);
+            float fullHeight = stage.height / pxPerUnit;
+            float bottom = top + (fullHeight - 0.26f * cos) / sin;
+            float dockTuck = 18f / Mathf.Max(1f, pxPerUnit * sin);
+            RebuildArenaFrame(arenaHalfW, arenaMinZ, bottom + dockTuck);
+            gladeCamera.rect = new Rect(0, 0, 1, 1);
+            gladeCamera.aspect = Layout.Width / Layout.Height;
+            gladeCamera.orthographicSize = Layout.Height / (2f * pxPerUnit);
+            var cam = gladeCamera.transform;
+            Vector3 center = new(0f, .085f, (top + bottom) * .5f);
+            cam.position = center - cam.forward * 28f + cam.right * ((Layout.Width * .5f - stage.center.x) / pxPerUnit)
+                + cam.up * ((stage.center.y - Layout.Height * .5f) / pxPerUnit);
+            LayoutDock3D();
         }
 
         private void PrepareLevel(int index)
@@ -232,12 +380,15 @@ namespace MosaicBurrow
                     foreach(var f in board.GetComponentsInChildren<MeshFilter>(true))old.Add(f.sharedMesh);
                     foreach(var mesh in old)Destroy(mesh);
                     Destroy(tileMesh);Destroy(board.gameObject);
+                    arenaPlateMesh=arenaUndercutMesh=arenaBezelMesh=null;
+                    arenaPlateFilter=arenaUndercutFilter=arenaBezelFilter=null;
                 }
                 LevelIndex=index;CreateTray(art);initialized=true;
             }
             else foreach(var batch in batches)batch?.Reset();
             Tray=new ColorTray(Level);
             for(int i=0;i<ColorTray.Columns;i++){RaisedAt[i]=-100;ToSeat[i]=-1;MovedCard[i]=null;}
+            for(int i=0;i<ColorTray.SlotCount;i++){SeatPlacedAt[i]=-100;SeatFromLane[i]=-1;}
             HintLane=-1;messageUntil=0;tutorialDone=false;
             Progress=0;waveTime=0;nextDispatch=0;turn=0;
             ResetDeliveryPulse();ClearLossPenaltyForNewBoard();
@@ -262,6 +413,7 @@ namespace MosaicBurrow
             if(first.Path!=null)pending.Enqueue((seat,first));
             RaisedAt[lane]=Time.unscaledTime; FromDepth[lane]=depth;
             ToSeat[lane]=seat;MovedCard[lane]=card;
+            if(seat>=0 && seat<SeatPlacedAt.Length){SeatPlacedAt[seat]=Time.unscaledTime;SeatFromLane[seat]=lane;}
             HintLane=-1;messageUntil=0;tutorialDone=true;Save();
         }
         internal void TapWorkSlot(int index)
@@ -283,21 +435,68 @@ namespace MosaicBurrow
             dirty=true;
         }
 
-        private Worker Spawn(int slot,MosaicRoutes.Delivery delivery,float elapsed)
+        private Worker Spawn(int slot, MosaicRoutes.Delivery delivery, float elapsed)
         {
             char pigment = Level.Rows[delivery.Row][delivery.Column];
-            Vector3[] points = new Vector3[delivery.Path.Length + 2];
-            points[0] = GladeArt.Portal - Vector3.up * 0.14f;
-            points[1] = TunnelApproach;
-            for (int index = 0; index < delivery.Path.Length; index++)
+            float slotCol = SlotColumnFloat(slot);
+            int lastBottom = 0;
+            while (lastBottom + 1 < delivery.Path.Length && delivery.Path[lastBottom + 1].Row == Height)
+                lastBottom++;
+            int bestIdx = 0;
+            float bestDist = float.MaxValue;
+            for (int i = 0; i <= lastBottom; i++)
             {
-                var cell = delivery.Path[index];
-                points[index + 2] = board.TransformPoint(BoardCell(cell.Row, cell.Column, TraySurface));
+                float d = Mathf.Abs(delivery.Path[i].Column - slotCol);
+                if (d < bestDist) { bestDist = d; bestIdx = i; }
             }
+            int tailLen = delivery.Path.Length - bestIdx;
+            float floorY = board != null ? board.position.y + TraySurface : TraySurface;
+
+            Vector3 p0, p1, p2, p2b, p3;
+            if (Layout.Width > 0f && gladeCamera != null)
+            {
+                Rect seat = Layout.Seat(slot, Level.Seats);
+                Rect crateRect = new(seat.x + 3.5f, seat.y + 3.5f, seat.width - 7f, seat.height - 7f);
+                p0 = HudPointToWorld(crateRect.center.x, crateRect.y + crateRect.height * 0.27f, 0.260f);
+                p1 = HudPointToWorld(crateRect.center.x, crateRect.y + crateRect.height * 0.15f, 0.440f);
+                p2 = HudPointToWorld(crateRect.center.x, crateRect.y + crateRect.height * 0.02f, 0.735f);
+                p2b = HudPointToWorld(crateRect.center.x, crateRect.y - 7f, 0.260f);
+                p3 = HudPointToWorld(crateRect.center.x, crateRect.y - 22f, floorY);
+            }
+            else
+            {
+                Vector3 apron = SlotCanonicalApron(slot);
+                p0 = apron + new Vector3(0f, 0.25f, 1.55f);
+                p1 = apron + new Vector3(0f, 0.44f, 1.38f);
+                p2 = apron + new Vector3(0f, 0.73f, 1.22f);
+                p2b = apron + new Vector3(0f, 0.25f, 0.95f);
+                p3 = apron + new Vector3(0f, 0f, 0.65f);
+            }
+
+            var outPts = new List<Vector3> { p0, p1, p2, p2b, p3 };
+            if (Mathf.Abs(p3.x) < 0.85f && p3.z > NestZ - 0.25f)
+                outPts.Add(new Vector3(p3.x >= 0f ? 0.88f : -0.88f, floorY, NestZ));
+            outPts.Add(SlotCanonicalApron(slot));
+            for (int i = 0; i < tailLen; i++)
+            {
+                var cell = delivery.Path[bestIdx + i];
+                outPts.Add(board.TransformPoint(BoardCell(cell.Row, cell.Column, TraySurface)));
+            }
+
+            var inPts = new List<Vector3>(delivery.Path.Length + 2);
+            for (int i = delivery.Path.Length - 1; i >= 0; i--)
+            {
+                var cell = delivery.Path[i];
+                inPts.Add(board.TransformPoint(BoardCell(cell.Row, cell.Column, TraySurface)));
+            }
+            inPts.Add(new Vector3(0f, floorY, NestZ - 0.36f));
+            inPts.Add(new Vector3(0f, -0.20f, NestZ + 0.04f));
+
             Actor actor = CreateAnt(AntScale, pigment);
-            actor.Object.transform.position = points[0];
-            var worker=new Worker(slot,delivery,pigment,waveTime-elapsed,new Route(points),actor);
-            workers.Add(worker);return worker;
+            actor.Object.transform.position = p0;
+            var worker = new Worker(slot, delivery, pigment, waveTime - elapsed, new Route(outPts.ToArray()), new Route(inPts.ToArray()), actor);
+            workers.Add(worker);
+            return worker;
         }
 
         private void Update()
@@ -305,6 +504,7 @@ namespace MosaicBurrow
             if (!Ready) return;
             UpdateSound();
             if (Screen.width != viewportWidth || Screen.height != viewportHeight) UpdateViewport();
+            SyncDock3D();
             TickRewardedAd();
             CheckLossEnergy();
             CrazyPortal.SyncGameplay(initialized && !OverlayOpen && !NoMoves && !AdWatching);

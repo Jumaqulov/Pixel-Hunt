@@ -41,8 +41,8 @@ namespace MosaicBurrow
         private bool MoveAnt(Worker worker, float delta, bool restoring=false)
         {
             float t = (waveTime - worker.Started) * WalkSpeed;
-            float oneWay = worker.Path.Length;
-            bool loaded = t >= oneWay;
+            float outLen = worker.Outbound.Length, inLen = worker.Inbound.Length, totalLen = outLen + inLen;
+            bool loaded = t >= outLen;
             if (loaded && worker.Actor.Cargo == null)
             {
                 navigation.Collect(worker.Delivery);
@@ -50,7 +50,7 @@ namespace MosaicBurrow
                 if(!restoring)SoundBead(false);
             }
 
-            if (t >= oneWay * 2)
+            if (t >= totalLen)
             {
                 Tray.Arrive(worker.Slot);
                 delivered.Add(worker.Delivery.Row*Width+worker.Delivery.Column);
@@ -70,38 +70,60 @@ namespace MosaicBurrow
                 return true;
             }
 
-            // The same route distance drives every phase. Restoring mid-lift or mid-return
-            // produces the correct pose immediately without replaying pickup or arrival.
-            float since=(t-oneWay)/WalkSpeed;
-            float distance=loaded ? oneWay*2-t : t;
-            float scale=AntScale;
-            float emerge=Mathf.SmoothStep(.10f,1f,distance/.51f);
-            float reach=Mathf.SmoothStep(0,1,(since+.22f)/.22f)*(1-Mathf.SmoothStep(0,1,since/.22f));
-            float pivot=Mathf.SmoothStep(0,1,since/.25f);
-            Vector3 position=worker.Path.Sample(distance);
-            Vector3 outward=worker.Path.Sample(Mathf.Min(oneWay,distance+.09f))
-                           -worker.Path.Sample(Mathf.Max(0,distance-.09f));
-            outward.y=0;
-            if(outward.sqrMagnitude<.000001f)outward=Vector3.forward;
-            outward.Normalize();
-            Vector3 target=board.TransformPoint(BoardCell(worker.Delivery.Row,worker.Delivery.Column,TraySurface));
-            Vector3 look=Vector3.ProjectOnPlane(target-worker.Path.Sample(oneWay),Vector3.up).normalized;
-            var facing=Quaternion.Slerp(Quaternion.LookRotation(look),
-                Quaternion.LookRotation(loaded ? -outward : outward),
-                loaded ? pivot : 1-reach);
+            float since = (t - outLen) / WalkSpeed;
+            float scale = AntScale;
+            float reach = Mathf.SmoothStep(0, 1, (since + .22f) / .22f) * (1 - Mathf.SmoothStep(0, 1, since / .22f));
+            float pivot = Mathf.SmoothStep(0, 1, since / .25f);
+            Vector3 target = board.TransformPoint(BoardCell(worker.Delivery.Row, worker.Delivery.Column, TraySurface));
+            Vector3 pickEnd = worker.Outbound.Sample(outLen);
+            Vector3 look = Vector3.ProjectOnPlane(target - pickEnd, Vector3.up).normalized;
+            if (look.sqrMagnitude < .000001f) look = Vector3.back;
 
-            // Keep incoming and returning ants to opposite halves of the same walkable lane.
-            float nearNest=1-Mathf.SmoothStep(0,1,distance/1.25f);
-            float lane=Mathf.Lerp(Mathf.Min(Cell*.34f,scale*.30f),scale*.57f,nearNest)*emerge*(1-reach);
-            position+=Vector3.Cross(Vector3.up,outward)*lane*(1-2*pivot);
-            position+=look*reach*Mathf.Max(0,Cell*.68f-scale*.28f);
-            Transform actor=worker.Actor.Object.transform;
-            actor.position=DisplayPosition(position);
-            actor.localScale=Vector3.one*(scale*emerge);
-            actor.rotation=facing;
-            worker.Actor.Pose.localRotation=ReducedMotion ? Quaternion.identity :
-                Quaternion.Euler(22*reach-9*Mathf.Sin(pivot*Mathf.PI),0,0);
-            worker.Actor.Pose.localPosition=ReducedMotion ? Vector3.zero : Vector3.down*(.045f*reach);
+            Vector3 position, travelDir;
+            float emerge, hatchPinch, pitchOffset;
+            if (!loaded)
+            {
+                float d = t;
+                position = worker.Outbound.Sample(d);
+                travelDir = worker.Outbound.Sample(Mathf.Min(outLen, d + .08f))
+                          - worker.Outbound.Sample(Mathf.Max(0, d - .08f));
+                emerge = Mathf.Lerp(.76f, 1f, Mathf.SmoothStep(0f, 1f, d / .45f));
+                hatchPinch = Mathf.SmoothStep(0f, 1f, (d - .35f) / .45f);
+                float climb = d < .56f ? Mathf.Sin((d / .56f) * Mathf.PI) : 0f;
+                pitchOffset = -24f * climb;
+            }
+            else
+            {
+                float inDist = t - outLen;
+                float remain = inLen - inDist;
+                position = worker.Inbound.Sample(inDist);
+                travelDir = worker.Inbound.Sample(Mathf.Min(inLen, inDist + .08f))
+                          - worker.Inbound.Sample(Mathf.Max(0, inDist - .08f));
+                emerge = Mathf.SmoothStep(.18f, 1f, remain / .42f);
+                hatchPinch = Mathf.SmoothStep(0f, 1f, (remain - .25f) / .45f);
+                float dive = remain < .45f ? 1f - remain / .45f : 0f;
+                pitchOffset = 20f * dive;
+            }
+
+            travelDir.y = 0;
+            if (travelDir.sqrMagnitude < .000001f) travelDir = loaded ? Vector3.forward : Vector3.back;
+            travelDir.Normalize();
+            var facing = Quaternion.Slerp(Quaternion.LookRotation(look),
+                Quaternion.LookRotation(travelDir), loaded ? pivot : 1f - reach);
+
+            // Offset outbound and returning ants laterally on shared lanes while centering strictly at holes.
+            float nearHole = 1f - hatchPinch;
+            float lane = Mathf.Lerp(Mathf.Min(Cell * .34f, scale * .30f), scale * .48f, nearHole) * hatchPinch * emerge * (1f - reach);
+            Vector3 latDir = loaded ? -travelDir : travelDir;
+            position += Vector3.Cross(Vector3.up, latDir) * lane * (1f - 2f * pivot);
+            position += look * reach * Mathf.Max(0f, Cell * .68f - scale * .28f);
+            Transform actor = worker.Actor.Object.transform;
+            actor.position = position;
+            actor.localScale = Vector3.one * (scale * emerge);
+            actor.rotation = facing;
+            worker.Actor.Pose.localRotation = ReducedMotion ? Quaternion.identity :
+                Quaternion.Euler(pitchOffset + 22f * reach - 9f * Mathf.Sin(pivot * Mathf.PI), 0f, 0f);
+            worker.Actor.Pose.localPosition = ReducedMotion ? Vector3.zero : Vector3.down * (.045f * reach);
 
             if(loaded)
             {
@@ -233,12 +255,13 @@ namespace MosaicBurrow
 
         private void Pop(Material paintColor)
         {
+            Vector3 origin = new(0f, 0.16f, NestZ);
             for (int index = 0; index < 6; index++)
             {
                 float angle = (index+.5f)*Mathf.PI/3f;
-                Vector3 velocity = new(Mathf.Cos(angle)*1.7f,1.35f,Mathf.Sin(angle)*.92f);
+                Vector3 velocity = new(Mathf.Cos(angle)*1.4f,1.2f,Mathf.Sin(angle)*.82f);
                 GameObject fleck = GladeArt.Shape("Ceramic dust", transform, sparkMesh, index%3==0 ? antPaint[6] : index%3==1 ? antPaint[7] : paintColor,
-                    DisplayPosition(GladeArt.Portal) + Vector3.up * .18f + velocity*.18f, Vector3.one, false);
+                    origin + Vector3.up * .12f + velocity*.14f, Vector3.one, false);
                 fleck.transform.rotation=Quaternion.Euler(0,45,0);
                 particles.Add(new Particle(fleck, velocity));
             }
@@ -276,12 +299,12 @@ namespace MosaicBurrow
             internal readonly MosaicRoutes.Delivery Delivery;
             internal readonly char Pigment;
             internal readonly float Started;
-            internal readonly Route Path;
+            internal readonly Route Outbound, Inbound;
             internal readonly Actor Actor;
             internal Vector3 PickupPosition;
             internal Quaternion PickupRotation;
-            internal Worker(int slot, MosaicRoutes.Delivery delivery, char pigment, float started, Route path, Actor actor) =>
-                (Slot, Delivery, Pigment, Started, Path, Actor) = (slot, delivery, pigment, started, path, actor);
+            internal Worker(int slot, MosaicRoutes.Delivery delivery, char pigment, float started, Route outbound, Route inbound, Actor actor) =>
+                (Slot, Delivery, Pigment, Started, Outbound, Inbound, Actor) = (slot, delivery, pigment, started, outbound, inbound, actor);
         }
 
         private sealed class Particle

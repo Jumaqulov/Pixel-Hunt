@@ -145,8 +145,8 @@ namespace MosaicBurrow
                 game.DrawHighlights();
                 Header(l);
                 bool stuck=game.NoMoves;
-                Seats(l,!stuck);
                 Supply(l,!stuck);
+                Seats(l,!stuck);
                 Tools(l,!stuck);
                 if(stuck && !confirming)Retry(l.Stage);
                 if(confirming)RestartDialog(l);
@@ -179,11 +179,11 @@ namespace MosaicBurrow
             // Compact 2-tier Metallic-Gold & Slate-Navy Level + Progress Badge optically centered between Pause & Energy.
             float pulse=Mathf.Clamp01(game.DeliveryPulse);
             float cx=Mathf.Round((pause.xMax+ep.x)*.5f);
-            Rect plaque=new(cx-74,y+4,148,44);
+            Rect plaque=new(cx-74,y+2,148,48);
             if(Event.current.type==EventType.Repaint && hudPlaque!=null)
                 GUI.DrawTexture(plaque,hudPlaque,ScaleMode.StretchToFill);
 
-            Rect tag=new(plaque.x+36f,plaque.y+2.5f,76f,15.5f);
+            Rect tag=new(plaque.x+38f,plaque.y+1.75f,72f,15f);
             if(game.SaveFailed)
             {
                 Box(Inset(tag,1f,1f),Red,6.5f);
@@ -194,7 +194,7 @@ namespace MosaicBurrow
                 StrokedLabel(tag,Words.Level(game.LevelIndex+1),12,Color.white,Deep);
             }
 
-            Rect track=new(plaque.x+8.5f,plaque.y+21.5f,131f,14f);
+            Rect track=new(plaque.x+8.5f,plaque.y+27f,131f,13f);
             if(Event.current.type==EventType.Repaint && shownProgress>0.0001f)
             {
                 float rawW=track.width*shownProgress;
@@ -203,41 +203,42 @@ namespace MosaicBurrow
                 GUI.BeginGroup(new Rect(track.x,track.y,clipW,track.height));
                 try
                 {
-                    Box(new(0,0,pillW,14f),Hex("#B85D04"),7f);
-                    Box(new(0,0,pillW,12.2f),Color.Lerp(Hex("#F6AD14"),Hex("#FFD330"),.35f+.65f*pulse),6.1f);
-                    Box(new(.8f,.7f,pillW-1.6f,6.4f),Color.Lerp(Hex("#FFD43B"),Hex("#FFEC7A"),pulse),3.2f);
-                    Box(new(3.2f,1.4f,Mathf.Max(4f,pillW-6.4f),2.6f),new Color(1f,.99f,.86f,.80f),1.3f);
+                    Box(new(0,0,pillW,13f),Hex("#B85D04"),6.5f);
+                    Box(new(0,0,pillW,11.3f),Color.Lerp(Hex("#F6AD14"),Hex("#FFD330"),.35f+.65f*pulse),5.65f);
+                    Box(new(.8f,.7f,pillW-1.6f,5.9f),Color.Lerp(Hex("#FFD43B"),Hex("#FFEC7A"),pulse),2.95f);
+                    Box(new(3.2f,1.3f,Mathf.Max(4f,pillW-6.4f),2.4f),new Color(1f,.99f,.86f,.80f),1.2f);
                 }
                 finally { GUI.EndGroup(); }
             }
-            StrokedLabel(new(plaque.x+12f,plaque.y+19.5f-pulse*.6f,124f,18f),game.Progress+"/"+game.Total,13,Color.white,Hex("#061539"));
+            StrokedLabel(new(plaque.x+12f,plaque.y+24.5f-pulse*.5f,124f,18f),game.Progress+"/"+game.Total,13,Color.white,Hex("#061539"));
         }
 
         private void Seats(BurrowLayout l,bool interactive)
         {
             int seats=game.Level.Seats;
-            Rect first=l.Seat(0,seats),last=l.Seat(seats-1,seats);
-            Rect rail=Rect.MinMaxRect(first.x-6,first.y-5,last.xMax+6,last.yMax+5);
-            Box(new(rail.x,rail.y+4,rail.width,rail.height),new Color(.02f,.08f,.26f,.55f),14);
-            Box(rail,DockRim,14);
-            Box(new(rail.x+1.5f,rail.y+2.5f,rail.width-3f,rail.height-2.5f),Hex("#173059"),12.5f);
-            Box(Inset(rail,1.8f,2f),DockBlue,12);
             for(int i=0;i<seats;i++)
             {
-                Rect hit=l.Seat(i,seats),r=Inset(hit,2.5f,2.5f);
-                Box(r,Rim,10);
-                Box(Inset(r,1.4f,1.4f),SlotWell,8.6f);
+                Rect hit=l.Seat(i,seats),dst=Inset(hit,2.5f,2.5f);
                 var slot=game.Tray.Slots[i];
-                if(slot!=null)
+                if(slot==null)continue;
+                if(!game.SeatSettled(i))
                 {
-                    float t=1;
-                    for(int j=0;j<game.Level.Columns;j++)
-                        if(game.ToSeat[j]==i)t=Mathf.Min(t,Flight(j));
-                    float inset=(1-t)*.10f-.018f*Mathf.Sin(t*Mathf.PI);
-                    r=Inset(r,r.width*inset,r.height*inset);
-                    r.y+=3*(1-t);
+                    Rect r=dst;
+                    float t=SeatFlight(i);
+                    if(game.SeatFromLane[i]>=0)
+                    {
+                        Rect srcHit=l.Supply(game.SeatFromLane[i],0,game.Level.Columns);
+                        float sw=Mathf.Min(srcHit.width-5f,srcHit.height*1.12f),sh=srcHit.height-4f;
+                        Rect src=new(srcHit.center.x-sw*.5f,srcHit.center.y-sh*.5f,sw,sh);
+                        r=new(Mathf.Lerp(src.x,dst.x,t),Mathf.Lerp(src.y,dst.y,t)-6f*Mathf.Sin(t*Mathf.PI),
+                            Mathf.Lerp(src.width,dst.width,t),Mathf.Lerp(src.height,dst.height,t));
+                    }
                     Face state=game.SlotWorking(slot)?Face.Working:Face.Waiting;
                     Piece(Inset(r,1f,1f),hit,slot.Pigment,slot.Left,state,false);
+                }
+                else
+                {
+                    DrawCrateNumber(Inset(dst,1f,1f),slot.Left);
                 }
             }
         }
@@ -260,44 +261,59 @@ namespace MosaicBurrow
         {
             int cols=game.Level.Columns;
             bool full=game.Tray.FreeSlot<0;
-            for(int col=0;col<cols;col++)
+            Rect well=l.SupplyWell(cols);
+            Box(new(well.x,well.y+3f,well.width,well.height),new Color(.02f,.07f,.20f,.42f),12f);
+            Box(well,new Color(.24f,.38f,.58f,.70f),12f);
+            Box(Inset(well,1.5f,1.5f),new Color(.08f,.16f,.30f,.82f),10.5f);
+            Rect clip=Inset(well,2f,2f);
+            GUI.BeginGroup(clip);
+            try
             {
-                for(int row=l.Rows-1;row>=0;row--)
+                for(int col=0;col<cols;col++)
                 {
-                    var card=game.Tray.Peek(col,row);
-                    if(card==null)continue;
-                    Rect hit=l.Supply(col,row,cols);
-                    float sideW=Mathf.Min(hit.width-5f,hit.height*1.12f);
-                    float sideH=hit.height-4f;
-                    Rect r=new(hit.center.x-sideW*.5f,hit.center.y-sideH*.5f,sideW,sideH);
-                    int id=col*ColorTray.VisibleRows+row;
                     float t=Flight(col);
-                    if(t<1 && row>=game.FromDepth[col])r=Inset(r,1-t,2*(1-t));
-                    bool ok=game.Usable(col,row),show=game.HintOn(col,row);
-                    float age=(game.HudTime-rejectedAt)/.23f;
-                    if(rejected==id && age>=0 && age<1)
+                    for(int row=l.Rows-1;row>=0;row--)
                     {
-                        if(!game.ReducedMotion)r.x+=1.7f*(1-age)*Mathf.Sin(age*Mathf.PI*4);
-                        Box(Inset(r,-1.5f,-1.5f),full?GoldEdge:Red,9);
-                    }
-                    if(show)
-                    {
-                        Highlight(hit);
-                        r=Inset(r,1.4f,1.4f);
-                    }
-                    var face=game.QueueBlocked(col,row)?Face.Queued:full?Face.Full:ok?Face.Available:Face.Closed;
-                    Rect cap=Piece(r,hit,card.Pigment,card.Size,face,interactive);
-                    if(show && !ok)Step(cap,2);
-                    else if(show)Badge(new(cap.center.x-6,cap.y-4,12,12),3);
-                    var e=Event.current;
-                    if(interactive && !game.OverlayOpen && e.type==EventType.MouseDown && e.button==0 &&
-                        Input.touchCount<=1 && hit.Contains(e.mousePosition))
-                    {
-                        pressedCard=card;pressedColumn=col;pressedRow=row;
-                        e.Use();
+                        var card=game.Tray.Peek(col,row);
+                        if(card==null)continue;
+                        Rect hitWorld=l.Supply(col,row,cols);
+                        if(t<1f && row>=game.FromDepth[col])
+                            hitWorld.y+=(1f-t)*l.RowHeight;
+                        Rect hit=new(hitWorld.x-clip.x,hitWorld.y-clip.y,hitWorld.width,hitWorld.height);
+                        if(hit.yMax<=0f || hit.y>=clip.height)continue;
+                        float sideW=Mathf.Min(hit.width-5f,hit.height*1.12f);
+                        float sideH=hit.height-4f;
+                        Rect r=new(hit.center.x-sideW*.5f,hit.center.y-sideH*.5f,sideW,sideH);
+                        int id=col*ColorTray.VisibleRows+row;
+                        bool ok=game.Usable(col,row),show=game.HintOn(col,row);
+                        float age=(game.HudTime-rejectedAt)/.23f;
+                        if(rejected==id && age>=0 && age<1)
+                        {
+                            if(!game.ReducedMotion)r.x+=1.7f*(1-age)*Mathf.Sin(age*Mathf.PI*4);
+                            Box(Inset(r,-1.5f,-1.5f),full?GoldEdge:Red,9);
+                        }
+                        if(show)
+                        {
+                            Highlight(hit);
+                            r=Inset(r,1.4f,1.4f);
+                        }
+                        var face=game.QueueBlocked(col,row)?Face.Queued:full?Face.Full:ok?Face.Available:Face.Closed;
+                        Rect cap=Piece(r,hit,card.Pigment,card.Size,face,interactive);
+                        if(show && !ok)Step(cap,2);
+                        else if(show)Badge(new(cap.center.x-6,cap.y-4,12,12),3);
+                        var e=Event.current;
+                        if(interactive && !game.OverlayOpen && e.type==EventType.MouseDown && e.button==0 &&
+                            Input.touchCount<=1 && e.mousePosition.x>=0f && e.mousePosition.x<clip.width &&
+                            e.mousePosition.y>=0f && e.mousePosition.y<clip.height && hit.Contains(e.mousePosition))
+                        {
+                            pressedCard=card;pressedColumn=col;pressedRow=row;
+                            e.Use();
+                        }
                     }
                 }
             }
+            finally { GUI.EndGroup(); }
+            Box(new(clip.x,well.yMax-10f,clip.width,8.5f),new Color(.04f,.10f,.22f,.42f),6f);
         }
 
         private void Tools(BurrowLayout l,bool interactive)
@@ -376,7 +392,8 @@ namespace MosaicBurrow
             return MenuKeys.Button(r);
         }
 
-        private float Flight(int col)=>game.ReducedMotion?1:Mathf.SmoothStep(0,1,Mathf.Clamp01((game.HudTime-game.RaisedAt[col])/.20f));
+        private float Flight(int col)=>game.ReducedMotion?1:Mathf.SmoothStep(0,1,Mathf.Clamp01((game.HudTime-game.RaisedAt[col])/.26f));
+        private float SeatFlight(int seat)=>game.ReducedMotion?1:Mathf.SmoothStep(0,1,Mathf.Clamp01((game.HudTime-game.SeatPlacedAt[seat])/.22f));
 
         private Rect Piece(Rect r,Rect hit,int pigment,int count,Face face,bool interactive)
         {
@@ -390,15 +407,21 @@ namespace MosaicBurrow
             if(paints[pigment]!=null)GUI.DrawTexture(r,paints[pigment],ScaleMode.StretchToFill);
             else Box(r,pigments[pigment],8);
             GUI.color=prevCol;
+            DrawCrateNumber(r,count);
+            return r;
+        }
+
+        private void DrawCrateNumber(Rect r,int count)
+        {
+            if(Event.current.type!=EventType.Repaint)return;
             float center=r.center.x;
-            float h=Mathf.Min(r.height*.56f,r.width*.46f),w=h*1.48f;
+            float h=Mathf.Min(r.height*.50f,r.width*.43f),w=h*1.48f;
             if(count>=0 && count<50)
             {
-                Rect dest=new(center-w*.5f,r.center.y-h*.52f,w,h);
+                Rect dest=new(center-w*.5f,r.center.y-h*.34f,w,h);
                 GUI.DrawTextureWithTexCoords(dest,numbers,new Rect((count%10)*.1f,1-((count/10)+1)*.2f,.1f,.2f));
             }
-            else StrokedLabel(new(center-r.width*.24f,r.y,r.width*.48f,r.height),count.ToString(),20,Color.white,Ink);
-            return r;
+            else StrokedLabel(new(center-r.width*.24f,r.y+r.height*.14f,r.width*.48f,r.height*.86f),count.ToString(),20,Color.white,Ink);
         }
 
         internal static void DrawMark(Rect r,int pigment)
