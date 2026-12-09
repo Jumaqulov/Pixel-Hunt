@@ -79,12 +79,18 @@ namespace MosaicBurrow
         internal static string PictureName(int index)
         {
             string name=LevelCatalog.All[index].Name;
-            if(Language!=Russian)return name; // Preserve the original titles in Uzbek and English.
             return name switch {
-                "Candy Heart"=>"Сладкое сердце", "Sunny Daisy"=>"Солнечная ромашка",
-                "Moon Cat"=>"Лунный кот", "Coral Fish"=>"Коралловая рыбка",
-                "Star Rocket"=>"Звёздная ракета", "Berry Swirl"=>"Ягодное мороженое",
-                "Ruby Cap"=>"Рубиновый гриб", _=>name
+                "Juicy Watermelon"=>Pick("Shirin tarvuz",name,"Сочный арбуз"),
+                "Sweet Strawberry"=>Pick("Yorqin qulupnay",name,"Сладкая клубника"),
+                "Berry Kitty"=>Pick("Qulupnayli mushuk",name,"Ягодный котёнок"),
+                "Happy Corgi"=>Pick("Quvnoq korgi",name,"Весёлый корги"),
+                "Rainbow Husky"=>Pick("Kamalak xaski",name,"Радужный хаски"),
+                "Bamboo Panda"=>Pick("Bambukli panda",name,"Панда с бамбуком"),
+                "Sunny Duckling"=>Pick("Quyoshli o‘rdakcha",name,"Солнечный утёнок"),
+                "Cozy Red Fox"=>Pick("Ziyrak tulkicha",name,"Рыжий лисёнок"),
+                "Ice Cream Bunny"=>Pick("Muzqaymoqli quyon",name,"Зайка с мороженым"),
+                "Tropical Parrot"=>Pick("Tropik to‘tiqush",name,"Тропический попугай"),
+                _=>name
             };
         }
 
@@ -156,5 +162,12 @@ namespace MosaicBurrow
         internal static string Blocked => Pick("Bu rangga ochiq yo‘l yo‘q. Boshqa rangni tanlang.", "No path to this color. Choose another.", "К этому цвету нет пути. Выберите другой.");
         internal static string Returned => Pick("Qolgan piksellar kartaga qaytarildi.", "The remaining pixels are back on the card.", "Остаток вернулся на карту.");
         internal static string RestoreFailed => Pick("Saqlov tiklanmadi. Rasm boshidan ochildi.", "Could not restore the save. Picture restarted.", "Не удалось загрузить игру. Рисунок начат заново.");
+        internal static string EnergyTitle => Pick("Energiya", "Energy", "Энергия");
+        internal static string OutOfEnergyTitle => Pick("Energiya tugadi", "Out of energy", "Нет энергии");
+        internal static string EnergyRule => Pick("Har yutqazganda 1 energiya ketadi.", "You lose 1 energy on each loss.", "При каждом проигрыше тратится 1 энергия.");
+        internal static string WatchAdPrompt => Pick("Reklama ko‘rib +1 energiya oling!", "Watch a short ad to get +1 energy!", "Посмотрите рекламу и получите +1 энергию!");
+        internal static string WatchAdBtn => Pick("Reklama · +1", "Watch Ad · +1", "Реклама · +1");
+        internal static string AdPlaying => Pick("Reklama ko‘rsatilmoqda…", "Watching ad…", "Идёт реклама…");
+        internal static string EnergyReady => Pick("O‘ynash uchun energiya yetarli!", "You have energy ready to play!", "Энергии достаточно для игры!");
     }
 }

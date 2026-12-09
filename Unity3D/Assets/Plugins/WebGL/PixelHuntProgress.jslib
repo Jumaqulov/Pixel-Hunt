@@ -28,5 +28,18 @@ mergeInto(LibraryManager.library, {
             // Blocked storage or a quota failure leaves the previous checkpoint intact.
             return 0;
         }
+    },
+    PixelHunt_TryCustomRewardedAd: function (goNamePtr) {
+        try {
+            if (typeof window.pixelHuntRewardedAd === 'function') {
+                var goName = UTF8ToString(goNamePtr);
+                window.pixelHuntRewardedAd(
+                    function () { if (typeof SendMessage === 'function') SendMessage(goName, 'OnExternalAdRewarded'); },
+                    function () { if (typeof SendMessage === 'function') SendMessage(goName, 'OnExternalAdFailed'); }
+                );
+                return 1;
+            }
+        } catch (_) {}
+        return 0;
     }
 });

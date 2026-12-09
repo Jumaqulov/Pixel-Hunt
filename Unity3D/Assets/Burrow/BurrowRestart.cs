@@ -7,7 +7,7 @@ namespace MosaicBurrow
         // Keep the parent visible in state while a child dialog is on top.
         // Closing an album, settings or confirmation then reveals its exact caller.
         private enum Page { Home, Board, Pause }
-        private enum Dialog { None, Album, Settings, Restart }
+        private enum Dialog { None, Album, Settings, Restart, Energy }
         private Page page = Page.Home;
         private Dialog dialog;
         internal bool HasStarted { get; private set; }
@@ -16,7 +16,8 @@ namespace MosaicBurrow
         internal bool SettingsOpen => dialog == Dialog.Settings;
         internal bool RestartOpen => dialog == Dialog.Restart;
         internal bool CollectionOpen => dialog == Dialog.Album;
-        internal bool OverlayOpen => page != Page.Board || dialog != Dialog.None || Cleared;
+        internal bool EnergyOpen => dialog == Dialog.Energy;
+        internal bool OverlayOpen => page != Page.Board || dialog != Dialog.None || Cleared || AdWatching;
         internal int HomeLevel => Cleared && NextMissing >= 0 ? NextMissing : LevelIndex;
 
         private float? pausedAt;
@@ -62,6 +63,11 @@ namespace MosaicBurrow
         internal void PlayFromHome()
         {
             if (!HomeOpen || dialog != Dialog.None) return;
+            if (OutOfEnergy)
+            {
+                OpenEnergy();
+                return;
+            }
             if (Cleared)
             {
                 StartPicture(HomeLevel);
@@ -89,7 +95,42 @@ namespace MosaicBurrow
 
         internal void ResumePlay()
         {
-            if (PauseOpen && dialog == Dialog.None) EnterBoard();
+            if (!PauseOpen || dialog != Dialog.None) return;
+            if (NoMoves && OutOfEnergy)
+            {
+                OpenEnergy();
+                return;
+            }
+            EnterBoard();
+        }
+
+        internal void OpenEnergy()
+        {
+            if (!AdWatching && dialog == Dialog.None)
+            {
+                dialog = Dialog.Energy;
+                SyncPause();
+            }
+        }
+
+        internal void CloseEnergy()
+        {
+            if (EnergyOpen && !AdWatching)
+            {
+                dialog = Dialog.None;
+                SyncPause();
+            }
+        }
+
+        internal void RestartAfterLoss()
+        {
+            if (OutOfEnergy)
+            {
+                OpenEnergy();
+                return;
+            }
+            EnterBoard();
+            ResetBoard();
         }
 
         internal void OpenSettings()
@@ -137,6 +178,11 @@ namespace MosaicBurrow
             dialog = Dialog.None;
             if (restart)
             {
+                if (OutOfEnergy)
+                {
+                    OpenEnergy();
+                    return;
+                }
                 EnterBoard();
                 ResetBoard();
                 return;

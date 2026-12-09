@@ -10,6 +10,7 @@ namespace MosaicBurrow
     {
         private const string CampaignKey = "pixelhunt.progress.v1";
         private const string SettingsKey = "pixelhunt.settings.v1";
+        private const string EnergyKey = "pixelhunt.energy.v1";
 
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] private static extern string PixelHunt_ReadProgress(string key);
@@ -20,6 +21,8 @@ namespace MosaicBurrow
         internal static bool Write(string json) => WriteValue(CampaignKey, json);
         internal static string ReadSettings() => ReadValue(SettingsKey);
         internal static bool WriteSettings(string json) => WriteValue(SettingsKey, json);
+        internal static string ReadEnergy() => ReadValue(EnergyKey);
+        internal static bool WriteEnergy(string json) => WriteValue(EnergyKey, json);
 
         internal static string ReadValue(string key)
         {

@@ -26,18 +26,13 @@ namespace MosaicBurrow
             public int[] path;
         }
 
-        // Keep the original storage key so upgrades can find the last atomic checkpoint.
-        private const int SaveVersion=2, OldBerry=3, Berry=5;
-        private const float OldWalkSpeed=1.55f;
+        private const int SaveVersion=3;
         private readonly HashSet<int> delivered=new();
         private int collectedMask;
-        private bool berryUnlockedEarly;
         private bool dirty, tutorialDone;
         private float nextCheckpoint;
         internal bool SaveFailed { get; private set; }
         internal bool Collected(int index) => (collectedMask & (1<<index))!=0;
-        // A returning player may have Berry before either new postcard. Finish the
-        // current picture first, then offer the earliest missing one.
         internal int NextMissing {
             get {
                 for(int i=0;i<LevelCatalog.All.Length;i++)if(!Collected(i))return i;
@@ -45,45 +40,26 @@ namespace MosaicBurrow
             }
         }
         private int Frontier => NextMissing<0 ? LevelCatalog.All.Length-1 : NextMissing;
-        private int Unlocked => berryUnlockedEarly ? Math.Max(Berry,Frontier) : Frontier;
+        private int Unlocked => Frontier;
 
-        // The only optional gap in the campaign is the pair of pictures inserted
-        // before Berry. An unlocked Berry never awards those postcards.
         private void ReadAlbum(Snapshot state)
         {
             int mask=state.collection;
-            int withoutBerry=mask & ~(1<<Berry);
-            bool earlyBerry=(mask & (1<<Berry))!=0 && withoutBerry>=(1<<OldBerry)-1 &&
-                withoutBerry<(1<<Berry) && (withoutBerry & (withoutBerry+1))==0;
-            if(mask<0 || mask>=(1<<LevelCatalog.All.Length) || ((mask & (mask+1))!=0 && !earlyBerry))
+            if(mask<0 || mask>=(1<<LevelCatalog.All.Length) || (mask & (mask+1))!=0)
                 throw new ArgumentException("Album");
             collectedMask=mask;
-            berryUnlockedEarly=state.unlocked==Berry && Frontier>=OldBerry && Frontier<Berry;
-            if(state.unlocked!=Unlocked || (earlyBerry && state.unlocked<Berry) || state.level<0 ||
-                (state.level>Frontier && !(berryUnlockedEarly && state.level==Berry)))
+            if(state.unlocked!=Unlocked || state.level<0 || state.level>Frontier)
                 throw new ArgumentException("Level");
-        }
-
-        private static void UpgradeV1(Snapshot state)
-        {
-            int mask=state.collection;
-            if(mask<0 || mask>=(1<<(OldBerry+1)) || (mask & (mask+1))!=0 ||
-                state.level<0 || state.level>state.unlocked || state.unlocked>OldBerry)
-                throw new ArgumentException("Legacy checkpoint");
-            if(state.level==OldBerry)state.level=Berry;
-            if(state.unlocked==OldBerry)state.unlocked=Berry;
-            if((mask & (1<<OldBerry))!=0)
-                state.collection=(mask & ~(1<<OldBerry)) | (1<<Berry);
-            state.version=SaveVersion;
         }
 
         // Switching pictures is safe only from a completed board. Viewing an
         // existing postcard during a round must never replace that round's save.
         internal bool CanStartPicture(int index) =>
-            Cleared && index>=0 && (index<=Frontier || (berryUnlockedEarly && index==Berry));
+            Cleared && index>=0 && index<=Frontier;
         internal void StartPicture(int index)
         {
             if(!CanStartPicture(index))return;
+            if(OutOfEnergy){OpenEnergy();return;}
             PrepareLevel(index);
             EnterBoard();
             Save();
@@ -134,20 +110,15 @@ namespace MosaicBurrow
             try {
                 if(string.IsNullOrEmpty(json)){PrepareLevel(0);return;}
                 var state=JsonUtility.FromJson<Snapshot>(json);
-                bool upgrading=state!=null && state.version==1;
-                if(upgrading)UpgradeV1(state);
+                if(state!=null && state.version>0 && state.version<SaveVersion){
+                    collectedMask=0;HasStarted=false;PrepareLevel(0);ProgressStore.Write("");return;
+                }
                 if(state==null || state.version!=SaveVersion)throw new ArgumentException("Save version");
-                // In the six-picture catalogue a full album still reported Berry
-                // as the last unlocked picture. Keep the current board on replay.
-                bool extend=state.collection==(1<<(Berry+1))-1 && state.unlocked==Berry &&
-                    state.level<=Berry && LevelCatalog.All.Length>Berry+1;
-                if(extend)state.unlocked=Berry+1;
                 ReadAlbum(state);
                 PrepareLevel(state.level);
-                Fast=state.fast; // Legacy preference only.
-                Restore(state,upgrading && state.level==Berry ? OldWalkSpeed : WalkSpeed);
+                Fast=state.fast;
+                Restore(state,WalkSpeed);
                 HasStarted=true;
-                if(upgrading || extend)Save();
             } catch(Exception error) {
                 Debug.LogWarning("Invalid PixelHunt checkpoint: "+error.Message);
                 PrepareLevel(Frontier);
@@ -165,12 +136,14 @@ namespace MosaicBurrow
                 throw new ArgumentException("Dispatch");
             turn=state.turn;nextDispatch=Mathf.Clamp(state.nextLaunch,0,DispatchInterval);
             tutorialDone=state.tutorialDone;
+            int cellCount=Width*Height;
             var boardCopy=(int[,])tileColors.Clone();
             var remaining=new int[CrewNames.Length];
-            foreach(int p in tileColors)remaining[p]++;
+            foreach(int p in tileColors)if(p>=0)remaining[p]++;
             foreach(int id in state.delivered){
-                if(id<0 || id>=Total || !delivered.Add(id))throw new ArgumentException("Duplicate arrival");
+                if(id<0 || id>=cellCount || !delivered.Add(id))throw new ArgumentException("Duplicate arrival");
                 int row=id/Width,col=id%Width,color=tileColors[row,col];
+                if(color<0)throw new ArgumentException("Empty cell");
                 remaining[color]--;boardCopy[row,col]=-1;batches[color].Take(beadIds[row,col]);
             }
             foreach(var card in state.cards)remaining[card.pigment]-=card.size;
@@ -179,7 +152,8 @@ namespace MosaicBurrow
             if(Cleared && !Collected(LevelIndex))throw new ArgumentException("Missing postcard");
             var targets=new HashSet<int>();
             foreach(var t in state.trips){
-                if(t.target<0 || t.target>=Total || delivered.Contains(t.target) || !targets.Add(t.target) ||
+                if(t.target<0 || t.target>=cellCount || tileColors[t.target/Width,t.target%Width]<0 ||
+                    delivered.Contains(t.target) || !targets.Add(t.target) ||
                     t.seat<0 || t.seat>=Tray.Slots.Length || (t.carrying && t.queued))
                     throw new ArgumentException("Trip");
                 var slot=Tray.Slots[t.seat];

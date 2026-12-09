@@ -92,7 +92,7 @@ namespace MosaicBurrow
         public int Progress { get; private set; }
         public bool Ready => antPrefab != null;
         public bool Cleared => Progress == Total;
-        public int Total => Width * Height;
+        public int Total => Level.ActiveCount;
         internal BurrowLayout Layout { get; private set; }
 
         public void Configure(GameObject model, AnimationClip clip, Shader shader)
@@ -113,9 +113,9 @@ namespace MosaicBurrow
             art.SetLighting(transform);
             ground=GladeArt.Node("Maple and burrow",transform,Vector3.zero).transform;
             art.CreateEnvironment(ground);
-            trim=art.Material("Enamel aqua","#82D9F2",.45f);
-            inset=art.Material("Rail shadow","#589CAD",.23f);
-            bed=art.Material("Warm bead well","#F4D6AA",.16f);
+            trim=art.Material("Cobalt bezel","#FFFFFF",.42f);
+            inset=art.Material("Navy shadow","#123A8A",.25f);
+            bed=art.Material("Soft ivory well","#F4F8FF",.14f);
             art.ConfigureTray(trim,inset,bed);
             var glaze=GladeArt.Enamel();
             for(int c=0;c<CrewNames.Length;c++)
@@ -138,6 +138,7 @@ namespace MosaicBurrow
 
             Words.Load();
             LoadCampaign();
+            LoadEnergy();
             LoadSettings();
             SetupSound();
             Input.simulateMouseWithTouches = true;
@@ -156,10 +157,12 @@ namespace MosaicBurrow
             float w = Width*Cell, h = Height*Cell;
             beadIds=new int[Height,Width];tileColors=new int[Height,Width];
             navigation=new MosaicRoutes(Width,Height,CrewNames.Length);
-            float extra=2*(FrameMargin-.36f);
-            art.Box("Bead well",board,new(0,.016f,0),new(w+.11f,.068f,h+.11f),.024f,bed,false);
-            GladeArt.Shape("Frame undercut",board,GladeArt.FrameRail(w+extra,h+extra,.117f,.064f),inset,new(0,.055f,0),Vector3.one);
-            GladeArt.Shape("Curved enamel frame",board,GladeArt.FrameRail(w+extra,h+extra,.105f,.075f),trim,new(0,.11f,0),Vector3.one);
+            float arenaHalfW=Mathf.Max(w*0.5f+FrameMargin+1.05f,6.35f);
+            float arenaMinZ=-h*0.5f-FrameMargin-0.22f;
+            float arenaMaxZ=GladeArt.Portal.z+ApproachSpace+1.72f;
+            GladeArt.Shape("Arena plate",board,GladeArt.ArenaPlate(arenaHalfW,arenaMinZ,arenaMaxZ,GladeArt.Portal.z+ApproachSpace,.90f,.90f*.48f,.56f),bed,new(0,-.020f,0),Vector3.one,false);
+            GladeArt.Shape("Arena undercut",board,GladeArt.ClosedFrameRail(arenaHalfW,arenaMinZ,arenaMaxZ,.56f,.18f,.085f),inset,new(0,.025f,0),Vector3.one,false);
+            GladeArt.Shape("Arena cobalt bezel",board,GladeArt.ClosedFrameRail(arenaHalfW,arenaMinZ,arenaMaxZ,.56f,.165f,.095f),trim,new(0,.095f,0),Vector3.one);
             tileMesh=GladeArt.RoundedBox(new Vector3(Cell*.963f,.12f,Cell*.963f),Mathf.Min(.052f,Cell*.13f),2);
             tileRoot=GladeArt.Node("Individual mosaic pieces",board,Vector3.zero).transform;
             var groups = new List<Vector3>[CrewNames.Length];
@@ -167,7 +170,9 @@ namespace MosaicBurrow
             for (int r=0;r<Height;r++) for(int c=0;c<Width;c++)
             {
                 int pigment=BerryPicture.Symbols.IndexOf(Level.Rows[r][c]);
-                tileColors[r,c]=pigment; beadIds[r,c]=groups[pigment].Count;
+                tileColors[r,c]=pigment;
+                if(pigment<0){beadIds[r,c]=-1;continue;}
+                beadIds[r,c]=groups[pigment].Count;
                 groups[pigment].Add(BoardCell(r,c,.100f));
             }
             var surface=BeadBatch.VisibleSurface(tileMesh,-gladeCamera.transform.forward);
@@ -180,7 +185,7 @@ namespace MosaicBurrow
         {
             gladeCamera = GladeArt.Node("Glade camera", transform, new(0, 16.6f, 9.4f)).AddComponent<Camera>();
             gladeCamera.orthographic = true;
-            gladeCamera.backgroundColor = new Color(0.56f, 0.78f, 0.93f);
+            gladeCamera.backgroundColor = new Color(0.08f, 0.33f, 0.78f);
             gladeCamera.clearFlags = CameraClearFlags.SolidColor;
             gladeCamera.allowHDR = false;
             gladeCamera.allowMSAA = true;
@@ -195,13 +200,14 @@ namespace MosaicBurrow
             Layout = new BurrowLayout(viewportWidth, viewportHeight, Level);
             ground.localPosition=Vector3.forward*ApproachSpace;
             Rect stage=Layout.Stage;
-            float top=-Height*Cell*.5f-FrameMargin-.19f;
-            float bottom=GladeArt.Portal.z+ApproachSpace+.83f;
+            float top=-Height*Cell*.5f-FrameMargin-.42f;
+            float bottom=GladeArt.Portal.z+ApproachSpace+.92f;
             // Both views share the same physical playfield and paths. Fit the projected
             // top of the rail and bottom of the entrance between the HUD and the seats.
             float sin=Mathf.Sin(cameraPitch*Mathf.Deg2Rad),cos=Mathf.Cos(cameraPitch*Mathf.Deg2Rad);
             float height=(bottom-top)*sin+.26f*cos;
-            float pxPerUnit=Mathf.Min(stage.width/(Width*Cell+2*FrameMargin+.38f),stage.height/height);
+            float arenaOuterW=2f*(Mathf.Max(Width*Cell*0.5f+FrameMargin+1.05f,6.35f)+0.22f);
+            float pxPerUnit=Mathf.Min(stage.width/arenaOuterW,stage.height/height);
             gladeCamera.rect=new Rect(0,0,1,1);
             gladeCamera.aspect=Layout.Width/Layout.Height;
             gladeCamera.orthographicSize=Layout.Height/(2*pxPerUnit);
@@ -234,7 +240,7 @@ namespace MosaicBurrow
             for(int i=0;i<ColorTray.Columns;i++){RaisedAt[i]=-100;ToSeat[i]=-1;MovedCard[i]=null;}
             HintLane=-1;messageUntil=0;tutorialDone=false;
             Progress=0;waveTime=0;nextDispatch=0;turn=0;
-            ResetDeliveryPulse();
+            ResetDeliveryPulse();ClearLossPenaltyForNewBoard();
             navigation.Reset(tileColors);UpdateViewport();ApplyOpeningHint();
         }
         public void ResetBoard(){PrepareLevel(LevelIndex);Save();}
@@ -299,6 +305,8 @@ namespace MosaicBurrow
             if (!Ready) return;
             UpdateSound();
             if (Screen.width != viewportWidth || Screen.height != viewportHeight) UpdateViewport();
+            TickRewardedAd();
+            CheckLossEnergy();
             if(OverlayOpen)return;
             PollShortcuts();
             float delta = Time.deltaTime * (Fast ? 2f : 1f);
