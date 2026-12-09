@@ -341,6 +341,19 @@ def make_wooden_crates() -> None:
         for nx, ny in [(46, 44), (w - 46, 44), (46, h - 66), (w - 46, h - 66)]:
             d.ellipse((nx - 4, ny - 4, nx + 4, ny + 4), fill=_mix(base, navy_shadow, 0.38))
 
+        # 6. Roomy 3D arched top-front ant tunnel doorway (u in [0.33..0.67], v in [0.766..0.962])
+        hx0, hx1 = 126, w - 126  # 126..258 (132px wide centered at 192)
+        hy0, hy1 = 14, 86
+        d.rounded_rectangle((hx0 - 6, 12, hx1 + 6, hy1 + 6), radius=18, fill=outline)
+        d.rounded_rectangle((hx0 - 2, 13, hx1 + 2, hy1 + 3), radius=15, fill=lip_dark)
+        # Inner dark tunnel cavity with subtle depth ramp
+        d.rounded_rectangle((hx0 + 3, hy0, hx1 - 3, hy1 - 1), radius=12, fill=(12, 18, 34))
+        d.rounded_rectangle((hx0 + 8, hy0 + 3, hx1 - 8, hy1 - 6), radius=10, fill=(5, 8, 18))
+        # Warm lit 3D wooden threshold sill along bottom of tunnel mouth + side cheek highlights
+        d.line((hx0 + 4, hy1 + 3, hx1 - 4, hy1 + 3), fill=frame_hi, width=4)
+        d.line((hx0 - 3, 20, hx0 - 3, hy1 - 2), fill=_mix(base, white, 0.34), width=2)
+        d.line((hx1 + 3, 20, hx1 + 3, hy1 - 2), fill=_mix(base, white, 0.34), width=2)
+
         out = im.resize((192, 184), Image.Resampling.LANCZOS)
         out.save(TRAY / f"box{idx:02}.png", optimize=True)
 
@@ -593,7 +606,7 @@ def make_medallions_and_chrome() -> None:
     cta.alpha_composite(green_hi_layer)
     cta.resize((640, 168), Image.Resampling.LANCZOS).save(TRAY / "cta_play.png", optimize=True)
 
-    # 11. Compact 2-Tier Sculpted Gameplay Header Plaque + Gold Pill (444x132 & 64x36)
+    # 11. Compact Separated 2-Pill Gameplay Header Plaque + Gold Pill (444x144 & 64x36)
     make_hud_plaque()
 
     # Gold Pill Indicator inside HUD track (64x36)
@@ -870,70 +883,69 @@ def make_bolt_icon() -> None:
 
 
 def make_hud_plaque() -> None:
-    """Compact 2-tier sculpted metallic-gold & slate-cobalt HUD plaque (888x264 -> 444x132)."""
+    """Compact separated 2-pill metallic-gold & slate-cobalt HUD plaque (888x288 -> 444x144)."""
     TRAY.mkdir(parents=True, exist_ok=True)
-    hw, hh = 888, 264
+    hw, hh = 888, 288
     hud = Image.new("RGBA", (hw, hh), (0, 0, 0, 0))
 
-    # Lower Progress Housing drop shadow
-    sh_low = Image.new("RGBA", (hw, hh), (0, 0, 0, 0))
-    ImageDraw.Draw(sh_low).rounded_rectangle((18, 108, 870, 256), radius=74, fill=(6, 18, 46, 145))
-    hud.alpha_composite(sh_low.filter(ImageFilter.GaussianBlur(8)))
-
-    d = ImageDraw.Draw(hud)
-    d.rounded_rectangle((14, 96, 874, 248), radius=76, fill="#071A42")
-    d.rounded_rectangle((20, 102, 868, 242), radius=70, fill="#9E5B06")
-    d.rounded_rectangle((20, 100, 868, 238), radius=69, fill="#F5BA28")
-
-    # Clipped upper glossy cream-gold highlight on lower bezel
-    low_hi = Image.new("RGBA", (hw, hh), (255, 243, 161, 220))
-    low_mask = Image.new("L", (hw, hh), 0)
-    ImageDraw.Draw(low_mask).rounded_rectangle((24, 102, 864, 234), radius=66, fill=255)
-    lm_arr = np.array(low_mask)
-    lm_arr[146:, :] = 0
-    low_hi.putalpha(Image.fromarray(lm_arr))
-    hud.alpha_composite(low_hi)
-
-    d = ImageDraw.Draw(hud)
-    d.rounded_rectangle((29, 109, 859, 231), radius=61, fill="#081E4B")
-    d.rounded_rectangle((32, 112, 856, 228), radius=58, fill="#4876B8")
-    d.rounded_rectangle((32, 115, 856, 228), radius=56, fill="#244B86")
-    d.rounded_rectangle((38, 117, 850, 225), radius=54, fill="#05122E")
-    d.rounded_rectangle((42, 121, 846, 223), radius=51, fill="#0A1F4A")
-
-    # Top Compact Rounded-Shield Level Crown drop shadow onto lower bar
+    # 1. Top Separated Level Pill (y in [6..108] -> logical [1..18])
     sh_top = Image.new("RGBA", (hw, hh), (0, 0, 0, 0))
-    ImageDraw.Draw(sh_top).rounded_rectangle((202, 16, 686, 132), radius=58, fill=(5, 16, 44, 135))
-    hud.alpha_composite(sh_top.filter(ImageFilter.GaussianBlur(5)))
+    ImageDraw.Draw(sh_top).rounded_rectangle((220, 11, 668, 112), radius=50, fill=(5, 16, 44, 95))
+    hud.alpha_composite(sh_top.filter(ImageFilter.GaussianBlur(3.5)))
 
     d = ImageDraw.Draw(hud)
-    d.rounded_rectangle((198, 6, 690, 123), radius=58, fill="#071A42")
-    d.rounded_rectangle((204, 12, 684, 117), radius=52, fill="#9E5B06")
-    d.rounded_rectangle((204, 10, 684, 113), radius=51, fill="#F5BA28")
+    d.rounded_rectangle((216, 6, 672, 108), radius=51, fill="#071A42")
+    d.rounded_rectangle((221, 11, 667, 103), radius=46, fill="#9E5B06")
+    d.rounded_rectangle((221, 10, 667, 100), radius=45, fill="#F5BA28")
 
-    # Clipped upper glossy cream-gold highlight on crown bezel
     top_hi = Image.new("RGBA", (hw, hh), (255, 243, 161, 220))
     top_mask = Image.new("L", (hw, hh), 0)
-    ImageDraw.Draw(top_mask).rounded_rectangle((208, 12, 680, 109), radius=48, fill=255)
+    ImageDraw.Draw(top_mask).rounded_rectangle((225, 12, 663, 96), radius=42, fill=255)
     tm_arr = np.array(top_mask)
-    tm_arr[48:, :] = 0
+    tm_arr[42:, :] = 0
     top_hi.putalpha(Image.fromarray(tm_arr))
     hud.alpha_composite(top_hi)
 
     d = ImageDraw.Draw(hud)
-    d.rounded_rectangle((213, 19, 675, 106), radius=43, fill="#081E4B")
-    d.rounded_rectangle((216, 21, 672, 103), radius=41, fill="#19499B")
+    d.rounded_rectangle((229, 18, 659, 93), radius=37, fill="#081E4B")
+    d.rounded_rectangle((232, 20, 656, 91), radius=35, fill="#19499B")
 
-    # Clipped upper glossy blue sheen on crown plate
     blue_hi = Image.new("RGBA", (hw, hh), (45, 108, 216, 215))
     blue_mask = Image.new("L", (hw, hh), 0)
-    ImageDraw.Draw(blue_mask).rounded_rectangle((220, 23, 668, 99), radius=38, fill=255)
+    ImageDraw.Draw(blue_mask).rounded_rectangle((236, 22, 652, 87), radius=32, fill=255)
     bm_arr = np.array(blue_mask)
-    bm_arr[58:, :] = 0
+    bm_arr[52:, :] = 0
     blue_hi.putalpha(Image.fromarray(bm_arr))
     hud.alpha_composite(blue_hi)
 
-    hud.resize((444, 132), Image.Resampling.LANCZOS).save(TRAY / "hud_plaque.png", optimize=True)
+    # Clean 24px (4.0 logical pt) transparent gap between y=108 and y=132!
+
+    # 2. Lower Separated Progress Housing (y in [132..270] -> logical [22..45])
+    sh_low = Image.new("RGBA", (hw, hh), (0, 0, 0, 0))
+    ImageDraw.Draw(sh_low).rounded_rectangle((18, 142, 870, 278), radius=68, fill=(6, 18, 46, 140))
+    hud.alpha_composite(sh_low.filter(ImageFilter.GaussianBlur(6)))
+
+    d = ImageDraw.Draw(hud)
+    d.rounded_rectangle((14, 132, 874, 270), radius=69, fill="#071A42")
+    d.rounded_rectangle((20, 138, 868, 264), radius=63, fill="#9E5B06")
+    d.rounded_rectangle((20, 136, 868, 260), radius=62, fill="#F5BA28")
+
+    low_hi = Image.new("RGBA", (hw, hh), (255, 243, 161, 220))
+    low_mask = Image.new("L", (hw, hh), 0)
+    ImageDraw.Draw(low_mask).rounded_rectangle((24, 138, 864, 256), radius=59, fill=255)
+    lm_arr = np.array(low_mask)
+    lm_arr[176:, :] = 0
+    low_hi.putalpha(Image.fromarray(lm_arr))
+    hud.alpha_composite(low_hi)
+
+    d = ImageDraw.Draw(hud)
+    d.rounded_rectangle((29, 145, 859, 253), radius=54, fill="#081E4B")
+    d.rounded_rectangle((32, 148, 856, 250), radius=51, fill="#4876B8")
+    d.rounded_rectangle((32, 151, 856, 250), radius=49, fill="#244B86")
+    d.rounded_rectangle((38, 152, 850, 247), radius=47, fill="#05122E")
+    d.rounded_rectangle((42, 156, 846, 246), radius=45, fill="#0A1F4A")
+
+    hud.resize((444, 144), Image.Resampling.LANCZOS).save(TRAY / "hud_plaque.png", optimize=True)
 
 
 def main() -> None:
