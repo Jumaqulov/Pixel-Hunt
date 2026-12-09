@@ -14,16 +14,14 @@ namespace MosaicBurrow
         private readonly Color[] pigments=new Color[BerryPicture.Hex.Length];
         private int rejected=-1;
         private float rejectedAt=-1;
-        private const double HoldSeconds=.45;
         private ColorTray.Card pressedCard;
         private int pressedColumn,pressedRow;
-        private double pressedAt,previewUntil;
 
         private static Color Hex(string s){ColorUtility.TryParseHtmlString(s,out var c);return c;}
         private static readonly Color Ink=Hex("#513441"), Cream=Hex("#FFF2D7"), Wood=Hex("#795135"),
             Rail=Hex("#325854"), SeaGlass=Hex("#7FA99A"), Deep=Hex("#51445F"), Slot=Hex("#E5CEAC"), Glow=Hex("#FFDF49"),
             GoldEdge=Hex("#A75A1A"), Aqua=Hex("#247984"), Rim=Hex("#BE976D"), Red=Hex("#9B3335"),
-            PaleAqua=Hex("#AEE1CF"), Paper=Hex("#FFF0CF"), Green=Hex("#318465");
+            Paper=Hex("#FFF0CF"), Green=Hex("#318465");
 
         private void Awake()
         {
@@ -40,7 +38,7 @@ namespace MosaicBurrow
         private void OnApplicationPause(bool paused){if(paused)CancelCard();}
         private void OnDisable()=>CancelCard();
 
-        private void CancelCard(){pressedCard=null;previewUntil=0;}
+        private void CancelCard(){pressedCard=null;}
 
         // Capture the actual card, not just its rectangle. A keyboard move,
         // recall or restart can put a different card under a stationary finger.
@@ -48,35 +46,23 @@ namespace MosaicBurrow
         {
             if(pressedCard==null)return;
             var e=Event.current;
-            double now=Time.realtimeSinceStartupAsDouble;
             if(game.OverlayOpen || game.NoMoves || game.Tray.Peek(pressedColumn,pressedRow)!=pressedCard ||
                 e.rawType==EventType.MouseDown || e.rawType==EventType.KeyDown ||
                 e.rawType==EventType.Ignore || e.rawType==EventType.MouseLeaveWindow ||
-                Input.touchCount>1 || (Input.touchCount==1 && Input.GetTouch(0).phase==TouchPhase.Canceled) ||
-                (previewUntil>0 && now>=previewUntil))
+                Input.touchCount>1 || (Input.touchCount==1 && Input.GetTouch(0).phase==TouchPhase.Canceled))
             {
                 CancelCard();
                 return;
             }
-            if(previewUntil>0 || e.type!=EventType.MouseUp || e.button!=0)return;
+            if(e.type!=EventType.MouseUp || e.button!=0)return;
             Rect hit=l.Supply(pressedColumn,pressedRow,game.Level.Columns);
             bool inside=hit.Contains(e.mousePosition);
             e.Use();
-            if(!inside){CancelCard();return;}
-            // Test again on release even if no frame was painted at the threshold.
-            if(now-pressedAt>=HoldSeconds){previewUntil=now+1.6;return;}
             CancelCard();
+            if(!inside)return;
             rejected=game.Usable(pressedColumn,pressedRow)?-1:pressedColumn*ColorTray.VisibleRows+pressedRow;
             rejectedAt=game.HudTime;
             game.SelectBox(pressedColumn,pressedRow);
-        }
-
-        private bool Previewing()
-        {
-            if(pressedCard==null)return false;
-            if(previewUntil>0)return true;
-            return Time.realtimeSinceStartupAsDouble-pressedAt>=HoldSeconds &&
-                game.Layout.Supply(pressedColumn,pressedRow,game.Level.Columns).Contains(Event.current.mousePosition);
         }
 
         private void OnGUI()
@@ -142,13 +128,6 @@ namespace MosaicBurrow
             for(int i=0;i<2;i++)Box(new(key.x+13+i*8,key.center.y-8,5,16),Ink,2);
             Label(new(key.x+29,key.y,65,key.height),Words.Pause,19,Ink);
             if(Tap(pause))game.OpenPause();
-            Rect undo=new(p.center.x-61,y,122,48);
-            bool canUndo=game.CanUndo && !game.OverlayOpen;
-            Rect undoFace=EnamelKey.Draw(Inset(undo,5,5),canUndo?PaleAqua:Slot,undo,false,canUndo);
-            Color undoInk=canUndo?Ink:Wood;
-            Label(new(undoFace.x,undoFace.y+2,undoFace.width,12),Words.LastMove,11,undoInk);
-            Label(new(undoFace.x,undoFace.y+13,undoFace.width,18),Words.Undo,17,undoInk);
-            if(canUndo && Tap(undo))game.UndoMove();
             Rect tag=new(p.xMax-110,y+1,107,19);
             if(game.SaveFailed)
             {
@@ -184,20 +163,11 @@ namespace MosaicBurrow
             for(int i=0;i<seats;i++)
             {
                 Rect hit=l.Seat(i,seats),r=Inset(hit,3,2);
-                bool picked=game.Tray.Preferred==i;
-                Box(r,picked?Glow:Rail,10);
-                Box(Inset(r,1.5f,1.5f),picked?PaleAqua:Color.Lerp(Rail,SeaGlass,.38f),9);
+                Box(r,Rail,10);
+                Box(Inset(r,1.5f,1.5f),Color.Lerp(Rail,SeaGlass,.38f),9);
                 var slot=game.Tray.Slots[i];
-                if(slot==null)
+                if(slot!=null)
                 {
-                    Rect plus=new(r.center.x-13,r.center.y-13,26,26);
-                    plus=EnamelKey.Draw(plus,picked?Glow:PaleAqua,hit,false,interactive&&!game.OverlayOpen);
-                    Label(plus,"+",20,Rail);
-                }
-                else
-                {
-                    bool recall=game.RecallHintOn(i);
-                    if(recall)Highlight(hit);
                     float t=1;
                     for(int j=0;j<game.Level.Columns;j++)
                         if(game.ToSeat[j]==i)t=Mathf.Min(t,Flight(j));
@@ -205,12 +175,9 @@ namespace MosaicBurrow
                     float inset=(1-t)*.10f-.018f*Mathf.Sin(t*Mathf.PI);
                     r=Inset(r,r.width*inset,r.height*inset);
                     r.y+=3*(1-t);
-                    if(recall)r=Inset(r,2,2);
                     Face state=game.SlotWorking(slot)?Face.Working:Face.Waiting;
-                    Rect cap=Piece(r,hit,slot.Pigment,slot.Left,state,interactive,recall:recall);
-                    if(recall)Step(cap,1);
+                    Piece(r,hit,slot.Pigment,slot.Left,state,false);
                 }
-                if(interactive && Tap(hit))game.TapWorkSlot(i);
             }
         }
 
@@ -232,8 +199,7 @@ namespace MosaicBurrow
         {
             if(Event.current.type!=EventType.Repaint)return;
             bool full=game.Tray.FreeSlot<0;
-            bool preview=Previewing();
-            int pigment=preview?-1:game.DenseHint;
+            int pigment=game.DenseHint;
             if(full)
             {
                 Box(new(r.x,r.center.y-12,61,24),GoldEdge,8);
@@ -244,10 +210,9 @@ namespace MosaicBurrow
             {
                 var chip=new Rect(r.x+1,r.center.y-11,24,22);
                 GUI.DrawTexture(chip,paints[pigment]);
-                DrawMark(Inset(chip,4,3),pigment);
                 r.xMin+=26;
             }
-            string text=preview?game.CardPreview(pressedColumn,pressedRow):game.Guidance;
+            string text=game.Guidance;
             r=Inset(r,2,2);
             small.alignment=TextAnchor.MiddleCenter;small.wordWrap=true;
             small.normal.textColor=Ink;small.fontSize=14;
@@ -286,17 +251,16 @@ namespace MosaicBurrow
                         r=Inset(r,1.4f,1.4f);
                     }
                     var face=game.QueueBlocked(col,row)?Face.Queued:full?Face.Full:ok?Face.Available:Face.Closed;
-                    Rect cap=Piece(r,hit,card.Pigment,card.Size,face,interactive,game.OpenCount(col,row));
+                    Rect cap=Piece(r,hit,card.Pigment,card.Size,face,interactive);
                     if(show && !ok)Step(cap,2);
                     else if(show)Badge(new(cap.center.x-6,cap.y-4,12,12),3);
                     // Let the enamel key see the down event first. TrackCard owns
-                    // release, so a long press can never fall through to GUI.Button.
+                    // release so dragging off a card cancels the press cleanly.
                     var e=Event.current;
                     if(interactive && !game.OverlayOpen && e.type==EventType.MouseDown && e.button==0 &&
                         Input.touchCount<=1 && hit.Contains(e.mousePosition))
                     {
                         pressedCard=card;pressedColumn=col;pressedRow=row;
-                        pressedAt=Time.realtimeSinceStartupAsDouble;
                         e.Use();
                     }
                 }
@@ -316,19 +280,11 @@ namespace MosaicBurrow
 
         private void Retry(Rect stage)
         {
-            bool undo=game.CanUndo;
-            float height=undo?178:122;
+            const float height=122;
             Rect pop=new(stage.center.x-142,stage.center.y-height/2,284,height);
             Box(pop,Deep,13);Box(Inset(pop,2,2),Cream,12);
             Label(new(pop.x,pop.y+13,pop.width,32),Words.NoMoves,22,Ink);
             Rect button=new(pop.center.x-124,pop.y+64,248,50);
-            if(undo)
-            {
-                Rect cap=EnamelKey.Draw(button,PaleAqua);
-                Label(cap,Words.UndoMove,18,Ink);
-                if(MenuKeys.Button(button)){game.UndoMove();return;}
-                button.y+=56;
-            }
             Rect restartCap=EnamelKey.Draw(button,Slot);
             Label(restartCap,Words.Restart,18,Ink);
             if(MenuKeys.Button(button))game.RequestRestart();
@@ -359,86 +315,24 @@ namespace MosaicBurrow
 
         private float Flight(int col)=>game.ReducedMotion?1:Mathf.SmoothStep(0,1,Mathf.Clamp01((game.HudTime-game.RaisedAt[col])/.20f));
 
-        private Rect Piece(Rect r,Rect hit,int pigment,int count,Face face,bool interactive,int open=0,bool recall=false)
+        private Rect Piece(Rect r,Rect hit,int pigment,int count,Face face,bool interactive)
         {
             Color color=pigments[pigment];
             if(face==Face.Working)Box(Inset(r,-1,-1),Aqua,9);
             if(face==Face.Waiting)Box(Inset(r,-1,-1),GoldEdge,9);
-            if(face==Face.Available)Box(Inset(r,-1,-1),Green,11);
-            if(face==Face.Closed)color=Color.Lerp(color,Deep,.38f);
             if(face==Face.Full)color=Color.Lerp(color,Rim,.31f);
             if(face==Face.Queued)color=Color.Lerp(color,Slot,.58f);
             r=EnamelKey.Draw(r,color,hit,false,interactive&&!game.OverlayOpen);
             if(Event.current.type!=EventType.Repaint)return r;
-            bool slot=face==Face.Working || face==Face.Waiting;
-            // The large, outlined number remains the capacity. Keep its ink
-            // clear of the small, live target count even in a five-column tray.
-            float center=r.x+r.width*(slot ? .485f : .414f);
-            float h=Mathf.Min(r.height*.97f,r.width*(slot ? .48f : .415f)),w=h*1.5f;
+            float center=r.center.x;
+            float h=Mathf.Min(r.height*.97f,r.width*.48f),w=h*1.5f;
             if(count>=0 && count<40)
             {
                 Rect dest=new(center-w*.5f,r.center.y-h*.52f,w,h);
                 GUI.DrawTextureWithTexCoords(dest,numbers,new Rect((count%10)*.1f,1-((count/10)+1)*.25f,.1f,.25f));
             }
             else Label(new(center-r.width*.18f,r.y,r.width*.36f,r.height),count.ToString(),19,Ink);
-            float mark=Mathf.Min(r.height*.47f,r.width*(slot ? .225f : .192f));
-            float mx=r.x+r.width*(slot ? .15f : .115f);
-            float my=slot && !recall?r.center.y:r.y+r.height*.74f;
-            DrawMark(new(mx-mark/2,my-mark/2,mark,mark),pigment);
-            if(slot)SlotBadge(r,face==Face.Working);
-            else
-            {
-                float side=Mathf.Min(r.height*.78f,r.width*.331f);
-                Rect live=new(r.x+r.width*.798f-side/2,r.center.y-side/2,side,side);
-                Box(live,Cream,side/2);
-                Box(Inset(live,1,1),open==0?Deep:Rail,side/2-1);
-                Label(new(live.x-1,live.y-1,side+2,side+2),open.ToString(),
-                    Mathf.Clamp(Mathf.RoundToInt(side*.71f),13,20),Color.white);
-                float d=Mathf.Min(r.height*.50f,r.width*.225f);
-                Rect badge=new(mx-d/2,r.y+r.height*.25f-d/2,d,d);
-                if(face==Face.Queued)
-                {
-                    // Three stacked lines distinguish queue order from a
-                    // closed path. Open targets stay visible on queued cards.
-                    Box(badge,Deep,3);
-                    for(int i=0;i<3;i++)
-                        Box(new(badge.x+d*.21f,badge.y+d*(.22f+i*.22f),d*.58f,d*.11f),Cream,1);
-                    return r;
-                }
-                if(face==Face.Available && !game.ReducedMotion)
-                    badge.y+=.7f*Mathf.Sin(game.HudTime*3.3f+pigment*.45f);
-                Badge(badge,face==Face.Available?0:face==Face.Closed?1:2);
-            }
             return r;
-        }
-
-        private void SlotBadge(Rect cap,bool working)
-        {
-            float d=Mathf.Clamp(cap.width*.29f,18,26);
-            Rect badge=new(cap.xMax-d+1,cap.center.y-d/2,d,d);
-            Box(badge,Ink,d/2);
-            Box(Inset(badge,1,1),Cream,d/2-1);
-            Box(Inset(badge,2,2),working?Aqua:Ink,d/2-2);
-            Vector2 c=badge.center;
-            if(working)
-            {
-                for(int i=0;i<3;i++)
-                {
-                    float wave=game.ReducedMotion?0:Mathf.Max(0,Mathf.Sin(game.HudTime*7-i*1.1f));
-                    float size=d*.145f;
-                    Box(new(c.x+(i-1)*d*.21f-size/2,c.y-size/2-wave*d*.09f,size,size),Cream,size/2);
-                }
-                return;
-            }
-            // A solid, stepped hourglass stays legible even at small WebGL
-            // sizes and does not depend on emoji or the installed font.
-            float unit=d/12;
-            for(int row=-3;row<=3;row++)
-            {
-                float width=(1+2*Mathf.Abs(row))*unit;
-                Box(new(c.x-width/2,c.y+(row-.5f)*unit,width,unit+.25f),
-                    Mathf.Abs(row)==3?Cream:Glow,0);
-            }
         }
 
         internal static void DrawMark(Rect r,int pigment)
