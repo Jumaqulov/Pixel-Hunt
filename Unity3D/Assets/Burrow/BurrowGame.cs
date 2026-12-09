@@ -230,7 +230,6 @@ namespace MosaicBurrow
                 LevelIndex=index;CreateTray(art);initialized=true;
             }
             else foreach(var batch in batches)batch?.Reset();
-            ResetUndoAttempt();
             Tray=new ColorTray(Level);
             for(int i=0;i<ColorTray.Columns;i++){RaisedAt[i]=-100;ToSeat[i]=-1;MovedCard[i]=null;}
             HintLane=-1;messageUntil=0;tutorialDone=false;
@@ -247,27 +246,22 @@ namespace MosaicBurrow
             var card=Tray?.Peek(lane,depth);
             if(card==null || OverlayOpen)return;
             if(QueueBlocked(lane,depth)){Notify(()=>Words.FrontFirst);return;}
-            if(Tray.FreeSlot<0){ShowHint();return;}
+            if(Tray.FreeSlot<0)return;
             if(!Usable(lane,depth))
             {
                 Notify(()=>Words.Blocked);return;
             }
-            string before=CaptureBeforeMove();
             if(!Tray.TryPlace(lane,depth,navigation,out int seat,out var first))return;
-            CommitMove(before);
-            // Hold the first target immediately, even if every worker is currently busy.
-            pending.Enqueue((seat,first));
+            // Hold the first target immediately when one is open, even if every worker is currently busy.
+            if(first.Path!=null)pending.Enqueue((seat,first));
             RaisedAt[lane]=Time.unscaledTime; FromDepth[lane]=depth;
             ToSeat[lane]=seat;MovedCard[lane]=card;
             HintLane=-1;messageUntil=0;tutorialDone=true;Save();
         }
         internal void TapWorkSlot(int index)
         {
-            bool filled=Tray.Slots[index]!=null;
-            BeforeRecall(index);
+            if(Tray.Slots[index]!=null)return;
             Tray.TapSlot(index);
-            if(filled){HintLane=-1;Notify(()=>Words.Returned);}
-            AfterRecall(index);
             Save();
         }
         private void Notify(System.Func<string> text){message=text;messageUntil=Time.unscaledTime+2.5f;}
@@ -332,7 +326,6 @@ namespace MosaicBurrow
         }
         private void PollShortcuts()
         {
-            if(Input.GetKeyDown(KeyCode.Z)){if(CanUndo)UndoMove();return;}
             for(int i=0;i<Level.Columns;i++) if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i))) SelectBox(i,0);
         }
 

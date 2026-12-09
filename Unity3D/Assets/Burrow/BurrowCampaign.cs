@@ -16,10 +16,6 @@ namespace MosaicBurrow
             public int[] delivered;
             public ColorTray.SavedCard[] cards;
             public SavedTrip[] trips;
-            // Optional v2 fields. A separate JSON string isolates a damaged undo
-            // point and avoids recursive objects in Unity's serializer.
-            public bool undoUsed;
-            public string undo;
         }
 
         [Serializable] private sealed class SavedTrip
@@ -119,56 +115,12 @@ namespace MosaicBurrow
             };
         }
 
-        private bool undoUsed;
-        private string undoPoint;
-        internal bool CanUndo => !Cleared && !undoUsed && !string.IsNullOrEmpty(undoPoint);
-        private void ResetUndoAttempt(){undoUsed=false;undoPoint=null;}
-        private string CaptureBeforeMove() => undoUsed ? null : JsonUtility.ToJson(CaptureBoard());
-        private void CommitMove(string snapshot){if(!undoUsed)undoPoint=snapshot;}
-
-        private Snapshot ParseUndo(string json)
-        {
-            var point=JsonUtility.FromJson<Snapshot>(json);
-            if(point==null || point.version!=SaveVersion || point.level!=LevelIndex ||
-               point.collection!=collectedMask || point.unlocked!=Unlocked ||
-               point.cards==null || point.trips==null || point.delivered==null ||
-               point.delivered.Length>Progress || point.undoUsed || !string.IsNullOrEmpty(point.undo))
-                throw new ArgumentException("Undo checkpoint");
-            foreach(int id in point.delivered)
-                if(!delivered.Contains(id))throw new ArgumentException("Undo arrival");
-            return point;
-        }
-
-        internal void UndoMove()
-        {
-            if(!CanUndo || OverlayOpen)return;
-            // Restore validates inventory, routes and cargo while rebuilding the
-            // scene. Keep a fallback until those checks have all succeeded.
-            var current=CaptureBoard();
-            try {
-                var point=ParseUndo(undoPoint);
-                PrepareLevel(LevelIndex);
-                Restore(point,WalkSpeed);
-                undoUsed=true;
-                Notify(()=>Words.Undone);
-            } catch(Exception error) {
-                Debug.LogWarning("Invalid PixelHunt undo: "+error.Message);
-                PrepareLevel(LevelIndex);
-                Restore(current,WalkSpeed);
-                Notify(()=>Words.UndoFailed);
-            }
-            SyncGait();
-            Save();
-        }
-
         private void Save()
         {
             // Browsing the album, changing settings or blurring a new home
             // screen must not turn the first Play button into Continue.
             if(!HasStarted || !initialized || Tray==null)return;
             var data=CaptureBoard();
-            data.undoUsed=undoUsed;
-            data.undo=CanUndo ? undoPoint : "";
             SaveFailed=!ProgressStore.Write(JsonUtility.ToJson(data));
             dirty=false;nextCheckpoint=Time.unscaledTime+1;
         }
@@ -192,21 +144,10 @@ namespace MosaicBurrow
                 if(extend)state.unlocked=Berry+1;
                 ReadAlbum(state);
                 PrepareLevel(state.level);
-                Fast=state.fast; // Legacy preference only. Undo retains the live settings.
+                Fast=state.fast; // Legacy preference only.
                 Restore(state,upgrading && state.level==Berry ? OldWalkSpeed : WalkSpeed);
                 HasStarted=true;
-                undoUsed=state.undoUsed;
-                bool repair=false;
-                if(!undoUsed && !Cleared && !string.IsNullOrEmpty(state.undo)){
-                    try {
-                        ParseUndo(state.undo);
-                        undoPoint=state.undo;
-                    } catch(Exception error) {
-                        Debug.LogWarning("Discarding invalid PixelHunt undo: "+error.Message);
-                        repair=true;
-                    }
-                }
-                if(upgrading || extend || repair)Save();
+                if(upgrading || extend)Save();
             } catch(Exception error) {
                 Debug.LogWarning("Invalid PixelHunt checkpoint: "+error.Message);
                 PrepareLevel(Frontier);

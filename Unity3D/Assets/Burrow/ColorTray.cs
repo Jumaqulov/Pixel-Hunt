@@ -91,14 +91,13 @@ namespace MosaicBurrow
         }
         private bool SelectableDepth(int depth) => depth>=0 && depth<VisibleRows && (!frontOnly || depth==0);
         internal bool CanPlace(int column,int depth,MosaicRoutes routes) =>
-            FreeSlot>=0 && SelectableDepth(depth) && OpenCount(column,depth,routes)>0;
+            FreeSlot>=0 && SelectableDepth(depth) && Peek(column,depth)!=null;
 
         internal bool HasPlacement(MosaicRoutes routes)
         {
             if(FreeSlot<0)return false;
             for(int lane=0;lane<Columns;lane++)
-                for(int d=0;SelectableDepth(d) && d<lanes[lane].Count;d++)
-                    if(OpenCount(lane,d,routes)>0)return true;
+                if(lanes[lane].Count>0 && SelectableDepth(0))return true;
             return false;
         }
 
@@ -114,51 +113,26 @@ namespace MosaicBurrow
             return false;
         }
 
-        // Return coordinates in the *current* tray for highlighting. With no
-        // workers and no dispatchable slot the returned pigment is blocked.
-        // Inserting it at depth zero can hide a previously visible candidate.
         internal bool FindRecall(MosaicRoutes routes,out int seat,out int lane,out int depth)
         {
             seat=lane=depth=-1;
-            if(Working(routes) || HasPlacement(routes))return false;
-            int best=0,order=int.MaxValue;
-            for(int s=0;s<Slots.Length;s++)
-            {
-                var slot=Slots[s];
-                if(slot==null || slot.Flying!=0 || slot.Left<=0)continue;
-                for(int c=0;c<Columns;c++)
-                    for(int d=0;d<lanes[c].Count && SelectableDepth(d+(c==slot.Lane?1:0));d++)
-                    {
-                        int available=OpenCount(c,d,routes);
-                        var card=lanes[c][d];
-                        // Prefer the largest immediate harvest. Break ties by
-                        // deal order, retaining earlier active cards when possible.
-                        if(available==0 || available<best || (available==best &&
-                            (card.Order>order || (card.Order==order && slot.Order<=Slots[seat].Order))))continue;
-                        best=available;order=card.Order;seat=s;lane=c;depth=d;
-                    }
-            }
-            return seat>=0;
+            return false;
         }
         internal bool TryPlace(int column,int depth,MosaicRoutes routes,out int seat,out MosaicRoutes.Delivery first)
         {
             seat=-1;first=default;
             var card=Peek(column,depth);
-            // The same path search that sends the ant must succeed before the tray changes.
-            if(card==null || !SelectableDepth(depth) || FreeSlot<0 || !routes.TryReserve(card.Pigment,out first))return false;
+            if(card==null || !SelectableDepth(depth) || FreeSlot<0)return false;
+            bool hasTarget=routes.TryReserve(card.Pigment,out first);
             seat=Preferred>=0 && Slots[Preferred]==null ? Preferred : FreeSlot;
-            Preferred=-1; Slots[seat]=new Slot(card,column);
+            Preferred=-1; Slots[seat]=new Slot(card,column){Flying=hasTarget?1:0};
             lanes[column].RemoveAt(depth);
             return true;
         }
         internal void TapSlot(int seat)
         {
-            var slot=Slots[seat];
-            if(slot==null){Preferred=Preferred==seat?-1:seat;return;}
-            int spare=slot.Left-slot.Flying;
-            if(spare>0)lanes[slot.Lane].Insert(0,new Card(slot.Pigment,spare,slot.Order));
-            slot.Left=slot.Flying;
-            if(slot.Left==0)Slots[seat]=null;
+            if(Slots[seat]!=null)return;
+            Preferred=Preferred==seat?-1:seat;
         }
         internal void Arrive(int seat)
         {

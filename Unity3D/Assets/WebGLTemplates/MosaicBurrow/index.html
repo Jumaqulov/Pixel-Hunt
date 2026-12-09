@@ -28,7 +28,7 @@
   </head>
   <body>
     <main id="cabinet">
-    <canvas id="unity-canvas" tabindex="0" aria-label="{{{ PRODUCT_NAME }}}" aria-keyshortcuts="P Escape Z"></canvas>
+    <canvas id="unity-canvas" tabindex="0" aria-label="{{{ PRODUCT_NAME }}}" aria-keyshortcuts="P Escape"></canvas>
     <div id="loader" role="status">
       <span>{{{ PRODUCT_NAME }}}</span>
       <progress value="0" max="1" aria-label="Game loading progress"></progress>
@@ -40,9 +40,9 @@
       const loader = document.querySelector("#loader");
       const progress = loader.querySelector("progress");
       const copy = {
-        en: ["Loading PixelHunt…", "Use the arrow keys and Enter in menus. Press P or Escape to pause and Z to undo.", "Could not load the game. Reload the page."],
-        ru: ["Загрузка PixelHunt…", "В меню используйте стрелки и Enter. Пауза — P или Escape. Отмена хода — Z.", "Не удалось загрузить игру. Обновите страницу."],
-        uz: ["PixelHunt yuklanmoqda…", "Menyuda strelkalar va Enter. Pauza uchun P yoki Escape. Yurishni bekor qilish uchun Z.", "O‘yinni yuklab bo‘lmadi. Sahifani yangilang."]
+        en: ["Loading PixelHunt…", "Use the arrow keys and Enter in menus. Press P or Escape to pause.", "Could not load the game. Reload the page."],
+        ru: ["Загрузка PixelHunt…", "В меню используйте стрелки и Enter. Пауза — P или Escape.", "Не удалось загрузить игру. Обновите страницу."],
+        uz: ["PixelHunt yuklanmoqda…", "Menyuda strelkalar va Enter. Pauza uchun P yoki Escape.", "O‘yinni yuklab bo‘lmadi. Sahifani yangilang."]
       };
       const supported = code => Object.prototype.hasOwnProperty.call(copy, code);
       window.pixelHuntLanguage = code => {

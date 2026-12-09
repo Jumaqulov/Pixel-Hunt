@@ -115,14 +115,11 @@ namespace MosaicBurrow
         internal static string Music => Pick("Musiqa", "Music", "Музыка");
         internal static string Effects => Pick("Effektlar", "Effects", "Эффекты");
         internal static string Off => Pick("O‘chiq", "Off", "Выкл.");
-        internal static string LastMove => Pick("Oxirgi yurish", "Last move", "Последний ход");
-        internal static string Undo => Pick("Bekor qilish", "Undo", "Отменить");
         internal static string Unsaved => Pick("Saqlanmadi", "Not saved", "Не сохранено");
         internal static string Full => Pick("Joy to‘la", "No slots", "Всё занято");
         internal static string Hint => Pick("Yordam", "Hint", "Подсказка");
         internal static string Retry => Pick("Qayta", "Restart", "Заново");
         internal static string NoMoves => Pick("Yurish qolmadi", "No moves left", "Ходов больше нет");
-        internal static string UndoMove => Pick("Oxirgi yurishni bekor qilish", "Undo last move", "Отменить последний ход");
         internal static string RestartTop => Pick("Shu rasmni boshidan", "Do you want to restart", "Начать эту картинку");
         internal static string RestartBottom => Pick("boshlaysizmi?", "this picture?", "заново?");
         internal static string StartOver => Pick("Boshidan boshlash", "Start over", "Начать заново");
@@ -158,8 +155,6 @@ namespace MosaicBurrow
         internal static string Inspect => Pick("Belgilarni ko‘rish uchun rasmni bosib turing.", "Hold the picture to see the symbols.", "Удерживайте картинку, чтобы увидеть значки.");
         internal static string Blocked => Pick("Bu rangga ochiq yo‘l yo‘q. Boshqa rangni tanlang.", "No path to this color. Choose another.", "К этому цвету нет пути. Выберите другой.");
         internal static string Returned => Pick("Qolgan piksellar kartaga qaytarildi.", "The remaining pixels are back on the card.", "Остаток вернулся на карту.");
-        internal static string Undone => Pick("Oxirgi yurish bekor qilindi.", "Last move undone.", "Последний ход отменён.");
-        internal static string UndoFailed => Pick("Yurishni bekor qilib bo‘lmadi.", "Could not undo this move.", "Не удалось отменить ход.");
         internal static string RestoreFailed => Pick("Saqlov tiklanmadi. Rasm boshidan ochildi.", "Could not restore the save. Picture restarted.", "Не удалось загрузить игру. Рисунок начат заново.");
     }
 }
