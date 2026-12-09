@@ -9,7 +9,8 @@ namespace MosaicBurrow
         private AudioClip lift, nest;
         private int nextVoice, liftNote, nestNote;
         private float duckUntil;
-        private bool musicStarted;
+        private bool musicStarted, platformMuted;
+        internal bool AudioSilenced => platformMuted || AdWatching;
         private static readonly float[] Pitches = { 1f, 1.12246f, .94387f, 1f, 1.25992f };
 
         private AudioSource Voice()
@@ -32,16 +33,40 @@ namespace MosaicBurrow
             lift=Resources.Load<AudioClip>("Sound/Lift");
             nest=Resources.Load<AudioClip>("Sound/Nest");
             for(int i=0;i<cues.Length;i++)cues[i]=Voice();
+            platformMuted=CrazyPortal.IsPlatformMuted();
+            ApplyMasterMute();
+        }
+
+        public void OnPlatformMuteChanged(int muted)
+        {
+            platformMuted=muted!=0;
+            ApplyMasterMute();
+        }
+
+        internal void ApplyMasterMute()
+        {
+            bool silent=AudioSilenced;
+            AudioListener.pause=silent;
+            AudioListener.volume=silent?0f:1f;
+            if(!silent)return;
+            if(music!=null)music.volume=0f;
+            if(finale!=null)finale.Stop();
+            foreach(var voice in cues)if(voice!=null)voice.Stop();
         }
 
         private void UpdateSound()
         {
             // Web browsers unlock playback on interaction. Keep a single loop
             // across screens and levels, independent of the simulation speed.
-            if(!musicStarted && (Input.anyKeyDown || Input.touchCount>0))
+            if(!musicStarted && !AudioSilenced && (Input.anyKeyDown || Input.touchCount>0 || Input.GetMouseButtonDown(0)))
             {
                 musicStarted=true;
                 music.Play();
+            }
+            if(AudioSilenced)
+            {
+                if(music!=null)music.volume=0f;
+                return;
             }
             float duck=Time.unscaledTime<duckUntil && EffectsLevel>0 ? .29f : 1f;
             float target=Mathf.Max(0,MusicLevel)*.25f*.78f*duck;
@@ -50,7 +75,7 @@ namespace MosaicBurrow
 
         private void SoundBead(bool arrival)
         {
-            if(EffectsLevel<=0)return;
+            if(AudioSilenced || EffectsLevel<=0)return;
             // Reuse a bounded pool on busy 2x boards. Soften overlapping notes
             // without dropping individual pickups or changing the route timing.
             int busy=0;
@@ -73,7 +98,7 @@ namespace MosaicBurrow
             foreach(var voice in cues)voice.Stop();
             finale.Stop();
             duckUntil=0;
-            if(EffectsLevel<=0)return;
+            if(AudioSilenced || EffectsLevel<=0)return;
             var preview=cues[0];
             preview.clip=nest;
             preview.pitch=1;

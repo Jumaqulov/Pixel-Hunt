@@ -58,6 +58,7 @@ namespace MosaicBurrow
                 if(Cleared)
                 {
                     collectedMask|=1<<LevelIndex;
+                    if(!restoring)CrazyPortal.HappyTime();
                     // Candy Heart reaches Cleared on delivery 49, including on replay.
                     if(LevelIndex==0 && !restoring && !ReducedMotion)
                         postcardStart=Time.unscaledTimeAsDouble;

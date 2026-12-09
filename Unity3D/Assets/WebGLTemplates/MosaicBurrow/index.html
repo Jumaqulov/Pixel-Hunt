@@ -8,15 +8,12 @@
     <style>
       html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
       body {
-        display:grid; place-items:center; background-color:#0E368A;
-        background-image: radial-gradient(ellipse at center,#1E6AE6 0%,#1246AE 56%,#0A2766 100%);
-
-
+        display:grid; place-items:center; background-color:#23334B;
+        background-image: radial-gradient(ellipse at center,#385073 0%,#293C59 58%,#1B283D 100%);
       }
       #cabinet { position:relative; overflow:hidden; width:100%; height:100%;
-        box-shadow:0 0 0 2px #4A94FF80,0 12px 55px #04102EC9; background:#1450C0; }
+        box-shadow:0 0 0 2px #5B7FA866,0 12px 55px #08101DC9; background:#2E4363; }
       canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
-      /* Unity draws the focus ring on the selected button inside the canvas. */
       #loader {
         position: absolute; inset: 0; display: grid; place-content: center; gap: 14px;
         color: #FFFFFF; font: 600 18px system-ui, sans-serif; text-align: center;
@@ -52,34 +49,217 @@
         progress.setAttribute("aria-label", copy[lang][0]);
         canvas.setAttribute("aria-label", "PixelHunt. " + copy[lang][1]);
       };
-      let preferred;
-      try { preferred = localStorage.getItem("pixelhunt.language.v1"); } catch (_) {}
-      const browserLanguage = (navigator.language || "en").toLowerCase().split("-")[0];
-      window.pixelHuntLanguage(supported(preferred) ? preferred : browserLanguage);
-      canvas.addEventListener("pointerdown", () => canvas.focus({ preventScroll: true }));
-      // Unity receives the key event, while the browser keeps focus inside the game.
-      canvas.addEventListener("keydown", e => {
+
+      // Prevent browser scrolling and context menus per CrazyGames QA requirements.
+      window.addEventListener("keydown", e => {
         if (!e.ctrlKey && !e.metaKey && !e.altKey &&
-            ["Tab","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))
+            ["Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) {
           e.preventDefault();
+        }
+      }, { passive: false });
+      window.addEventListener("wheel", e => e.preventDefault(), { passive: false });
+      window.addEventListener("contextmenu", e => e.preventDefault());
+      canvas.addEventListener("pointerdown", () => canvas.focus({ preventScroll: true }));
+
+      const params = new URLSearchParams(window.location.search);
+      const installLocalMockIfRequested = () => {
+        const isLocal = window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost";
+        if (!isLocal || window.CrazyGames || params.get("cgMock") !== "1") return;
+        const log = window.__pixelHuntCGLog = [];
+        const listeners = new Set();
+        const mockSettings = { muteAudio: params.get("muteAudio") === "true", disableChat: false };
+        window.CrazyGames = {
+          SDK: {
+            environment: "local",
+            async init() { log.push("init"); },
+            game: {
+              settings: mockSettings,
+              loadingStart() { log.push("loadingStart"); },
+              loadingStop() { log.push("loadingStop"); },
+              gameplayStart() { log.push("gameplayStart"); },
+              gameplayStop() { log.push("gameplayStop"); },
+              happytime() { log.push("happytime"); },
+              addSettingsChangeListener(cb) { listeners.add(cb); },
+              removeSettingsChangeListener(cb) { listeners.delete(cb); },
+              _emitSettings(next) {
+                Object.assign(mockSettings, next);
+                listeners.forEach(fn => { try { fn({ ...mockSettings }); } catch (_) {} });
+              }
+            },
+            data: {
+              getItem(k) { log.push("data.getItem:" + k); return window.localStorage.getItem(k); },
+              setItem(k, v) { log.push("data.setItem:" + k); window.localStorage.setItem(k, v); },
+              removeItem(k) { log.push("data.removeItem:" + k); window.localStorage.removeItem(k); },
+              clear() { log.push("data.clear"); window.localStorage.clear(); }
+            },
+            ad: {
+              requestAd(type, callbacks) {
+                log.push("ad.requestAd:" + type);
+                try { callbacks && callbacks.adStarted && callbacks.adStarted(); } catch (_) {}
+                setTimeout(() => {
+                  if (params.get("cgAdError") === "1") {
+                    try { callbacks && callbacks.adError && callbacks.adError("unfilled", { message: "Mock unfilled" }); } catch (_) {}
+                  } else {
+                    try { callbacks && callbacks.adFinished && callbacks.adFinished(); } catch (_) {}
+                  }
+                }, 600);
+              }
+            }
+          }
+        };
+      };
+
+      const loadSdkScript = () => new Promise(resolve => {
+        if (window.CrazyGames && window.CrazyGames.SDK) { resolve(true); return; }
+        installLocalMockIfRequested();
+        if (window.CrazyGames && window.CrazyGames.SDK) { resolve(true); return; }
+        const s = document.createElement("script");
+        s.src = "https://sdk.crazygames.com/crazygames-sdk-v3.js";
+        s.async = true;
+        let done = false;
+        const finish = ok => { if (!done) { done = true; resolve(ok); } };
+        const timer = setTimeout(() => finish(false), 3000);
+        s.onload = () => { clearTimeout(timer); finish(true); };
+        s.onerror = () => { clearTimeout(timer); finish(false); };
+        document.head.appendChild(s);
       });
-      createUnityInstance(canvas, {
-        dataUrl: "Build/{{{ DATA_FILENAME }}}",
-        frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
-        codeUrl: "Build/{{{ CODE_FILENAME }}}",
-        streamingAssetsUrl: "StreamingAssets",
-        companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
-        productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
-        productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
-        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
-      }, value => { progress.value = value; }).then(() => {
-        loader.hidden = true;
-        canvas.focus({ preventScroll: true });
-      }).catch(error => {
-        console.error(error);
-        loader.querySelector("span").textContent = copy[document.documentElement.lang][2];
-        progress.hidden = true;
-      });
+
+      const cg = window.PixelHuntCG = {
+        ready: false,
+        platformMuted: params.get("muteAudio") === "true",
+        unity: null,
+        gameplayActive: false,
+        async boot() {
+          await loadSdkScript();
+          if (window.CrazyGames && window.CrazyGames.SDK) {
+            try {
+              await Promise.race([
+                window.CrazyGames.SDK.init(),
+                new Promise((_, rej) => setTimeout(() => rej(new Error("CG SDK init timeout")), 4000))
+              ]);
+              const env = window.CrazyGames.SDK.environment;
+              this.ready = env !== "disabled";
+              if (this.ready && window.CrazyGames.SDK.game) {
+                const st = window.CrazyGames.SDK.game.settings;
+                if (st && st.muteAudio) this.platformMuted = true;
+                if (typeof window.CrazyGames.SDK.game.addSettingsChangeListener === "function") {
+                  window.CrazyGames.SDK.game.addSettingsChangeListener(next => {
+                    this.platformMuted = !!(next && next.muteAudio) || params.get("muteAudio") === "true";
+                    if (this.unity) {
+                      try { this.unity.SendMessage("Lantern Glade", "OnPlatformMuteChanged", this.platformMuted ? 1 : 0); } catch (_) {}
+                    }
+                  });
+                }
+                try { window.CrazyGames.SDK.game.loadingStart(); } catch (_) {}
+              }
+            } catch (_) {
+              this.ready = false;
+            }
+          }
+          // Apply preferred language after cloud/local data module is initialized.
+          let preferred;
+          try { preferred = this.getData("pixelhunt.language.v1"); } catch (_) {}
+          const browserLanguage = (navigator.language || "en").toLowerCase().split("-")[0];
+          window.pixelHuntLanguage(supported(preferred) ? preferred : browserLanguage);
+        },
+        getData(key) {
+          if (this.ready && window.CrazyGames.SDK.data) {
+            try {
+              const v = window.CrazyGames.SDK.data.getItem(key);
+              if (v !== null && v !== undefined) return v;
+            } catch (_) {}
+          }
+          try { return window.localStorage.getItem(key); } catch (_) { return null; }
+        },
+        setData(key, value) {
+          let ok = false;
+          if (this.ready && window.CrazyGames.SDK.data) {
+            try {
+              if (value === "") window.CrazyGames.SDK.data.removeItem(key);
+              else window.CrazyGames.SDK.data.setItem(key, value);
+              ok = true;
+            } catch (_) {}
+          }
+          try {
+            if (value === "") window.localStorage.removeItem(key);
+            else window.localStorage.setItem(key, value);
+            ok = true;
+          } catch (_) {}
+          return ok ? 1 : 0;
+        },
+        gameplayStart() {
+          if (this.gameplayActive) return;
+          this.gameplayActive = true;
+          if (this.ready && window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.gameplayStart === "function") {
+            try { window.CrazyGames.SDK.game.gameplayStart(); } catch (_) {}
+          }
+        },
+        gameplayStop() {
+          if (!this.gameplayActive) return;
+          this.gameplayActive = false;
+          if (this.ready && window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.gameplayStop === "function") {
+            try { window.CrazyGames.SDK.game.gameplayStop(); } catch (_) {}
+          }
+        },
+        happytime() {
+          if (this.ready && window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.happytime === "function") {
+            try { window.CrazyGames.SDK.game.happytime(); } catch (_) {}
+          }
+        },
+        requestAd(kind, goName) {
+          const emit = (method) => {
+            if (this.unity) {
+              try { this.unity.SendMessage(goName, method, kind); } catch (_) {}
+            }
+          };
+          if (this.ready && window.CrazyGames.SDK.ad && typeof window.CrazyGames.SDK.ad.requestAd === "function") {
+            try {
+              window.CrazyGames.SDK.ad.requestAd(kind, {
+                adStarted: () => emit("OnSdkAdStarted"),
+                adFinished: () => emit("OnSdkAdFinished"),
+                adError: () => emit("OnSdkAdError")
+              });
+              return 1;
+            } catch (_) {}
+          }
+          if (kind === "rewarded" && typeof window.pixelHuntRewardedAd === "function") {
+            try {
+              window.pixelHuntRewardedAd(() => emit("OnSdkAdFinished"), () => emit("OnSdkAdError"));
+              return 1;
+            } catch (_) {}
+          }
+          return 0;
+        }
+      };
+
+      window.pixelHuntLanguage(params.get("lang") || (navigator.language || "en").toLowerCase().split("-")[0]);
+
+      (async () => {
+        await cg.boot();
+        try {
+          const instance = await createUnityInstance(canvas, {
+            dataUrl: "Build/{{{ DATA_FILENAME }}}",
+            frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+            codeUrl: "Build/{{{ CODE_FILENAME }}}",
+            streamingAssetsUrl: "StreamingAssets",
+            companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+            productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+            productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+            devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
+          }, value => { progress.value = value; });
+          cg.unity = instance;
+          if (cg.ready && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game) {
+            try { window.CrazyGames.SDK.game.loadingStop(); } catch (_) {}
+          }
+          try { instance.SendMessage("Lantern Glade", "OnPlatformMuteChanged", cg.platformMuted ? 1 : 0); } catch (_) {}
+          loader.hidden = true;
+          canvas.focus({ preventScroll: true });
+        } catch (error) {
+          console.error(error);
+          loader.querySelector("span").textContent = copy[document.documentElement.lang][2];
+          progress.hidden = true;
+        }
+      })();
     </script>
   </body>
 </html>

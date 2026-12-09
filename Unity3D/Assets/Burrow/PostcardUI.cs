@@ -83,7 +83,7 @@ namespace MosaicBurrow
             if (Button(new Rect(32,512,296,53), last ? Words.OpenAlbum : Words.Next, Aqua, 23))
             {
                 if (last) game.OpenCollection();
-                else game.NextPicture();
+                else game.NextPictureWithAd();
                 return;
             }
             if (!last && Button(new Rect(21,578,150,48), Words.Collection, Gold, 18))

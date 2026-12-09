@@ -185,7 +185,7 @@ namespace MosaicBurrow
         {
             gladeCamera = GladeArt.Node("Glade camera", transform, new(0, 16.6f, 9.4f)).AddComponent<Camera>();
             gladeCamera.orthographic = true;
-            gladeCamera.backgroundColor = new Color(0.08f, 0.33f, 0.78f);
+            gladeCamera.backgroundColor = new Color(0.18f, 0.26f, 0.38f);
             gladeCamera.clearFlags = CameraClearFlags.SolidColor;
             gladeCamera.allowHDR = false;
             gladeCamera.allowMSAA = true;
@@ -307,6 +307,7 @@ namespace MosaicBurrow
             if (Screen.width != viewportWidth || Screen.height != viewportHeight) UpdateViewport();
             TickRewardedAd();
             CheckLossEnergy();
+            CrazyPortal.SyncGameplay(initialized && !OverlayOpen && !NoMoves && !AdWatching);
             if(OverlayOpen)return;
             PollShortcuts();
             float delta = Time.deltaTime * (Fast ? 2f : 1f);
@@ -332,6 +333,9 @@ namespace MosaicBurrow
             foreach(var batch in batches)batch?.Flush();
             if(dirty || (workers.Count>0 && Time.unscaledTime>=nextCheckpoint))Save();
         }
+        private void OnDestroy() => CrazyPortal.SyncGameplay(false);
+        private void OnApplicationQuit() => CrazyPortal.SyncGameplay(false);
+
         private void PollShortcuts()
         {
             for(int i=0;i<Level.Columns;i++) if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i))) SelectBox(i,0);

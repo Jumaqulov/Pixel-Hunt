@@ -42,13 +42,14 @@ namespace MosaicBurrow
 
         internal static bool WriteValue(string key, string json)
         {
-            if (string.IsNullOrEmpty(json)) return false;
+            if (json == null) return false;
             try
             {
 #if UNITY_WEBGL && !UNITY_EDITOR
                 return PixelHunt_WriteProgress(key, json) == 1;
 #else
-                PlayerPrefs.SetString(key, json);
+                if (json.Length == 0) PlayerPrefs.DeleteKey(key);
+                else PlayerPrefs.SetString(key, json);
                 PlayerPrefs.Save();
                 return true;
 #endif

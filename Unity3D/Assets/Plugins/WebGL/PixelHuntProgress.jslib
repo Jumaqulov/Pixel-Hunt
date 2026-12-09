@@ -8,7 +8,8 @@ mergeInto(LibraryManager.library, {
     },
     PixelHunt_ReadProgress: function (key) {
         try {
-            var json = window.localStorage.getItem(UTF8ToString(key));
+            var k = UTF8ToString(key);
+            var json = window.PixelHuntCG ? window.PixelHuntCG.getData(k) : window.localStorage.getItem(k);
             if (!json) return 0;
             var size = lengthBytesUTF8(json) + 1;
             // Unity releases this buffer after marshalling the returned string.
@@ -21,23 +22,51 @@ mergeInto(LibraryManager.library, {
     },
     PixelHunt_WriteProgress: function (key, json) {
         try {
-            // Replace one whole checkpoint synchronously, including in an embedded player.
-            window.localStorage.setItem(UTF8ToString(key), UTF8ToString(json));
+            var k = UTF8ToString(key);
+            var val = UTF8ToString(json);
+            if (window.PixelHuntCG) return window.PixelHuntCG.setData(k, val);
+            if (val === '') window.localStorage.removeItem(k);
+            else window.localStorage.setItem(k, val);
             return 1;
         } catch (error) {
             // Blocked storage or a quota failure leaves the previous checkpoint intact.
             return 0;
         }
     },
+    PixelHunt_IsPlatformMuted: function () {
+        try {
+            return (window.PixelHuntCG && window.PixelHuntCG.platformMuted) ? 1 : 0;
+        } catch (_) {
+            return 0;
+        }
+    },
+    PixelHunt_GameplayStart: function () {
+        try {
+            if (window.PixelHuntCG) window.PixelHuntCG.gameplayStart();
+        } catch (_) {}
+    },
+    PixelHunt_GameplayStop: function () {
+        try {
+            if (window.PixelHuntCG) window.PixelHuntCG.gameplayStop();
+        } catch (_) {}
+    },
+    PixelHunt_HappyTime: function () {
+        try {
+            if (window.PixelHuntCG) window.PixelHuntCG.happytime();
+        } catch (_) {}
+    },
+    PixelHunt_RequestAd: function (kindPtr, goNamePtr) {
+        try {
+            if (window.PixelHuntCG) {
+                return window.PixelHuntCG.requestAd(UTF8ToString(kindPtr), UTF8ToString(goNamePtr));
+            }
+        } catch (_) {}
+        return 0;
+    },
     PixelHunt_TryCustomRewardedAd: function (goNamePtr) {
         try {
-            if (typeof window.pixelHuntRewardedAd === 'function') {
-                var goName = UTF8ToString(goNamePtr);
-                window.pixelHuntRewardedAd(
-                    function () { if (typeof SendMessage === 'function') SendMessage(goName, 'OnExternalAdRewarded'); },
-                    function () { if (typeof SendMessage === 'function') SendMessage(goName, 'OnExternalAdFailed'); }
-                );
-                return 1;
+            if (window.PixelHuntCG) {
+                return window.PixelHuntCG.requestAd('rewarded', UTF8ToString(goNamePtr));
             }
         } catch (_) {}
         return 0;

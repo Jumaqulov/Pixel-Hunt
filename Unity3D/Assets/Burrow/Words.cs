@@ -168,6 +168,8 @@ namespace MosaicBurrow
         internal static string WatchAdPrompt => Pick("Reklama ko‘rib +1 energiya oling!", "Watch a short ad to get +1 energy!", "Посмотрите рекламу и получите +1 энергию!");
         internal static string WatchAdBtn => Pick("Reklama · +1", "Watch Ad · +1", "Реклама · +1");
         internal static string AdPlaying => Pick("Reklama ko‘rsatilmoqda…", "Watching ad…", "Идёт реклама…");
+        internal static string AdFailed => Pick("Reklama topilmadi. Keyinroq urinib ko‘ring.", "Ad unavailable. Try again shortly.", "Реклама недоступна. Попробуйте позже.");
+        internal static string CommercialBreak => Pick("Qisqa tanaffus…", "Short break…", "Короткая пауза…");
         internal static string EnergyReady => Pick("O‘ynash uchun energiya yetarli!", "You have energy ready to play!", "Энергии достаточно для игры!");
     }
 }
