@@ -17,7 +17,9 @@ namespace MosaicBurrow
         private readonly int[] queue;
         private readonly int[] bestPixel;
         private readonly int[] counts;
+        private readonly List<(int Row, int Column)> pathScratch = new(128);
         private bool dirty;
+        internal int Revision { get; private set; }
 
         internal MosaicRoutes(int width, int height, int crewCount)
         {
@@ -43,6 +45,7 @@ namespace MosaicBurrow
                 for (int column = 0; column < width; column++)
                     colors[Index(row, column)] = picture[row, column];
             dirty = true;
+            Revision++;
         }
 
         internal int Available(int crew)
@@ -69,7 +72,7 @@ namespace MosaicBurrow
         internal void RestoreReservation(Delivery trip)
         {
             if(!Open(trip.Row,trip.Column,trip.Crew))throw new ArgumentException("No valid saved target");
-            reserved[Index(trip.Row,trip.Column)]=true;dirty=true;
+            reserved[Index(trip.Row,trip.Column)]=true;dirty=true;Revision++;
         }
         internal bool TryReserve(int crew, out Delivery delivery)
         {
@@ -80,17 +83,18 @@ namespace MosaicBurrow
                 delivery = default;
                 return false;
             }
-            var path = new List<(int Row, int Column)>();
+            pathScratch.Clear();
             for (int current = approach[pixel]; ; current = predecessor[current])
             {
-                path.Add(Cell(current));
+                pathScratch.Add(Cell(current));
                 if (current == entry) break;
             }
-            path.Reverse();
+            pathScratch.Reverse();
             var target = Cell(pixel);
-            delivery = new Delivery(target.Row, target.Column, crew, path.ToArray());
+            delivery = new Delivery(target.Row, target.Column, crew, pathScratch.ToArray());
             reserved[pixel] = true;
             dirty = true;
+            Revision++;
             return true;
         }
 
@@ -102,6 +106,7 @@ namespace MosaicBurrow
             colors[pixel] = -1;
             reserved[pixel] = false;
             dirty = true;
+            Revision++;
         }
 
         private void Refresh()

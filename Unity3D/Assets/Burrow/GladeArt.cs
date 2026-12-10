@@ -51,7 +51,11 @@ namespace MosaicBurrow
             RenderSettings.ambientGroundColor = new Color(.48f,.34f,.25f);
             RenderSettings.ambientIntensity = 1.03f;
             RenderSettings.fog = false;
+#if UNITY_WEBGL || UNITY_ANDROID || UNITY_IOS
+            QualitySettings.antiAliasing = 0;
+#else
             QualitySettings.antiAliasing = 4;
+#endif
             QualitySettings.shadowDistance = 32;
 
             var sun = Node("Softbox key", parent, new(-4, 7, -2)).AddComponent<Light>();

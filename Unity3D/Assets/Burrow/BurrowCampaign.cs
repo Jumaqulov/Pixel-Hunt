@@ -31,6 +31,8 @@ namespace MosaicBurrow
         private readonly HashSet<int> delivered=new();
         private int collectedMask;
         private bool dirty, tutorialDone;
+        private int deliveriesSinceSave, savedProgress;
+        private bool savedCarrying, saveImmediate;
         private float nextCheckpoint;
         private bool campaignBlocked, campaignWriteFailed, energyWriteFailed;
         private EnergySave restoredEnergy;
@@ -95,6 +97,13 @@ namespace MosaicBurrow
             };
         }
 
+        private bool HasCarryingWorker()
+        {
+            for(int i=0;i<workers.Count;i++)
+                if(workers[i].Actor.HasCargo)return true;
+            return false;
+        }
+
         private void Save()
         {
             // Browsing the album, changing settings or blurring a new home
@@ -102,7 +111,9 @@ namespace MosaicBurrow
             if(!HasStarted || !initialized || Tray==null || campaignBlocked)return;
             var data=CaptureBoard();
             campaignWriteFailed=!ProgressStore.Write(JsonUtility.ToJson(data));
-            dirty=false;nextCheckpoint=Time.unscaledTime+1;
+            dirty=false;saveImmediate=false;deliveriesSinceSave=0;
+            savedProgress=Progress;savedCarrying=HasCarryingWorker();
+            nextCheckpoint=Time.unscaledTime+2.5f;
         }
 
         private void OnApplicationPause(bool paused){if(paused)Save();}
@@ -208,7 +219,9 @@ namespace MosaicBurrow
             }
             foreach(var batch in batches)batch?.Flush();
             if(tutorialDone)HintLane=-1;else ApplyOpeningHint();
-            nextCheckpoint=Time.unscaledTime+1;
+            dirty=false;saveImmediate=false;deliveriesSinceSave=0;
+            savedProgress=Progress;savedCarrying=HasCarryingWorker();
+            nextCheckpoint=Time.unscaledTime+2.5f;
         }
     }
 }

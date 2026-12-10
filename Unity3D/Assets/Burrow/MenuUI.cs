@@ -14,6 +14,7 @@ namespace MosaicBurrow
             bottomBar, playTriangle, tabAlbum, tabGear, boltIcon, ctaPlay,
             modalCabinet, modalRibbon, closeBtn;
         private static GUIStyle font;
+        private static readonly Vector2[] StrokeOffsets={new(-1,0),new(1,0),new(0,-1),new(0,1),new(0,1.6f)};
         private enum Symbol { Play, Album, Settings, Restart, Home, Back, Check }
 
         private static void Init()
@@ -182,7 +183,7 @@ namespace MosaicBurrow
         {
             if(Event.current.type!=EventType.Repaint)return;
             Words.Fit(font,caption,size,r.width-4);
-            foreach(var d in new[]{new Vector2(-1,0),new Vector2(1,0),new Vector2(0,-1),new Vector2(0,1),new Vector2(0,1.6f)})
+            foreach(var d in StrokeOffsets)
             {
                 font.normal.textColor=stroke;
                 GUI.Label(new Rect(r.x+d.x,r.y+d.y,r.width,r.height),caption,font);

@@ -23,6 +23,19 @@ namespace MosaicBurrow
         private ColorTray.Card nextAfterRecall;
         private int recallLane;
         private bool inspectingBoard;
+        private Texture2D highlightShadowTex, highlightGlowTex;
+        private Color32[] highlightShadowBuf, highlightGlowBuf;
+        private int cachedHintPigment = -1, cachedHintNavRev = -1, cachedHintTexW, cachedHintTexH;
+
+        internal void InvalidateHighlights() { cachedHintPigment = -1; }
+        private void ReleaseHighlights()
+        {
+            if (highlightShadowTex != null) Destroy(highlightShadowTex);
+            if (highlightGlowTex != null) Destroy(highlightGlowTex);
+            highlightShadowTex = null;
+            highlightGlowTex = null;
+            cachedHintPigment = -1;
+        }
         private void ApplyOpeningHint()
         {
             recallSeat=-1;
@@ -190,29 +203,89 @@ namespace MosaicBurrow
             }
             float pulse=ReducedMotion ? .25f : .5f+.5f*Mathf.Sin(HudTime*4);
             var sun=Color.Lerp(new Color(1,.72f,.015f),Color.white,pulse);
-            for(int row=0;row<Height;row++)for(int col=0;col<Width;col++){
-                int pigment=tileColors[row,col];
-                if(p!=pigment || !navigation.Occupied(row,col) || !navigation.Open(row,col,p))continue;
-                Vector2 center=first+col*across+row*down;
-                float w=Mathf.Clamp(size*.052f,1.1f,2.1f);
-                var bounds=new Rect(center.x-width*.5f,center.y-height*.5f,width,height);
-                OutlineOpen(bounds,w+(large ? 1.4f : .7f),new Color(.20f,.08f,.14f,.92f),row,col,p);
-                float inset=large ? .85f : .25f;
-                OutlineOpen(new Rect(bounds.x+inset,bounds.y+inset,width-2*inset,height-2*inset),w,sun,row,col,p);
+            float w=Mathf.Clamp(size*.052f,1.1f,2.1f);
+            float inset=large ? .85f : .25f;
+            float shadowW=w+(large ? 1.4f : .7f);
+            Rect boardRect=new(first.x-width*.5f-3f,first.y-height*.5f-3f,
+                Mathf.Max(4f,Width*width+6f),Mathf.Max(4f,Height*height+6f));
+            int texW=Mathf.Clamp(Mathf.CeilToInt(boardRect.width*2f),32,768);
+            int texH=Mathf.Clamp(Mathf.CeilToInt(boardRect.height*2f),32,768);
+            if (highlightShadowTex==null || cachedHintPigment!=p || cachedHintNavRev!=navigation.Revision ||
+                cachedHintTexW!=texW || cachedHintTexH!=texH)
+            {
+                RebuildHighlightStamps(p,first,across,down,width,height,shadowW,inset,w,boardRect,texW,texH);
             }
+            var oldCol=GUI.color;
+            GUI.color=new Color(.20f,.08f,.14f,.92f);
+            GUI.DrawTexture(boardRect,highlightShadowTex,ScaleMode.StretchToFill);
+            GUI.color=sun;
+            GUI.DrawTexture(boardRect,highlightGlowTex,ScaleMode.StretchToFill);
+            GUI.color=oldCol;
             if(inspect)InspectBeads(first,across.x,down.y,p);
         }
-        // Keep internal enamel seams visible inside a highlighted patch.
-        private void OutlineOpen(Rect r,float w,Color tint,int row,int col,int pigment)
+
+        private void RebuildHighlightStamps(int p,Vector2 first,Vector2 across,Vector2 down,
+            float width,float height,float shadowW,float inset,float w,Rect boardRect,int texW,int texH)
         {
-            bool Lit(int y,int x)=>y>=0 && x>=0 && y<Height && x<Width && navigation.Open(y,x,pigment);
-            Color old=GUI.color;
-            GUI.color=tint;
-            if(!Lit(row-1,col))GUI.DrawTexture(new Rect(r.x,r.y,r.width,w),Texture2D.whiteTexture);
-            if(!Lit(row+1,col))GUI.DrawTexture(new Rect(r.x,r.yMax-w,r.width,w),Texture2D.whiteTexture);
-            if(!Lit(row,col-1))GUI.DrawTexture(new Rect(r.x,r.y,w,r.height),Texture2D.whiteTexture);
-            if(!Lit(row,col+1))GUI.DrawTexture(new Rect(r.xMax-w,r.y,w,r.height),Texture2D.whiteTexture);
-            GUI.color=old;
+            if(highlightShadowTex==null || highlightShadowTex.width!=texW || highlightShadowTex.height!=texH)
+            {
+                if(highlightShadowTex!=null)Destroy(highlightShadowTex);
+                if(highlightGlowTex!=null)Destroy(highlightGlowTex);
+                highlightShadowTex=new Texture2D(texW,texH,TextureFormat.RGBA32,false)
+                    { name="HintHighlightShadow", wrapMode=TextureWrapMode.Clamp, filterMode=FilterMode.Bilinear };
+                highlightGlowTex=new Texture2D(texW,texH,TextureFormat.RGBA32,false)
+                    { name="HintHighlightGlow", wrapMode=TextureWrapMode.Clamp, filterMode=FilterMode.Bilinear };
+            }
+            int len=texW*texH;
+            if(highlightShadowBuf==null || highlightShadowBuf.Length<len)highlightShadowBuf=new Color32[len];
+            else System.Array.Clear(highlightShadowBuf,0,len);
+            if(highlightGlowBuf==null || highlightGlowBuf.Length<len)highlightGlowBuf=new Color32[len];
+            else System.Array.Clear(highlightGlowBuf,0,len);
+
+            float sx=texW/boardRect.width, sy=texH/boardRect.height;
+            bool Lit(int y,int x)=>y>=0 && x>=0 && y<Height && x<Width && navigation.Open(y,x,p);
+            for(int row=0;row<Height;row++)for(int col=0;col<Width;col++)
+            {
+                if(tileColors[row,col]!=p || !navigation.Occupied(row,col) || !navigation.Open(row,col,p))continue;
+                Vector2 center=first+col*across+row*down;
+                var bounds=new Rect(center.x-width*.5f,center.y-height*.5f,width,height);
+                var glowR=new Rect(bounds.x+inset,bounds.y+inset,width-2f*inset,height-2f*inset);
+                bool top=!Lit(row-1,col),bot=!Lit(row+1,col),left=!Lit(row,col-1),right=!Lit(row,col+1);
+                StampPerimeter(highlightShadowBuf,boardRect,texW,texH,sx,sy,bounds,shadowW,top,bot,left,right);
+                StampPerimeter(highlightGlowBuf,boardRect,texW,texH,sx,sy,glowR,w,top,bot,left,right);
+            }
+            highlightShadowTex.SetPixels32(highlightShadowBuf);
+            highlightShadowTex.Apply(false,false);
+            highlightGlowTex.SetPixels32(highlightGlowBuf);
+            highlightGlowTex.Apply(false,false);
+            cachedHintPigment=p;
+            cachedHintNavRev=navigation.Revision;
+            cachedHintTexW=texW;
+            cachedHintTexH=texH;
+        }
+
+        private static void StampPerimeter(Color32[] buf,Rect board,int texW,int texH,float sx,float sy,
+            Rect r,float edgeW,bool top,bool bot,bool left,bool right)
+        {
+            if(top)FillTexRect(buf,board,texW,texH,sx,sy,r.x,r.y,r.width,edgeW);
+            if(bot)FillTexRect(buf,board,texW,texH,sx,sy,r.x,r.yMax-edgeW,r.width,edgeW);
+            if(left)FillTexRect(buf,board,texW,texH,sx,sy,r.x,r.y,edgeW,r.height);
+            if(right)FillTexRect(buf,board,texW,texH,sx,sy,r.xMax-edgeW,r.y,edgeW,r.height);
+        }
+
+        private static void FillTexRect(Color32[] buf,Rect board,int texW,int texH,float sx,float sy,
+            float rx,float ry,float rw,float rh)
+        {
+            int x0=Mathf.Clamp(Mathf.FloorToInt((rx-board.x)*sx),0,texW-1);
+            int x1=Mathf.Clamp(Mathf.CeilToInt((rx+rw-board.x)*sx),x0+1,texW);
+            int y0=Mathf.Clamp(Mathf.FloorToInt((ry-board.y)*sy),0,texH-1);
+            int y1=Mathf.Clamp(Mathf.CeilToInt((ry+rh-board.y)*sy),y0+1,texH);
+            var white=new Color32(255,255,255,255);
+            for(int iy=y0;iy<y1;iy++)
+            {
+                int rowStart=(texH-1-iy)*texW;
+                for(int ix=x0;ix<x1;ix++)buf[rowStart+ix]=white;
+            }
         }
 
         private void InspectBeads(Vector2 first,float dx,float dy,int hint)
