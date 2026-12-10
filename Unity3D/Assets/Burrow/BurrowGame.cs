@@ -21,7 +21,7 @@ namespace MosaicBurrow
         private int ConcurrentWorkers => Total >= 1000 ? 24 : Total >= 400 ? 20 : Total >= 200 ? 16 : 12;
         private float DispatchInterval => Total >= 1000 ? .12f : Total >= 400 ? .17f : Total >= 200 ? .23f : .32f;
         private float WalkSpeed => Total >= 1000 ? 2.10f : Total >= 400 ? 1.90f : Total >= 200 ? 1.72f : 1.55f;
-        private float GaitSpeed => (Fast ? 1.8f : .9f) * (WalkSpeed / 1.55f);
+        private float GaitSpeed => (EffectiveFast ? 1.8f : .9f) * (WalkSpeed / 1.55f);
         private const float TraySurface = 0.081f;
         public static readonly string[] CrewNames = BerryPicture.Names;
         public static readonly string[] CrewColors = BerryPicture.Hex;
@@ -31,7 +31,6 @@ namespace MosaicBurrow
         internal readonly int[] FromDepth=new int[ColorTray.Columns];
         internal readonly float[] SeatPlacedAt=new float[ColorTray.SlotCount];
         internal readonly int[] SeatFromLane=new int[ColorTray.SlotCount];
-        internal readonly float[] slotSurgeUntil = new float[ColorTray.SlotCount];
         private MeshFilter arenaPlateFilter, arenaUndercutFilter, arenaBezelFilter;
         private Mesh arenaPlateMesh, arenaUndercutMesh, arenaBezelMesh;
         private Transform burrowNest, dockRoot;
@@ -131,7 +130,7 @@ namespace MosaicBurrow
         private void SyncDock3D()
         {
             if (dockRoot == null || Tray == null) return;
-            bool show = initialized && (!OverlayOpen || RestartOpen) && !AdWatching;
+            bool show = initialized && !HomeOpen;
             if (dockRoot.gameObject.activeSelf != show) dockRoot.gameObject.SetActive(show);
             if (!show) return;
             int occupied = 0, waiting = 0;
@@ -142,12 +141,12 @@ namespace MosaicBurrow
                 occupied++;
                 if (!ColorTray.IsWorking(slot, navigation)) waiting++;
             }
-            bool critical = !NoMoves && Tray.Slots.Length > 1 && occupied == Tray.Slots.Length - 1 && waiting > 0;
+            bool critical = !GameplayModalOpen && Tray.Slots.Length > 1 && occupied == Tray.Slots.Length - 1 && waiting > 0;
             float warn = critical ? (ReducedMotion ? 0.72f : 0.40f + 0.60f * (0.5f + 0.5f * Mathf.Sin(HudTime * 6.0f))) : 0f;
             Color rimIdle = HexCol("#5E86BC"), wellRimIdle = HexCol("#36598E"), danger = HexCol("#FF5A4E");
             dockRimMat.color = critical ? Color.Lerp(rimIdle, danger, warn) : rimIdle;
 
-            Color aqua = HexCol("#3BE6FF"), gold = HexCol("#FFC92E"), mint = HexCol("#52FFB8");
+            Color aqua = HexCol("#3BE6FF"), gold = HexCol("#FFC92E");
             for (int i = 0; i < Tray.Slots.Length; i++)
             {
                 var slot = Tray.Slots[i];
@@ -158,23 +157,8 @@ namespace MosaicBurrow
                 slotCrateQuads[i].gameObject.SetActive(active);
                 if (!active) continue;
                 slotCrateMats[i].mainTexture = crateTextures[slot.Pigment];
-                bool working = ColorTray.IsWorking(slot, navigation);
-                Color baseGlow = working ? aqua : gold;
-                if (working && HudTime < slotSurgeUntil[i])
-                {
-                    float surge = Mathf.Clamp01((slotSurgeUntil[i] - HudTime) / 0.55f);
-                    slotGlowMats[i].color = Color.Lerp(baseGlow, mint, surge * 0.85f);
-                }
-                else slotGlowMats[i].color = baseGlow;
+                slotGlowMats[i].color = ColorTray.IsWorking(slot, navigation) ? aqua : gold;
             }
-        }
-
-        internal Vector2 ProjectNest()
-        {
-            if (gladeCamera == null || Layout.Scale <= 0f)
-                return new Vector2(Layout.Stage.center.x, Layout.Stage.yMax - 36f);
-            var v = gladeCamera.WorldToScreenPoint(new Vector3(0f, 0.06f, NestZ));
-            return new Vector2(v.x, Screen.height - v.y) / Layout.Scale;
         }
 
         private float SlotColumnFloat(int slot)
@@ -214,6 +198,9 @@ namespace MosaicBurrow
         private readonly BeadBatch[] batches = new BeadBatch[BerryPicture.Names.Length];
         internal ColorTray Tray { get; private set; }
         internal bool Fast { get; private set; }
+        private bool autoFast;
+        internal bool AutoFast => autoFast && !Fast && !Cleared && !NoMoves;
+        internal bool EffectiveFast => Fast || AutoFast;
         internal bool WaitingForEdge
         {
             get
@@ -241,6 +228,12 @@ namespace MosaicBurrow
         private Vector3 antModelOffset;
         private int viewportWidth;
         private int viewportHeight;
+        private RenderTexture blurCaptureRt, blurTempRt, blurFinalRt;
+        private Material modalBlurMat;
+        private bool blurCached;
+        private int blurW, blurH, blurLevel = -1, blurProg = -1;
+        internal bool GameplayModalOpen => initialized && !HomeOpen && (OverlayOpen || NoMoves || RestartOpen);
+        internal Texture BlurredScene => GameplayModalOpen && blurCached ? blurFinalRt : null;
 
         public int Progress { get; private set; }
         public bool Ready => antPrefab != null;
@@ -423,8 +416,8 @@ namespace MosaicBurrow
             else foreach(var batch in batches)batch?.Reset();
             Tray=new ColorTray(Level);
             for(int i=0;i<ColorTray.Columns;i++){RaisedAt[i]=-100;ToSeat[i]=-1;MovedCard[i]=null;}
-            for(int i=0;i<ColorTray.SlotCount;i++){SeatPlacedAt[i]=-100;SeatFromLane[i]=-1;slotSurgeUntil[i]=0f;}
-            HintLane=-1;messageUntil=0;slotHintUntil=0;tutorialDone=false;hintUsed=false;
+            for(int i=0;i<ColorTray.SlotCount;i++){SeatPlacedAt[i]=-100;SeatFromLane[i]=-1;}
+            HintLane=-1;messageUntil=0;slotHintUntil=0;tutorialDone=false;hintUsed=false;autoFast=false;
             dirty=false;saveImmediate=false;deliveriesSinceSave=0;savedProgress=0;savedCarrying=false;
             Progress=0;waveTime=0;nextDispatch=0;turn=0;
             art.ApplyMood(LevelIndex,gladeCamera,trim,inset);
@@ -451,7 +444,9 @@ namespace MosaicBurrow
             RaisedAt[lane]=Time.unscaledTime; FromDepth[lane]=depth;
             ToSeat[lane]=seat;MovedCard[lane]=card;
             if(seat>=0 && seat<SeatPlacedAt.Length){SeatPlacedAt[seat]=Time.unscaledTime;SeatFromLane[seat]=lane;}
-            HintLane=-1;messageUntil=0;tutorialDone=true;Save();
+            HintLane=-1;messageUntil=0;tutorialDone=true;
+            if(Tray.SupplyEmpty && !Cleared){autoFast=true;SyncGait();}
+            Save();
         }
         internal void TapWorkSlot(int index)
         {
@@ -472,15 +467,7 @@ namespace MosaicBurrow
             if(!first && slotObj!=null)slotObj.Flying++;
             nextDispatch=waveTime+DispatchInterval;
             dirty=true;
-            if (wokeWaitingSlot)
-            {
-                saveImmediate = true;
-                if (slotObj.Left >= 2)
-                {
-                    slotSurgeUntil[slot] = HudTime + 0.55f;
-                    SoundWaveUnlock();
-                }
-            }
+            if (wokeWaitingSlot) saveImmediate = true;
         }
 
         private Worker Spawn(int slot, MosaicRoutes.Delivery delivery, float elapsed)
@@ -563,11 +550,12 @@ namespace MosaicBurrow
             if (Screen.width != viewportWidth || Screen.height != viewportHeight) UpdateViewport();
             SyncDock3D();
             TickRewardedAd();
+            TickEnergyRegen();
             CheckLossEnergy();
             CrazyPortal.SyncGameplay(initialized && !OverlayOpen && !NoMoves && !AdWatching);
             if(OverlayOpen)return;
             PollShortcuts();
-            float delta = Time.deltaTime * (Fast ? 2f : 1f);
+            float delta = Time.deltaTime * (EffectiveFast ? 2f : 1f);
             waveTime += delta;
             for(int i=workers.Count-1;i>=0;i--)
                 if(MoveAnt(workers[i],delta)) workers.RemoveAt(i);
@@ -591,8 +579,93 @@ namespace MosaicBurrow
             if(dirty && (saveImmediate || (workers.Count==0 && pending.Count==0) ||
                 deliveriesSinceSave>=20 || Time.unscaledTime>=nextCheckpoint))Save();
         }
+        private void LateUpdate()
+        {
+            if (!Ready) return;
+            if (!GameplayModalOpen)
+            {
+                blurCached = false;
+                if (gladeCamera != null && !gladeCamera.enabled)
+                {
+                    gladeCamera.targetTexture = null;
+                    gladeCamera.enabled = true;
+                }
+                return;
+            }
+            if (gladeCamera == null) return;
+            int w2 = Mathf.Max(64, Screen.width / 2), h2 = Mathf.Max(64, Screen.height / 2);
+            int w4 = Mathf.Max(32, Screen.width / 4), h4 = Mathf.Max(32, Screen.height / 4);
+            if (gladeCamera.enabled) gladeCamera.enabled = false;
+            if (blurCached && blurW == Screen.width && blurH == Screen.height &&
+                blurLevel == LevelIndex && blurProg == Progress) return;
+
+            EnsureBlurRt(ref blurCaptureRt, w2, h2, 16, "ModalBlurCapture");
+            EnsureBlurRt(ref blurTempRt, w4, h4, 0, "ModalBlurTemp");
+            EnsureBlurRt(ref blurFinalRt, w4, h4, 0, "ModalBlurFinal");
+            if (modalBlurMat == null)
+            {
+                var sh = Resources.Load<Shader>("ModalBlur");
+                if (sh != null) modalBlurMat = new Material(sh) { hideFlags = HideFlags.HideAndDontSave };
+            }
+            SyncDock3D();
+            var prevActive = RenderTexture.active;
+            try
+            {
+                gladeCamera.targetTexture = blurCaptureRt;
+                gladeCamera.Render();
+                gladeCamera.targetTexture = null;
+                if (modalBlurMat != null)
+                {
+                    modalBlurMat.SetVector("_BlurDir", new Vector4(1f / w2, 0f, 0f, 0f));
+                    Graphics.Blit(blurCaptureRt, blurTempRt, modalBlurMat);
+                    modalBlurMat.SetVector("_BlurDir", new Vector4(0f, 1f / h4, 0f, 0f));
+                    Graphics.Blit(blurTempRt, blurFinalRt, modalBlurMat);
+                    modalBlurMat.SetVector("_BlurDir", new Vector4(1.6f / w4, 0f, 0f, 0f));
+                    Graphics.Blit(blurFinalRt, blurTempRt, modalBlurMat);
+                    modalBlurMat.SetVector("_BlurDir", new Vector4(0f, 1.6f / h4, 0f, 0f));
+                    Graphics.Blit(blurTempRt, blurFinalRt, modalBlurMat);
+                }
+                else
+                {
+                    Graphics.Blit(blurCaptureRt, blurFinalRt);
+                }
+            }
+            finally
+            {
+                RenderTexture.active = prevActive;
+            }
+            blurCached = true;
+            blurW = Screen.width; blurH = Screen.height;
+            blurLevel = LevelIndex; blurProg = Progress;
+        }
+
+        private static void EnsureBlurRt(ref RenderTexture rt, int w, int h, int depth, string rtName)
+        {
+            if (rt != null && rt.width == w && rt.height == h) return;
+            if (rt != null) { rt.Release(); Destroy(rt); }
+            rt = new RenderTexture(w, h, depth, RenderTextureFormat.ARGB32)
+            {
+                name = rtName,
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.HideAndDontSave
+            };
+            rt.Create();
+        }
+
+        private void ReleaseSceneBlur()
+        {
+            blurCached = false;
+            if (gladeCamera != null) gladeCamera.targetTexture = null;
+            if (blurCaptureRt != null) { blurCaptureRt.Release(); Destroy(blurCaptureRt); blurCaptureRt = null; }
+            if (blurTempRt != null) { blurTempRt.Release(); Destroy(blurTempRt); blurTempRt = null; }
+            if (blurFinalRt != null) { blurFinalRt.Release(); Destroy(blurFinalRt); blurFinalRt = null; }
+            if (modalBlurMat != null) { Destroy(modalBlurMat); modalBlurMat = null; }
+        }
+
         private void OnDestroy()
         {
+            ReleaseSceneBlur();
             ReleaseHighlights();
             CrazyPortal.SyncGameplay(false);
         }

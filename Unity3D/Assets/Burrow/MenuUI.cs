@@ -7,12 +7,12 @@ namespace MosaicBurrow
     {
         private static Color Hex(string s) { ColorUtility.TryParseHtmlString(s,out var c); return c; }
         private static readonly Color Ink=Hex("#102961"), SubInk=Hex("#3B5C9B"), Paper=Hex("#F9FCFF"),
-            Navy=Hex("#09245E"), DeepBlue=Hex("#103B96"), Cobalt=Hex("#1D67E4"), Sky=Hex("#2684FF"),
-            Gold=Hex("#FFC82C"), GoldRim=Hex("#9E5E06"), PlayGreen=Hex("#28C848"), MutedSlate=Hex("#6C89BC"),
+            Navy=Hex("#09245E"), DeepBlue=Hex("#103B96"), Gold=Hex("#FFC82C"),
+            GoldRim=Hex("#9E5E06"), PlayGreen=Hex("#28C848"),
             CardBg=Hex("#D5E6FE"), CardEdge=Hex("#B2CCF3"), Shade=new Color(.03f,.09f,.25f,.42f);
         private static Texture2D backdrop, vignette, mascot, title, icons,
             bottomBar, playTriangle, tabAlbum, tabGear, boltIcon, ctaPlay,
-            modalCabinet, modalRibbon, closeBtn;
+            modalCabinet, modalRibbon, closeBtn, modalSpotlight;
         private static GUIStyle font;
         private static readonly Vector2[] StrokeOffsets={new(-1,0),new(1,0),new(0,-1),new(0,1),new(0,1.6f)};
         private enum Symbol { Play, Album, Settings, Restart, Home, Back, Check }
@@ -49,18 +49,130 @@ namespace MosaicBurrow
                 GUI.DrawTexture(screen,vignette,ScaleMode.StretchToFill);
         }
 
+        internal static void DrawBlurredSprite(Rect r,Texture tex,float radius=3.8f,float alpha=0.85f)
+        {
+            if(Event.current.type!=EventType.Repaint || tex==null || alpha<=0.001f)return;
+            var old=GUI.color;
+            GUI.color=new Color(old.r,old.g,old.b,old.a*alpha*0.26f);
+            GUI.DrawTexture(r,tex,ScaleMode.StretchToFill);
+            GUI.color=new Color(old.r,old.g,old.b,old.a*alpha*0.11f);
+            GUI.DrawTexture(new Rect(r.x+radius,r.y,r.width,r.height),tex,ScaleMode.StretchToFill);
+            GUI.DrawTexture(new Rect(r.x-radius,r.y,r.width,r.height),tex,ScaleMode.StretchToFill);
+            GUI.DrawTexture(new Rect(r.x,r.y+radius,r.width,r.height),tex,ScaleMode.StretchToFill);
+            GUI.DrawTexture(new Rect(r.x,r.y-radius,r.width,r.height),tex,ScaleMode.StretchToFill);
+            float diag=radius*0.8f;
+            GUI.color=new Color(old.r,old.g,old.b,old.a*alpha*0.075f);
+            GUI.DrawTexture(new Rect(r.x+diag,r.y+diag,r.width,r.height),tex,ScaleMode.StretchToFill);
+            GUI.DrawTexture(new Rect(r.x-diag,r.y+diag,r.width,r.height),tex,ScaleMode.StretchToFill);
+            GUI.DrawTexture(new Rect(r.x+diag,r.y-diag,r.width,r.height),tex,ScaleMode.StretchToFill);
+            GUI.DrawTexture(new Rect(r.x-diag,r.y-diag,r.width,r.height),tex,ScaleMode.StretchToFill);
+            GUI.color=old;
+        }
+
+        internal static void DrawBlurredBox(Rect r,Color col,float corner,float radius=3.5f)
+        {
+            if(Event.current.type!=EventType.Repaint)return;
+            Box(Inset(r,-radius,-radius),new Color(col.r,col.g,col.b,col.a*0.22f),corner+radius);
+            Box(Inset(r,-radius*0.45f,-radius*0.45f),new Color(col.r,col.g,col.b,col.a*0.38f),corner+radius*0.45f);
+            Box(r,new Color(col.r,col.g,col.b,col.a*0.45f),corner);
+        }
+
+        internal static void DrawModalCurtain(BurrowLayout l)
+        {
+            if(font==null)Init();
+            if(Event.current.type!=EventType.Repaint)return;
+            Rect screen=new(0,0,l.Width,l.Height);
+            Box(screen,new Color(.055f,.115f,.245f,.66f),0);
+            if(vignette!=null)
+            {
+                var old=GUI.color;
+                GUI.color=new Color(1f,1f,1f,.50f);
+                GUI.DrawTexture(screen,vignette,ScaleMode.StretchToFill);
+                GUI.color=old;
+            }
+            if(modalSpotlight==null)
+            {
+                const int sz=128;
+                modalSpotlight=new Texture2D(sz,sz,TextureFormat.RGBA32,false)
+                    { name="ModalSpotlight", wrapMode=TextureWrapMode.Clamp, filterMode=FilterMode.Bilinear };
+                var px=new Color32[sz*sz];
+                Color tint=Hex("#2E74E8");
+                for(int y=0;y<sz;y++)
+                {
+                    float dy=(y+0.5f)/(sz*0.5f)-1f;
+                    for(int x=0;x<sz;x++)
+                    {
+                        float dx=(x+0.5f)/(sz*0.5f)-1f;
+                        float d=Mathf.Clamp01(Mathf.Sqrt(dx*dx+dy*dy));
+                        float a=Mathf.Pow(1f-d,2f);
+                        px[y*sz+x]=new Color(tint.r,tint.g,tint.b,a);
+                    }
+                }
+                modalSpotlight.SetPixels32(px);
+                modalSpotlight.Apply(false,true);
+            }
+            if(modalSpotlight!=null)
+            {
+                float spotSize=Mathf.Max(l.Width,l.Height)*0.95f;
+                var old=GUI.color;
+                GUI.color=new Color(1f,1f,1f,.22f);
+                GUI.DrawTexture(new Rect(l.Width*0.5f-spotSize*0.5f,l.Height*0.5f-spotSize*0.5f,spotSize,spotSize),
+                    modalSpotlight,ScaleMode.StretchToFill);
+                GUI.color=old;
+            }
+        }
+
+        internal static void DrawBlurredHome(BurrowGame g,BurrowLayout l)
+        {
+            DrawBackdrop(l);
+            if(Event.current.type!=EventType.Repaint)return;
+            const float w=360, h=620, barH=74;
+            float scale=Mathf.Min(l.Width/w,(l.Height-barH)/h);
+            float colW=w*scale, colH=h*scale;
+            float ox=(l.Width-colW)/2, oy=(l.Height-barH-colH)/2;
+            var prior=GUI.matrix;
+            GUI.matrix=prior*Matrix4x4.TRS(new Vector3(ox,oy,0),Quaternion.identity,new Vector3(scale,scale,1));
+            try
+            {
+                bool full=g.EnergyFull;
+                Rect pill=full?new(222,18,84,28):new(166,18,140,28);
+                DrawBlurredBox(pill,g.OutOfEnergy?Hex("#5A1428"):Hex("#102754"),14,3.5f);
+                DrawBlurredSprite(new Rect(315,16,32,32),tabGear,3.5f,0.85f);
+                DrawBlurredSprite(new Rect(18,52,324,96),title,4.2f,0.88f);
+                DrawBlurredSprite(new Rect(18,150,324,298),mascot,4.4f,0.90f);
+                DrawBlurredSprite(new Rect(32,468,296,76),ctaPlay,4.0f,0.88f);
+            }
+            finally {GUI.matrix=prior;}
+            float barY=l.Height-barH;
+            float navW=Mathf.Clamp(l.Width,340f,460f);
+            float navX=(l.Width-navW)*0.5f;
+            float archRise=18f;
+            if(l.Width>navW+2f)
+                DrawBlurredBox(new Rect(0,barY+6,l.Width,barH-6),Hex("#0B2A6B"),0,3.5f);
+            DrawBlurredSprite(new Rect(navX,barY-archRise,navW,barH+archRise),bottomBar,4.0f,0.88f);
+            float tabW=navW/3f;
+            for(int t=0;t<3;t++)
+            {
+                float cx=navX+t*tabW+tabW*0.5f;
+                if(t==0)DrawBlurredSprite(new Rect(cx-17,barY+8,34,34),tabAlbum,3.5f,0.85f);
+                else if(t==1)DrawBlurredSprite(new Rect(cx-25,barY-16,52,52),playTriangle,3.5f,0.85f);
+                else DrawBlurredSprite(new Rect(cx-15,barY+10,30,30),tabGear,3.5f,0.85f);
+            }
+            DrawModalCurtain(l);
+        }
+
         internal static void Draw(BurrowGame game,BurrowLayout l)
         {
             if(font==null)Init();
             font.font=Words.Display;
-            DrawBackdrop(l);
             bool home=game.HomeOpen && !game.SettingsOpen && !game.EnergyOpen;
             if(home)
             {
+                DrawBackdrop(l);
                 Home(game,l);
                 return;
             }
-            Box(new(0,0,l.Width,l.Height),new Color(.05f,.09f,.16f,.40f),0);
+            if(game.HomeOpen) DrawBlurredHome(game,l);
             const float w=360, h=500;
             float scale=Mathf.Min(l.Width/w,l.Height/h);
             var prior=GUI.matrix;
@@ -95,11 +207,13 @@ namespace MosaicBurrow
             try
             {
                 // Top-right dark-navy capsule with centered 3D golden lightning bolt + silver 3D gear.
-                Rect pill=new(222,18,84,28);
+                bool full=g.EnergyFull;
+                Rect pill=full?new(222,18,84,28):new(166,18,140,28);
                 bool empty=g.OutOfEnergy;
                 Box(pill,empty?Hex("#FF647C"):Hex("#5E86BC"),14);
                 Box(Inset(pill,1.5f,1.5f),empty?Hex("#5A1428"):Hex("#102754"),12.5f);
-                DrawBoltLabel(pill,g.Energy+"/"+g.MaxEnergy,15,19f,4f,Color.white,Navy);
+                string pillLabel=full?(g.Energy+"/"+g.MaxEnergy):(g.Energy+"/"+g.MaxEnergy+" · "+g.EnergyTimerText);
+                DrawBoltLabel(pill,pillLabel,full?15:14,19f,4f,Color.white,Navy);
                 if(MenuKeys.Button(pill)){g.OpenEnergy();return;}
 
                 Rect gearHit=new(313,14,36,36);
@@ -192,10 +306,10 @@ namespace MosaicBurrow
             GUI.Label(r,caption,font);
         }
 
-        private static void Panel(string headerTitle,bool settings)
+        private static void Panel(string headerTitle,bool tall)
         {
-            Rect cab=settings?new Rect(10,24,340,464):new Rect(10,38,340,426);
-            Rect rib=settings?new Rect(66,2,228,56):new Rect(66,16,228,56);
+            Rect cab=tall?new Rect(10,29,340,464):new Rect(10,58,340,406);
+            Rect rib=tall?new Rect(66,7,228,56):new Rect(66,36,228,56);
             if(Event.current.type==EventType.Repaint)
             {
                 if(modalCabinet!=null)GUI.DrawTexture(cab,modalCabinet,ScaleMode.StretchToFill);
@@ -222,14 +336,14 @@ namespace MosaicBurrow
 
         private static void Pause(BurrowGame g)
         {
-            if(CloseButton(new(310,28,40,40))){g.ResumePlay();return;}
-            Text(new(40,82,280,26),Words.PictureName(g.LevelIndex)+"   ·   "+g.Progress+" / "+g.Total,18,Ink);
-            Box(new(54,114,252,10),Hex("#C7DBF9"),5);
-            if(g.Progress>0)Box(new(54,114,Mathf.Max(10,252f*g.Progress/g.Total),10),PlayGreen,5);
-            if(Key(new(40,136,280,58),Words.Continue,PlayGreen,24,Symbol.Play)){g.ResumePlay();return;}
-            if(Key(new(40,206,280,58),Words.Settings,Cobalt,22,Symbol.Settings)){g.OpenSettings();return;}
-            if(Key(new(40,276,280,58),Words.Restart,Sky,22,Symbol.Restart)){g.RequestRestart();return;}
-            if(Key(new(40,346,280,58),Words.Home,Gold,22,Symbol.Home))g.GoHome();
+            if(CloseButton(new(310,48,40,40))){g.ResumePlay();return;}
+            Text(new(40,100,280,26),Words.PictureName(g.LevelIndex)+"   ·   "+g.Progress+" / "+g.Total,18,Ink);
+            Box(new(54,132,252,10),Hex("#C7DBF9"),5);
+            if(g.Progress>0)Box(new(54,132,Mathf.Max(10,252f*g.Progress/g.Total),10),PlayGreen,5);
+            if(Key(new(40,154,280,58),Words.Continue,EnamelKey.Emerald,22,Symbol.Play)){g.ResumePlay();return;}
+            if(Key(new(40,223,280,58),Words.Settings,EnamelKey.Sapphire,21,Symbol.Settings)){g.OpenSettings();return;}
+            if(Key(new(40,292,280,58),Words.Restart,EnamelKey.Sapphire,21,Symbol.Restart)){g.RequestRestart();return;}
+            if(Key(new(40,361,280,58),Words.Home,EnamelKey.Amber,21,Symbol.Home))g.GoHome();
         }
 
         private static void DrawBoltLabel(Rect box,string label,int fontSize,float iconSize,float gap,Color fill,Color stroke)
@@ -245,35 +359,56 @@ namespace MosaicBurrow
 
         private static void Energy(BurrowGame g)
         {
-            if(CloseButton(new(310,28,40,40))){g.CloseEnergy();return;}
-            bool empty=g.OutOfEnergy;
-            Rect meter=new(88,82,184,54);
+            bool empty=g.OutOfEnergy, full=g.EnergyFull, tall=empty && g.CanWatchRewardedAd;
+            if(CloseButton(new(310,tall?19:48,40,40))){g.CloseEnergy();return;}
+            float dy=tall?6f:20f;
+            Rect meter=full?new(88,82+dy,184,54):new(88,76+dy,184,50);
             Box(meter,empty?Hex("#FF647C"):Hex("#5E86BC"),18);
             Box(Inset(meter,2f,2f),empty?Hex("#5A1428"):Hex("#102754"),16);
-            DrawBoltLabel(meter,g.Energy+" / "+g.MaxEnergy,28,34f,7f,Color.white,Navy);
+            DrawBoltLabel(meter,g.Energy+" / "+g.MaxEnergy,full?28:26,full?34f:31f,7f,Color.white,Navy);
 
-            Card(new(40,156,280,86));
-            Text(new(54,163,252,26),empty?Words.FreeRetryPrompt:Words.EnergyReady,15,Ink);
-            NoteText(new(54,191,252,42),empty && g.AdErrorNotice?Words.AdFailed:Words.EnergyRule,13,empty && g.AdErrorNotice?Hex("#C92A42"):SubInk);
+            if(!full)
+            {
+                Rect timer=new(76,131+dy,208,24);
+                Box(timer,PlayGreen,12);
+                Box(Inset(timer,1.5f,1.5f),Hex("#0D2452"),10.5f);
+                StrokedText(timer,Words.NextEnergy(g.EnergyTimerText),13,Hex("#FFE066"),Navy);
+            }
+
+            Rect card=full?new(40,156+dy,280,92):new(40,162+dy,280,92);
+            Card(card);
+            Text(new(54,card.y+7,252,24),empty?Words.FreeRetryPrompt:Words.EnergyReady,15,Ink);
+            NoteText(new(54,card.y+33,252,52),empty && g.AdErrorNotice?Words.AdFailed:Words.EnergyRule,13,empty && g.AdErrorNotice?Hex("#C92A42"):SubInk);
 
             if(empty)
             {
-                if(Key(new(40,270,280,60),Words.FreeRetry,PlayGreen,21,Symbol.Restart))
+                if(tall)
                 {
-                    g.FreeRetry();
-                    return;
+                    if(Key(new(40,274,280,60),Words.FreeRetry,EnamelKey.Emerald,20,Symbol.Restart))
+                    {
+                        g.FreeRetry();
+                        return;
+                    }
+                    if(Key(new(40,342,280,60),Words.WatchAdBtn,EnamelKey.Emerald,20,Symbol.Play))
+                    {
+                        g.StartRewardedAd();
+                        return;
+                    }
+                    if(Key(new(40,410,280,54),Words.Back,EnamelKey.Amber,20,Symbol.Back))g.CloseEnergy();
                 }
-                bool offerAd=g.CanWatchRewardedAd;
-                if(offerAd && Key(new(40,338,280,60),Words.WatchAdBtn,PlayGreen,21,Symbol.Play))
+                else
                 {
-                    g.StartRewardedAd();
-                    return;
+                    if(Key(new(40,286,280,58),Words.FreeRetry,EnamelKey.Emerald,20,Symbol.Restart))
+                    {
+                        g.FreeRetry();
+                        return;
+                    }
+                    if(Key(new(40,354,280,56),Words.Back,EnamelKey.Amber,20,Symbol.Back))g.CloseEnergy();
                 }
-                if(Key(new(40,offerAd?406:338,280,54),Words.Back,Gold,21,Symbol.Back))g.CloseEnergy();
             }
             else
             {
-                if(Key(new(40,318,280,62),Words.Back,Gold,23,Symbol.Back))g.CloseEnergy();
+                if(Key(new(40,330,280,62),Words.Back,EnamelKey.Amber,22,Symbol.Back))g.CloseEnergy();
             }
         }
 
@@ -281,7 +416,7 @@ namespace MosaicBurrow
         {
             if(font==null)Init();
             font.font=Words.Display;
-            Box(new(0,0,l.Width,l.Height),new Color(.02f,.07f,.22f,.78f),0);
+            Box(new(0,0,l.Width,l.Height),new Color(.02f,.06f,.16f,.22f),0);
             const float w=360, h=500;
             float scale=Mathf.Min(l.Width/w,l.Height/h);
             var prior=GUI.matrix;
@@ -289,7 +424,7 @@ namespace MosaicBurrow
                 Quaternion.identity,new Vector3(scale,scale,1));
             try
             {
-                Rect card=new(24,136,312,226);
+                Rect card=new(24,137,312,226);
                 Box(new(card.x,card.y+6,card.width,card.height),Navy,26);
                 Box(card,GoldRim,24);
                 Box(Inset(card,2.5f,2.5f),Gold,22);
@@ -318,7 +453,7 @@ namespace MosaicBurrow
 
         private static void Settings(BurrowGame g)
         {
-            if(CloseButton(new(310,14,40,40))){g.CloseSettings();return;}
+            if(CloseButton(new(310,19,40,40))){g.CloseSettings();return;}
             Card(new(28,66,304,58));
             LanguageKey(34,Words.Uzbek,"O‘zbekcha");
             LanguageKey(133,Words.English,"English");
@@ -338,26 +473,32 @@ namespace MosaicBurrow
             float y=row.center.y;
             Box(new(246,y-16,68,32),Navy,16);
             Box(new(248,y-14,64,28),g.ReducedMotion?PlayGreen:Hex("#86A3D4"),14);
-            Rect knob=EnamelKey.Draw(new(g.ReducedMotion?282:249,y-14.5f,29,29),Paper,default,false,false);
+            Rect knob=new(g.ReducedMotion?283:249,y-14f,28,28);
+            Box(knob,GoldRim,14);
+            Box(Inset(knob,1.2f,1.2f),Gold,12.8f);
+            Box(Inset(knob,3f,3f),Paper,11f);
             if(g.ReducedMotion)TintedIcon(new(knob.center.x-8,knob.center.y-8,16,16),Symbol.Check,PlayGreen);
             if(MenuKeys.Button(row))g.ToggleMotion();
 
             Text(new(40,373,280,24),(g.SettingsFailed || Words.SaveFailed)?Words.SettingsError:Words.MuteTip,14,SubInk);
-            if(Key(new(42,402,276,58),Words.Back,Gold,23,Symbol.Back))g.CloseSettings();
+            if(Key(new(42,406,276,58),Words.Back,EnamelKey.Amber,22,Symbol.Back))g.CloseSettings();
         }
 
         private static void LanguageKey(float x,string code,string name)
         {
             Rect hit=new(x,71,94,48);
             bool active=Words.Language==code;
-            Rect cap=EnamelKey.Draw(hit,active?Sky:Paper);
+            Color face=active?EnamelKey.Sapphire:EnamelKey.Slate;
+            Rect cap=EnamelKey.Draw(hit,face);
+            Color stroke=EnamelKey.StrokeFor(face);
+            Rect txtRect=Inset(cap,10f,0f);
             if(active)
             {
-                TintedIcon(new(cap.x+6,cap.center.y-7,14,14),Symbol.Check,Color.white);
-                cap.xMin+=16;
+                TintedIcon(new(cap.x+10,cap.center.y-6.5f,13,13),Symbol.Check,Color.white);
+                txtRect.xMin+=12f;
             }
             font.font=Words.Multilingual;
-            Stamp(cap,name,15,active);
+            StrokedText(txtRect,name,14,Color.white,stroke);
             font.font=Words.Display;
             if(MenuKeys.Button(hit))Words.Select(code);
         }
@@ -367,50 +508,44 @@ namespace MosaicBurrow
             int level=music?g.MusicLevel:g.EffectsLevel;
             Card(new(28,y,304,56));
             Text(new(38,y,96,56),music?Words.Music:Words.Effects,19,Ink);
-            if(SoundKey(new(140,y+5,48,46),"-",Paper,26))g.SetSound(music,-1);
+            if(SoundKey(new(140,y+5,48,46),"-",EnamelKey.Slate,24))g.SetSound(music,-1);
             if(SoundKey(new(194,y+5,76,46),level>0?(25*level)+"%":Words.Off,
-                level>0?Sky:MutedSlate,18))g.SetSound(music,0);
-            if(SoundKey(new(276,y+5,46,46),"+",Paper,26))g.SetSound(music,1);
+                level>0?EnamelKey.Sapphire:EnamelKey.Slate,16))g.SetSound(music,0);
+            if(SoundKey(new(276,y+5,46,46),"+",EnamelKey.Slate,24))g.SetSound(music,1);
         }
 
         private static bool SoundKey(Rect r,string caption,Color color,int size)
         {
             Rect cap=EnamelKey.Draw(r,color);
-            bool light=color==Sky || color==MutedSlate;
-            Stamp(cap,caption,size,light);
+            StrokedText(Inset(cap,8f,0f),caption,size,Color.white,EnamelKey.StrokeFor(color));
             return MenuKeys.Button(r);
         }
 
         private static bool Speed(Rect r,string caption,bool active)
         {
-            Rect cap=EnamelKey.Draw(r,active?PlayGreen:Paper);
-            if(active)TintedIcon(new(cap.x+10,cap.center.y-9,18,18),Symbol.Check,Color.white);
-            Stamp(new(cap.x+(active?8:0),cap.y,cap.width,cap.height),caption,22,active);
+            Color face=active?EnamelKey.Emerald:EnamelKey.Slate;
+            Rect cap=EnamelKey.Draw(r,face);
+            if(active)TintedIcon(new(cap.x+11,cap.center.y-8,16,16),Symbol.Check,Color.white);
+            Rect txtRect=new(cap.x+(active?10:0),cap.y,cap.width-(active?10:0),cap.height);
+            StrokedText(txtRect,caption,20,Color.white,EnamelKey.StrokeFor(face));
             return MenuKeys.Button(r);
         }
 
         private static bool Key(Rect r,string caption,Color color,int size,Symbol symbol)
         {
-            bool darkBg=color==PlayGreen || color==Cobalt || color==Sky;
             Rect cap=EnamelKey.Draw(r,color);
             if(Event.current.type==EventType.Repaint)
             {
-                float icon=size*1.09f, gap=size*.37f;
-                float width=Words.Fit(font,caption,size,cap.width-icon-gap-16);
+                Color stroke=EnamelKey.StrokeFor(color);
+                float icon=size*1.05f, gap=size*.34f;
+                float width=Words.Fit(font,caption,size,cap.width-icon-gap-34f);
                 size=font.fontSize;
-                float x=r.center.x-(width+icon+gap)*.5f;
-                TintedIcon(new(x,cap.center.y-icon*.5f,icon,icon),symbol,darkBg?Color.white:Ink);
-                Stamp(new(x+icon+gap-2,cap.y,width+4,cap.height),caption,size,darkBg);
+                float x=cap.center.x-(width+icon+gap)*.5f;
+                TintedIcon(new(x,cap.center.y-icon*.5f+1.4f,icon,icon),symbol,stroke);
+                TintedIcon(new(x,cap.center.y-icon*.5f,icon,icon),symbol,Color.white);
+                StrokedText(new(x+icon+gap-2,cap.y,width+6,cap.height),caption,size,Color.white,stroke);
             }
             return MenuKeys.Button(r);
-        }
-
-        private static void Stamp(Rect r,string caption,int size,bool lightText=false)
-        {
-            r.y+=1.2f;
-            Text(r,caption,size,lightText?Navy:new Color(1,1,1,.6f));
-            r.y-=1.2f;
-            Text(r,caption,size,lightText?Color.white:Ink);
         }
 
         private static void TintedIcon(Rect r,Symbol symbol,Color tint)

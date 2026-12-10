@@ -89,7 +89,7 @@ namespace MosaicBurrow
         private static void Ring(Rect r,float margin,Color color)
         {
             r.xMin-=margin;r.xMax+=margin;r.yMin-=margin;r.yMax+=margin;
-            GUI.DrawTexture(r,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,color,2.2f,15+margin);
+            GUI.DrawTexture(r,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,color,2.2f,Mathf.Min(r.width,r.height)*.5f);
         }
     }
 }

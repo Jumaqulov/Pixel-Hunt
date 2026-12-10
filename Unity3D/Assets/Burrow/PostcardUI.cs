@@ -10,8 +10,14 @@ namespace MosaicBurrow
             Aqua = Hex("#28C848"), Coral = Hex("#3298FF"), Plum = Hex("#1959CA"),
             Light = Hex("#FFFFFF"), Shadow = new Color(.03f,.09f,.25f,.42f);
         private static GUIStyle title, body;
-        private static Texture2D wood, padlock, sheen, starGold, starEmpty;
+        private static readonly Vector2[] StrokeOffsets = { new(-1,0), new(1,0), new(0,-1), new(0,1), new(0,1.5f) };
+        private static Texture2D wood, padlock, sheen, starAtlas, modalRibbon;
         private static Texture2D[] pictures;
+        private const int BeadCellPx = 18, BeadMarginPx = 10;
+        private static Color[][] beadColorStamps;
+        private static float[] beadAlphaStamp;
+        private static float[] beadShadowStamp;
+        private static int beadShadowSize;
         private static int selected = -1;
         internal static bool DetailOpen => selected>=0;
         internal static void Back(BurrowGame game)
@@ -33,58 +39,16 @@ namespace MosaicBurrow
                 fontStyle = FontStyle.Bold, clipping = TextClipping.Clip };
             wood = Resources.Load<Texture2D>("Maple");
             padlock = Resources.Load<Texture2D>("TrayArt/lock");
+            starAtlas = Resources.Load<Texture2D>("TrayArt/star");
+            modalRibbon = Resources.Load<Texture2D>("TrayArt/modal_ribbon");
             pictures = new Texture2D[LevelCatalog.All.Length];
-            starGold = MakeStarTexture(true);
-            starEmpty = MakeStarTexture(false);
         }
 
-        private static Texture2D MakeStarTexture(bool filled)
+        private static void DrawStarIcon(Rect r, bool earned)
         {
-            const int size = 64;
-            var poly = new Vector2[10];
-            for (int k = 0; k < 10; k++)
-            {
-                float a = Mathf.PI * 0.5f + k * (Mathf.PI / 5f);
-                float r = (k & 1) == 0 ? 0.43f : 0.195f;
-                poly[k] = new Vector2(Mathf.Cos(a) * r, Mathf.Sin(a) * r);
-            }
-            var pixels = new Color32[size * size];
-            Color rimCol = filled ? Hex("#9E5A04") : Hex("#6B88BA");
-            Color botCol = filled ? Hex("#FFB814") : Hex("#B8CAE8");
-            Color topCol = filled ? Hex("#FFF08A") : Hex("#DCE8FB");
-            for (int y = 0; y < size; y++)
-            {
-                float py = (y + 0.5f) / size - 0.46f;
-                for (int x = 0; x < size; x++)
-                {
-                    float px = (x + 0.5f) / size - 0.5f;
-                    bool inside = false;
-                    float minD2 = float.MaxValue;
-                    for (int i = 0, j = 9; i < 10; j = i++)
-                    {
-                        Vector2 a = poly[j], b = poly[i], ab = b - a;
-                        if ((a.y > py) != (b.y > py) && px < (b.x - a.x) * (py - a.y) / (b.y - a.y) + a.x)
-                            inside = !inside;
-                        float t = Mathf.Clamp01(Vector2.Dot(new Vector2(px, py) - a, ab) / ab.sqrMagnitude);
-                        Vector2 diff = new Vector2(px, py) - (a + ab * t);
-                        float d2 = diff.sqrMagnitude;
-                        if (d2 < minD2) minD2 = d2;
-                    }
-                    float distPx = Mathf.Sqrt(minD2) * size;
-                    float sd = inside ? distPx : -distPx;
-                    float alpha = Mathf.Clamp01(sd + 1.0f);
-                    float rimT = Mathf.Clamp01(sd - 1.9f);
-                    Color grad = Color.Lerp(botCol, topCol, Mathf.Clamp01((py + 0.35f) / 0.75f));
-                    Color c = Color.Lerp(rimCol, grad, rimT);
-                    c.a = alpha;
-                    pixels[y * size + x] = c;
-                }
-            }
-            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
-                { name = filled ? "StarGold" : "StarEmpty", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
-            tex.SetPixels32(pixels);
-            tex.Apply(false, true);
-            return tex;
+            if (Event.current.type != EventType.Repaint || starAtlas == null) return;
+            Rect uv = earned ? new Rect(0.004f, 0.004f, 0.492f, 0.992f) : new Rect(0.504f, 0.004f, 0.492f, 0.992f);
+            GUI.DrawTextureWithTexCoords(r, starAtlas, uv);
         }
 
         internal static void Draw(BurrowGame game, BurrowLayout layout)
@@ -92,7 +56,6 @@ namespace MosaicBurrow
             if (title == null) Init();
             title.font=Words.Display;
             Words.Body(body);
-            MenuUI.DrawBackdrop(layout);
 
             // Same logical postcard size for a phone, an embedded desktop window, and a high-DPI canvas.
             float scale = Mathf.Min(layout.Width / 360f, layout.Height / 680f);
@@ -104,17 +67,16 @@ namespace MosaicBurrow
                 int count = 0;
                 for (int i=0; i<LevelCatalog.All.Length; i++) if (game.Collected(i)) count++;
                 if(game.CollectionOpen)
-                    Text(new Rect(19,7,112,32), Application.productName, 22, Gold, TextAnchor.MiddleLeft);
-                Rect countR = game.CollectionOpen ? new Rect(132,9,134,29) : new Rect(162,9,104,29);
+                    Text(new Rect(19,11,112,30), Application.productName, 22, Gold, TextAnchor.MiddleLeft);
+                Rect countR = game.CollectionOpen ? new Rect(130,12,130,28) : new Rect(154,12,106,28);
                 Text(countR, Words.Postcards(count,LevelCatalog.All.Length), 13, Light,
                     TextAnchor.MiddleRight, true);
-                Rect starPill = new Rect(272, 10, 74, 26);
-                Box(starPill, Gold, 13);
-                Box(new Rect(starPill.x+1.5f, starPill.y+1.5f, starPill.width-3, starPill.height-3), Hex("#09235C"), 11.5f);
-                if (Event.current.type == EventType.Repaint && starGold != null)
-                    GUI.DrawTexture(new Rect(starPill.x+7, starPill.y+5, 16, 16), starGold);
-                Text(new Rect(starPill.x+24, starPill.y+1, starPill.width-28, starPill.height-2),
-                    game.TotalStars + "/" + game.MaxTotalStars, 13, Light);
+                Rect starPill = new Rect(266, 12, 80, 29);
+                Box(starPill, Gold, 14.5f);
+                Box(new Rect(starPill.x+1.5f, starPill.y+1.5f, starPill.width-3, starPill.height-3), Hex("#09235C"), 13f);
+                DrawStarIcon(new Rect(starPill.x+5, starPill.y+3.5f, 22, 22), true);
+                Text(new Rect(starPill.x+27, starPill.y+1, starPill.width-31, starPill.height-2),
+                    game.TotalStars + "/" + game.MaxTotalStars, 14, Light);
                 if (game.CollectionOpen)
                 {
                     if (selected >= 0 && selected < LevelCatalog.All.Length && game.Collected(selected))
@@ -128,7 +90,7 @@ namespace MosaicBurrow
                     Complete(game, count);
                 }
                 if (game.SaveFailed)
-                    Text(new Rect(5,641,350,25), Words.DeviceError, 14, Ink, TextAnchor.MiddleCenter, true);
+                    Text(new Rect(5,650,350,20), Words.DeviceError, 13, Gold, TextAnchor.MiddleCenter, true);
             }
             finally { GUI.matrix = prior; }
         }
@@ -136,54 +98,77 @@ namespace MosaicBurrow
         private static void Complete(BurrowGame game, int count)
         {
             bool last = game.NextMissing < 0;
-            Heading(count == LevelCatalog.All.Length ? Words.AlbumFull : Words.Complete,
-                Words.StarNote(game.LastEarnedStars));
+            HeroHeading(count == LevelCatalog.All.Length ? Words.AlbumFull : Words.Complete,
+                game.LastEarnedStars, Words.StarNote(game.LastEarnedStars));
             LargeCard(game, game.LevelIndex, game.PostcardSweep);
-            if (Button(new Rect(32,512,296,53), last ? Words.OpenAlbum : Words.Next, Aqua, 23))
+            if (Button(new Rect(32,515,296,56), last ? Words.OpenAlbum : Words.Next, EnamelKey.Emerald, 22))
             {
                 if (last) game.OpenCollection();
                 else game.NextPictureWithAd();
                 return;
             }
-            if (!last && Button(new Rect(21,578,150,48), Words.Collection, Gold, 18))
+            if (!last && Button(new Rect(21,583,150,52), Words.Collection, EnamelKey.Amber, 18))
             {
                 game.OpenCollection();
                 return;
             }
-            if (Button(last ? new Rect(70,578,220,48) : new Rect(189,578,150,48), Words.Replay, Paper, 18))
+            if (Button(last ? new Rect(70,583,220,52) : new Rect(189,583,150,52), Words.Replay, EnamelKey.Sapphire, 18))
             {
                 game.ResetBoard();
                 return;
             }
-            if (Button(new Rect(14,4,144,44), Words.Home, Paper, 18))game.GoHome();
+            if (Button(new Rect(12,11,138,32), Words.Home, EnamelKey.Sapphire, 15))game.GoHome();
         }
 
-        private static void Heading(string main, string sub)
+        private static void DrawRoyalCabinet(Rect cab, Rect rib, string ribbonTitle)
         {
-            Text(new Rect(5,49,350,39), main, 31, Hex("#081C4A"));
-            Text(new Rect(5,48,350,39), main, 31, Light);
-            Text(new Rect(5,88,350,24), sub, 14, Hex("#CFE2FF"), TextAnchor.MiddleCenter, true);
+            Box(new Rect(cab.x + 3f, cab.y + 8f, cab.width - 6f, cab.height), new Color(0.01f, 0.04f, 0.14f, 0.52f), 25f);
+            Box(cab, Hex("#9E5E06"), 24f);
+            Box(new Rect(cab.x + 1.8f, cab.y + 1.8f, cab.width - 3.6f, cab.height - 3.6f), Gold, 22.2f);
+            Box(new Rect(cab.x + 4.5f, cab.y + 4.5f, cab.width - 9f, cab.height - 9f), Hex("#1D64DC"), 19.5f);
+            Box(new Rect(cab.x + 7.5f, cab.y + 7.5f, cab.width - 15f, cab.height - 15f), Hex("#0D265C"), 16.5f);
+            if (Event.current.type == EventType.Repaint && modalRibbon != null)
+                GUI.DrawTexture(rib, modalRibbon, ScaleMode.StretchToFill);
+            StrokedText(new Rect(rib.x + 16f, rib.y + 2f, rib.width - 32f, rib.height - 8f), ribbonTitle.ToUpper(), 19, Light, Hex("#09245E"));
+        }
+
+        private static void HeroHeading(string main, int stars, string sub)
+        {
+            DrawRoyalCabinet(new Rect(10f, 62f, 340f, 606f), new Rect(44f, 46f, 272f, 43f), main);
+            Box(new Rect(20f, 504f, 320f, 148f), Hex("#081B45"), 13f);
+            Rect bar = new Rect(108f, 92f, 144f, 18f);
+            Box(new Rect(bar.x, bar.y + 2.5f, bar.width, bar.height), Hex("#06163C"), 9f);
+            Box(bar, Gold, 9f);
+            Box(new Rect(bar.x + 1.5f, bar.y + 1.5f, bar.width - 3f, bar.height - 3f), Hex("#09235C"), 7.5f);
+            DrawStarIcon(new Rect(120f, 88f, 25f, 25f), stars >= 1);
+            DrawStarIcon(new Rect(164.5f, 84f, 31f, 31f), stars >= 2);
+            DrawStarIcon(new Rect(215f, 88f, 25f, 25f), stars >= 3);
+            Text(new Rect(18f, 112f, 324f, 15f), sub, 12, Hex("#CFE2FF"), TextAnchor.MiddleCenter, true);
         }
 
         private static void Album(BurrowGame game, int count)
         {
-            Heading(Words.Collection, count == 0 ? Words.EmptyAlbum : Words.ViewCard);
+            DrawRoyalCabinet(new Rect(10f, 62f, 340f, 606f), new Rect(58f, 46f, 244f, 43f), Words.Collection);
+            Text(new Rect(18f, 91f, 324f, 19f), count == 0 ? Words.EmptyAlbum : Words.ViewCard, 13, Hex("#CFE2FF"), TextAnchor.MiddleCenter, true);
             for (int i=0; i<LevelCatalog.All.Length; i++)
             {
                 bool single = i==LevelCatalog.All.Length-1 && i%2==0;
                 Rect r = new Rect(single ? 107 : 26+(i%2)*162, 115+(i/2)*97, 146, 89);
                 if (game.Collected(i))
                 {
-                    Rect cap=EnamelKey.Draw(r,Paper);
-                    Picture(i, new Rect(cap.x+10,cap.y+5,cap.width-20,49));
-                    Text(new Rect(cap.x+6,cap.y+56,cap.width-12,22), Words.PictureName(i), 15, Ink);
+                    bool held = r.Contains(Event.current.mousePosition) && Input.GetMouseButton(0);
+                    Rect card = new Rect(r.x, r.y + (held ? 1.5f : 0f), r.width, r.height - 3f);
+                    Box(new Rect(card.x, card.y + 3.5f, card.width, card.height), Shadow, 12f);
+                    Box(card, Gold, 12f);
+                    Box(new Rect(card.x + 1.5f, card.y + 1.5f, card.width - 3f, card.height - 3f), Paper, 10.5f);
+                    Picture(i, new Rect(card.x + 10, card.y + 5, card.width - 20, 49));
+                    Text(new Rect(card.x + 6, card.y + 56, card.width - 12, 22), Words.PictureName(i), 15, Ink);
                     int earned = game.Stars(i);
-                    Rect sPill = new Rect(cap.xMax-45, cap.y+4, 41, 14);
-                    Box(sPill, Gold, 7);
-                    Box(new Rect(sPill.x+1, sPill.y+1, sPill.width-2, sPill.height-2), Hex("#09235C"), 6);
-                    if (Event.current.type == EventType.Repaint)
-                        for (int s=0; s<3; s++)
-                            GUI.DrawTexture(new Rect(sPill.x+3+s*12, sPill.y+1.5f, 11, 11), s < earned ? starGold : starEmpty);
+                    Rect sPill = new Rect(card.xMax - 56, card.y + 3, 52, 18);
+                    Box(sPill, Gold, 9f);
+                    Box(new Rect(sPill.x+1.3f, sPill.y+1.3f, sPill.width-2.6f, sPill.height-2.6f), Hex("#09235C"), 7.7f);
+                    for (int s=0; s<3; s++)
+                        DrawStarIcon(new Rect(sPill.x+3.5f+s*15.5f, sPill.y+1.5f, 15, 15), s < earned);
                     if (MenuKeys.Button(r)) selected=i;
                 }
                 else if (game.CanStartPicture(i))
@@ -191,7 +176,7 @@ namespace MosaicBurrow
                     Frame(r);
                     Text(new Rect(r.x,r.y+7,r.width,16), Words.Picture(i+1), 12, Cocoa);
                     Text(new Rect(r.x+3,r.y+22,r.width-6,18), Words.PictureName(i), 16, Ink);
-                    if (Button(new Rect(r.x+12,r.y+42,r.width-24,39),Words.Play,Aqua,17))
+                    if (Button(new Rect(r.x+12,r.y+42,r.width-24,39),Words.Play,EnamelKey.Emerald,17))
                     {
                         game.StartPicture(i);
                         return;
@@ -207,20 +192,20 @@ namespace MosaicBurrow
                     Text(new Rect(r.x,r.center.y+10,r.width,22), Words.Picture(i+1), 16, Hex("#CFE2FF"));
                 }
             }
-            if (Button(new Rect(47,608,266,50), Words.Back, Coral, 22)) { selected=-1; game.CloseCollection(); }
+            if (Button(new Rect(47,606,266,50), Words.Back, EnamelKey.Sapphire, 21)) { selected=-1; game.CloseCollection(); }
         }
 
         private static void Detail(BurrowGame game, int index)
         {
-            Heading(Words.Collection, Words.Picture(index+1));
+            HeroHeading(Words.Collection, game.Stars(index), Words.Picture(index+1));
             LargeCard(game, index);
-            if (game.CanStartPicture(index) && Button(new Rect(47,512,266,47),Words.Replay,Gold,19))
+            if (game.CanStartPicture(index) && Button(new Rect(47,515,266,52),Words.Replay,EnamelKey.Amber,19))
             {
                 selected=-1;
                 game.StartPicture(index);
                 return;
             }
-            if (Button(new Rect(47,573,266,54), Words.BackToAlbum, Aqua, 20)) selected=-1;
+            if (Button(new Rect(47,579,266,56), Words.BackToAlbum, EnamelKey.Emerald, 20)) selected=-1;
         }
 
         private static void LargeCard(BurrowGame game, int index, float sweep = 1f)
@@ -231,12 +216,14 @@ namespace MosaicBurrow
             if (Event.current.type == EventType.Repaint && sweep >= 0 && sweep < 1)
                 DrawSheen(card, sweep);
             Box(new Rect(48,421,264,1), Hex("#E4D6BA"));
-            Text(new Rect(48,426,216,37), Words.PictureName(index), 24, Ink, TextAnchor.MiddleLeft);
+            Text(new Rect(48,426,216,32), Words.PictureName(index), 23, Ink, TextAnchor.MiddleLeft);
             int stars = game.Stars(index);
-            if (Event.current.type == EventType.Repaint)
-                for (int s = 0; s < 3; s++)
-                    GUI.DrawTexture(new Rect(48 + s * 19, 459, 16, 16), s < stars ? starGold : starEmpty);
-            Text(new Rect(109,458,149,19), "PixelHunt", 13, Cocoa, TextAnchor.MiddleLeft, true);
+            Rect badge = new Rect(48, 458, 82, 22);
+            Box(badge, Gold, 11);
+            Box(new Rect(badge.x+1.5f, badge.y+1.5f, badge.width-3, badge.height-3), Hex("#09235C"), 9.5f);
+            for (int s = 0; s < 3; s++)
+                DrawStarIcon(new Rect(badge.x + 5 + s * 24, badge.y + 1.5f, 19, 19), s < stars);
+            Text(new Rect(136,459,124,20), "PixelHunt", 13, Cocoa, TextAnchor.MiddleLeft, true);
             Box(new Rect(268,431,43,43), Plum, 22);
             Box(new Rect(270,433,39,39), Paper, 20);
             Text(new Rect(270,433,39,39), (index+1).ToString("00"), 19, Plum);
@@ -289,41 +276,242 @@ namespace MosaicBurrow
             float k = Mathf.Min(area.width / picture.width, area.height / picture.height);
             float w = picture.width*k, h=picture.height*k;
             Rect dest = new Rect(area.center.x-w/2,area.center.y-h/2,w,h);
-            Box(new Rect(dest.x-2,dest.y-2,w+4,h+4),Ink,2);
+            Box(new Rect(dest.x-2,dest.y-2,w+4,h+4),Hex("#2B4878"),4);
             GUI.DrawTexture(dest,picture);
+        }
+
+        private static float Bell(float z) => Mathf.Exp(-z * z);
+
+        private static float SdRoundBox(float px, float py, float bx, float by, float r)
+        {
+            float qx = Mathf.Abs(px) - bx + r;
+            float qy = Mathf.Abs(py) - by + r;
+            float ox = Mathf.Max(qx, 0f), oy = Mathf.Max(qy, 0f);
+            return Mathf.Sqrt(ox * ox + oy * oy) + Mathf.Min(Mathf.Max(qx, qy), 0f) - r;
+        }
+
+        private static void EnsureBeadStamps()
+        {
+            if (beadColorStamps != null) return;
+            int n = BerryPicture.Hex.Length;
+            beadColorStamps = new Color[n][];
+            beadAlphaStamp = new float[BeadCellPx * BeadCellPx];
+
+            var palette = new Color[n];
+            for (int i = 0; i < n; i++)
+            {
+                palette[i] = Hex(BerryPicture.Hex[i]);
+                beadColorStamps[i] = new Color[BeadCellPx * BeadCellPx];
+            }
+
+            // Build shared 18x18 alpha mask and per-pigment 3D enamel shading matching GladeArt.Enamel().
+            for (int py = 0; py < BeadCellPx; py++)
+            {
+                float ny = 1f - (py + 0.5f) / BeadCellPx; // 0 = top, 1 = bottom
+                for (int px = 0; px < BeadCellPx; px++)
+                {
+                    float nx = (px + 0.5f) / BeadCellPx; // 0 = left, 1 = right
+                    int idx = py * BeadCellPx + px;
+
+                    // Outer rounded bead footprint in normalized cell space [-0.5 .. +0.5].
+                    float dOuter = SdRoundBox(nx - 0.5f, ny - 0.5f, 0.455f, 0.455f, 0.155f);
+                    float alpha = Mathf.Clamp01(0.5f - dOuter * BeadCellPx);
+                    beadAlphaStamp[idx] = alpha;
+
+                    // GladeArt.Enamel() lip, softbox shading, curved top-left glint, and sparkle dot.
+                    float left = Mathf.Min(nx, 1f - nx), top = Mathf.Min(ny, 1f - ny);
+                    float dx = Mathf.Max(0f, 0.17f - left), dy = Mathf.Max(0f, 0.17f - top);
+                    float edge = Mathf.Min(Mathf.Min(left, top), 0.17f - Mathf.Sqrt(dx * dx + dy * dy));
+                    float lip = Mathf.SmoothStep(0f, 1f, edge / 0.115f);
+
+                    // Slight 3D front-bottom extruded wall + dark rim groove for tactile separation.
+                    float wallDark = Mathf.SmoothStep(0.76f, 0.94f, ny) * 0.28f;
+                    float rimMask = Mathf.SmoothStep(-1.55f / BeadCellPx, -0.35f / BeadCellPx, dOuter);
+                    float shade = (0.72f + 0.30f * lip)
+                        * (1f - 0.17f * Bell((ny - 0.91f) / 0.10f) - 0.08f * Bell((nx - 0.94f) / 0.07f))
+                        * (1f - wallDark)
+                        * Mathf.Lerp(1f, 0.52f, rimMask);
+
+                    float arc = 0.165f + 0.52f * Mathf.Pow(Mathf.Max(0f, 0.35f - nx), 2f);
+                    float glint = Bell((nx - 0.30f) / 0.145f) * Bell((ny - arc) / 0.048f);
+                    float dot = Bell((nx - 0.17f) / 0.038f) * Bell((ny - 0.285f) / 0.045f);
+                    float topWash = Bell((ny - 0.17f) / 0.17f) * (1f - 0.56f * nx);
+                    float rimHighlight = Bell((ny - 0.82f) / 0.045f) * Bell((nx - 0.69f) / 0.21f);
+                    float shine = Mathf.Clamp01(0.68f * glint + 0.52f * dot + 0.16f * topWash + 0.11f * rimHighlight);
+
+                    // Top bevel edge catches extra directional highlight along upper-left rim.
+                    float topBevel = Bell((ny - 0.11f) / 0.055f) * (1f - 0.45f * nx) * (1f - rimMask) * 0.20f;
+                    float spec = Mathf.Clamp01(shine * 0.88f + topBevel);
+
+                    for (int p = 0; p < n; p++)
+                    {
+                        Color baseCol = palette[p];
+                        Color c = new Color(
+                            Mathf.Clamp01(baseCol.r * shade),
+                            Mathf.Clamp01(baseCol.g * shade),
+                            Mathf.Clamp01(baseCol.b * shade),
+                            1f);
+                        // Mix toward white highlight so dark beads also keep crisp enamel sheen.
+                        float lumBoost = Mathf.Lerp(spec, spec * 0.62f, baseCol.grayscale);
+                        c = Color.Lerp(c, Color.white, Mathf.Clamp01(lumBoost));
+                        c.a = alpha;
+                        beadColorStamps[p][idx] = c;
+                    }
+                }
+            }
+
+            // Build soft 3D contact shadow mask padded by 3 px around the cell for offset (+1.6, +2.6).
+            beadShadowSize = BeadCellPx + 6;
+            beadShadowStamp = new float[beadShadowSize * beadShadowSize];
+            for (int sy = 0; sy < beadShadowSize; sy++)
+            {
+                // Texture Y is bottom-to-top; screen offset +2.6 down shifts shadow -2.6 in texture Y.
+                float ny = 1f - ((sy - 3 + 2.6f) + 0.5f) / BeadCellPx;
+                for (int sx = 0; sx < beadShadowSize; sx++)
+                {
+                    float nx = ((sx - 3 - 1.6f) + 0.5f) / BeadCellPx;
+                    float d = SdRoundBox(nx - 0.5f, ny - 0.5f, 0.445f, 0.445f, 0.155f);
+                    float soft = Mathf.Clamp01(1f - Mathf.Max(0f, d * BeadCellPx + 0.4f) / 2.2f);
+                    beadShadowStamp[sy * beadShadowSize + sx] = soft * 0.22f;
+                }
+            }
         }
 
         private static Texture2D MakePicture(int index)
         {
+            EnsureBeadStamps();
             string[] rows = LevelCatalog.All[index].Rows;
-            int w=rows[0].Length, h=rows.Length;
-            var palette = new Color[BerryPicture.Hex.Length];
-            for(int i=0;i<palette.Length;i++) palette[i]=Hex(BerryPicture.Hex[i]);
-            Color bg=Hex("#E6EEFC");
-            var pixels = new Color[w*h];
-            for(int y=0;y<h;y++) for(int x=0;x<w;x++)
+            int w = rows[0].Length, h = rows.Length;
+            int texW = w * BeadCellPx + BeadMarginPx * 2;
+            int texH = h * BeadCellPx + BeadMarginPx * 2;
+            var pixels = new Color[texW * texH];
+
+            // Pearl-alabaster mosaic plate with gentle edge vignette matching studio floor.
+            Color centerCol = Hex("#E2E6EE");
+            Color edgeCol = Hex("#CFD7E6");
+            Color shadowTint = Hex("#102347");
+            float halfW = texW * 0.5f, halfH = texH * 0.5f;
+            for (int y = 0; y < texH; y++)
             {
-                int p=BerryPicture.Symbols.IndexOf(rows[y][x]);
-                pixels[(h-1-y)*w+x]=p>=0?palette[p]:bg;
+                float dy = (y + 0.5f - halfH) / halfH;
+                for (int x = 0; x < texW; x++)
+                {
+                    float dx = (x + 0.5f - halfW) / halfW;
+                    float vig = Mathf.Clamp01((dx * dx + dy * dy) * 0.55f);
+                    pixels[y * texW + x] = Color.Lerp(centerCol, edgeCol, vig);
+                }
             }
-            var result=new Texture2D(w,h,TextureFormat.RGB24,false)
-                { name="Postcard "+(index+1), filterMode=FilterMode.Point, wrapMode=TextureWrapMode.Clamp };
+
+            // Pass 1: Soft 3D contact shadows on the pearl-alabaster plate.
+            for (int cy = 0; cy < h; cy++)
+            {
+                string row = rows[cy];
+                int baseY = BeadMarginPx + (h - 1 - cy) * BeadCellPx - 3;
+                for (int cx = 0; cx < w; cx++)
+                {
+                    if (BerryPicture.Symbols.IndexOf(row[cx]) < 0) continue;
+                    int baseX = BeadMarginPx + cx * BeadCellPx - 3;
+                    for (int sy = 0; sy < beadShadowSize; sy++)
+                    {
+                        int ty = baseY + sy;
+                        if (ty < 0 || ty >= texH) continue;
+                        int tRow = ty * texW;
+                        int sRow = sy * beadShadowSize;
+                        for (int sx = 0; sx < beadShadowSize; sx++)
+                        {
+                            float a = beadShadowStamp[sRow + sx];
+                            if (a <= 0.002f) continue;
+                            int tx = baseX + sx;
+                            if (tx < 0 || tx >= texW) continue;
+                            int ti = tRow + tx;
+                            Color dst = pixels[ti];
+                            float inv = 1f - a;
+                            pixels[ti] = new Color(
+                                dst.r * inv + shadowTint.r * a,
+                                dst.g * inv + shadowTint.g * a,
+                                dst.b * inv + shadowTint.b * a,
+                                1f);
+                        }
+                    }
+                }
+            }
+
+            // Pass 2: Composite glossy 3D beveled enamel beads per cell.
+            for (int cy = 0; cy < h; cy++)
+            {
+                string row = rows[cy];
+                int baseY = BeadMarginPx + (h - 1 - cy) * BeadCellPx;
+                for (int cx = 0; cx < w; cx++)
+                {
+                    int p = BerryPicture.Symbols.IndexOf(row[cx]);
+                    if (p < 0) continue;
+                    Color[] stamp = beadColorStamps[p];
+                    int baseX = BeadMarginPx + cx * BeadCellPx;
+                    for (int py = 0; py < BeadCellPx; py++)
+                    {
+                        int tRow = (baseY + py) * texW + baseX;
+                        int sRow = py * BeadCellPx;
+                        for (int px = 0; px < BeadCellPx; px++)
+                        {
+                            int si = sRow + px;
+                            float a = beadAlphaStamp[si];
+                            if (a <= 0.002f) continue;
+                            int ti = tRow + px;
+                            if (a >= 0.998f)
+                            {
+                                pixels[ti] = stamp[si];
+                            }
+                            else
+                            {
+                                Color dst = pixels[ti];
+                                Color src = stamp[si];
+                                float inv = 1f - a;
+                                pixels[ti] = new Color(
+                                    dst.r * inv + src.r * a,
+                                    dst.g * inv + src.g * a,
+                                    dst.b * inv + src.b * a,
+                                    1f);
+                            }
+                        }
+                    }
+                }
+            }
+
+            var result = new Texture2D(texW, texH, TextureFormat.RGB24, true)
+            {
+                name = "Postcard " + (index + 1),
+                filterMode = FilterMode.Trilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                mipMapBias = -0.25f
+            };
             result.SetPixels(pixels);
-            result.Apply(false,true);
+            result.Apply(true, true);
             return result;
         }
 
-        private static bool Button(Rect r,string caption,Color face,int size)
+        private static void StrokedText(Rect r, string caption, int size, Color fill, Color stroke)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            Words.Fit(title, caption, size, r.width - 4);
+            title.alignment = TextAnchor.MiddleCenter;
+            foreach (var d in StrokeOffsets)
+            {
+                title.normal.textColor = stroke;
+                GUI.Label(new Rect(r.x + d.x, r.y + d.y, r.width, r.height), caption, title);
+            }
+            title.normal.textColor = fill;
+            GUI.Label(r, caption, title);
+        }
+
+        private static bool Button(Rect r, string caption, Color face, int size)
         {
             // Extend short postcard controls into the surrounding padding on small screens.
-            float extra=Mathf.Max(0,60-r.height)*.5f;
-            Rect hit=new(r.x,r.y-extra,r.width,r.height+2*extra);
-            Rect cap=EnamelKey.Draw(r,face,hit,true,true);
-            bool dark=face==Aqua || face==Coral;
-            cap.y+=1;
-            Text(cap,caption,size,dark?Hex("#082054"):Light);
-            cap.y-=1;
-            Text(cap,caption,size,dark?Light:Ink);
+            float extra = Mathf.Max(0, 60 - r.height) * .5f;
+            Rect hit = new(r.x, r.y - extra, r.width, r.height + 2 * extra);
+            Rect cap = EnamelKey.Draw(r, face, hit, true, true);
+            float padX = Mathf.Max(11f, cap.height * 0.28f);
+            Rect labelRect = new(cap.x + padX, cap.y, cap.width - 2 * padX, cap.height);
+            StrokedText(labelRect, caption, size, Light, EnamelKey.StrokeFor(face));
             return MenuKeys.Button(hit);
         }
 

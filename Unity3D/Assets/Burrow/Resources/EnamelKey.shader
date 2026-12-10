@@ -10,71 +10,105 @@ Shader "PixelHunt/EnamelKey"
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
-            float4 _Clip, _Shape, _Tint;
-            struct V { float4 pos:SV_POSITION; float2 p:TEXCOORD0; float height:TEXCOORD1; float cap:TEXCOORD2; };
-            V vert(float4 v:POSITION,float2 corner:TEXCOORD0,float2 surface:TEXCOORD1)
+
+            float4 _Clip, _Shape, _Pad, _Tint;
+
+            struct V
+            {
+                float4 pos : SV_POSITION;
+                float2 p : TEXCOORD0;
+            };
+
+            V vert(float4 v : POSITION)
             {
                 V o;
-                o.p=corner*(_Shape.xy-_Shape.z)+v.xy*_Shape.z;
-                float2 projected=o.p+float2(0,(1-v.z)*_Shape.w);
-                o.pos=float4(_Clip.xy+projected*_Clip.zw,.5,1);
-                o.height=v.z;
-                o.cap=surface.x;
+                o.p = v.xy * _Pad.xy;
+                o.pos = float4(_Clip.xy + o.p * _Clip.zw, 0.5, 1.0);
                 return o;
             }
-            float spot(float2 p,float2 center,float2 size)
+
+            float sdPill(float2 p, float2 h, float r)
             {
-                float2 d=(p-center)/size;
-                return 1-smoothstep(.48,1.0,dot(d,d));
+                float2 d = abs(p) - h + r;
+                return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
             }
-            float4 frag(V i):SV_Target
+
+            float4 frag(V i) : SV_Target
             {
-                float2 h=_Shape.xy;
-                float radius=_Shape.z;
-                float2 uv=i.p/(2*h)+.5;
-                float2 q=abs(i.p)-h+radius;
-                float edge=radius-length(max(q,0))-min(max(q.x,q.y),0);
-                float aa=max(.48,fwidth(edge)*.65);
-                float2 normal=sign(i.p)*max(q,0)/max(.01,length(max(q,0)));
-                float3 base=saturate(_Tint.rgb-_Tint.a);
-                float3 ink=float3(.045,.145,.38)+base*.08;
-                float3 color;
-                if(i.cap<.5)
-                {
-                    // Cool cobalt return under the lip and crisp vertical rim highlight.
-                    float shine=abs(normal.x)-.56;
-                    float side=.50+.22*i.height-.08*normal.x+.14*exp(-55*shine*shine);
-                    color=base*float3(.74,.83,.97)*side+float3(.015,.045,.115);
-                    color=lerp(ink,color,smoothstep(.6,1.9,i.height*_Shape.w));
-                    color=lerp(color,ink,smoothstep(.95,1.,abs(normal.x)));
-                }
-                else
-                {
-                    float bevel=clamp(h.y*.32,3,8);
-                    float facing=dot(normal,float2(-.43,-.90));
-                    float rim=1-smoothstep(1,bevel+1,edge);
-                    float3 low=base*float3(.83,.90,.99);
-                    float3 high=lerp(base,1,.22);
-                    color=lerp(high,low,smoothstep(.03,1,uv.y+.12*uv.x));
-                    color=lerp(color,base,.34);
-                    float window=1-smoothstep(.34,.39,uv.y+.12*uv.x-.12*uv.x*uv.x);
-                    color=lerp(color,1,window*.14*(1-rim));
-                    color*=1-.21*rim*saturate(-facing);
-                    color=lerp(color,1,rim*saturate(.29+.54*facing));
-                    float stripe=(edge-2.7)/1.1;
-                    float band=exp(-stripe*stripe);
-                    color=lerp(color,1,band*(.19+.51*saturate(facing)));
-                    float2 glint=i.p+h;
-                    glint.y+=.14*(glint.x-radius);
-                    float spark=spot(glint,float2(radius*.97,bevel*.92),float2(radius*.42,1.65))
-                               +spot(glint,float2(radius*1.56,bevel*.95),float2(1.6,1.45));
-                    color=lerp(color,1,saturate(spark)*.94);
-                    color=lerp(ink,color,smoothstep(1.4-aa,1.4+aa,edge));
-                }
+                float2 h = _Shape.xy;
+                float r = _Shape.z;
+                float H = max(2.0, 2.0 * h.y);
+                float bevelLift = _Pad.z;
+
+                // 1. Soft dark-navy drop shadow beneath the capsule.
+                float dShadow = sdPill(i.p - float2(0.0, _Shape.w), h, r);
+                float blur = clamp(H * 0.09, 3.0, 5.5);
+                float shadowA = 0.42 * (1.0 - smoothstep(-1.0, blur, dShadow));
+                float3 shadowCol = float3(0.012, 0.047, 0.165);
+
+                // 2. Outer dark-navy contour (#041E58).
+                float dOut = sdPill(i.p, h, r);
+                float aa = max(0.45, fwidth(dOut) * 0.75);
+                float outMask = 1.0 - smoothstep(-aa, aa, dOut);
+                float3 navy = float3(0.016, 0.118, 0.345);
+
+                // 3. Outer gold capsule (whisper-thin top navy line, ~1.5px bottom navy base).
+                float tOut = clamp(H * 0.024, 1.1, 1.55);
+                float2 hGold = max(float2(1.0, 1.0), h - float2(tOut, tOut * 0.72));
+                float rGold = min(hGold.x, hGold.y);
+                float dGoldOut = sdPill(i.p + float2(0.0, 0.55), hGold, rGold);
+                float goldOutMask = outMask * (1.0 - smoothstep(-aa, aa, dGoldOut));
+                float3 bronze = float3(0.616, 0.353, 0.016);
+
+                // 4. Gleaming metallic gold top face leaving a 3D bronze crescent lip along bottom.
+                float dGoldTop = sdPill(i.p + float2(0.0, 0.55 + bevelLift), hGold, rGold);
+                float goldTopMask = goldOutMask * (1.0 - smoothstep(-aa, aa, dGoldTop));
+
+                float cyFace = -(0.55 + bevelLift * 0.5);
+                float2 hFace = max(float2(1.0, 1.0), h - float2(tOut, tOut * 0.72 + bevelLift * 0.5));
+                float rFace = min(hFace.x, hFace.y);
+                float2 pFace = i.p - float2(0.0, cyFace);
+                float uvY = saturate(pFace.y / (2.0 * hFace.y) + 0.5);
+
+                float3 goldHighlight = float3(1.00, 0.957, 0.659);
+                float3 goldMid = float3(0.969, 0.729, 0.169);
+                float3 goldLow = float3(0.996, 0.761, 0.180);
+                float3 goldBody = lerp(goldMid, goldLow, saturate((uvY - 0.28) / 0.72));
+                float3 goldFace = lerp(goldHighlight, goldBody, smoothstep(0.27, 0.30, uvY));
+
+                // 5. Inner dark groove (#0A1F59 tinted) + two-tone glossy jewel capsule.
+                float tGold = clamp(H * 0.082, 3.0, 4.7);
+                float tGroove = clamp(H * 0.022, 1.0, 1.35);
+                float inFace = -sdPill(pFace, hFace, rFace);
+
+                float3 base = saturate(_Tint.rgb - _Tint.a);
+                float grooveMask = goldTopMask * smoothstep(tGold - aa, tGold + aa, inFace);
+                float3 grooveCol = lerp(float3(0.035, 0.115, 0.350), base * 0.22, 0.35);
+
+                float jewelMask = grooveMask * smoothstep(tGold + tGroove - aa, tGold + tGroove + aa, inFace);
+                float2 hJewel = max(float2(1.0, 1.0), hFace - (tGold + tGroove));
+                float innerY = saturate(pFace.y / (2.0 * hJewel.y) + 0.5);
+
+                float3 upper = saturate(lerp(saturate(base * 1.22), float3(1.0, 1.0, 1.0), 0.19));
+                float glassBand = 1.0 - smoothstep(0.395, 0.435, innerY);
+                float3 jewel = lerp(base, upper, glassBand);
+                float rim = 1.0 - smoothstep(0.0, 1.2, inFace - tGold - tGroove);
+                jewel = lerp(jewel, base * 0.78, rim * 0.5);
+                float botLip = smoothstep(0.92, 0.99, innerY);
+                jewel = lerp(jewel, base * 0.48, botLip * 0.72);
+
+                float3 pillRgb = navy;
+                pillRgb = lerp(pillRgb, bronze, goldOutMask);
+                pillRgb = lerp(pillRgb, goldFace, goldTopMask);
+                pillRgb = lerp(pillRgb, grooveCol, grooveMask);
+                pillRgb = lerp(pillRgb, jewel, jewelMask);
+
+                float alpha = saturate(outMask + shadowA * (1.0 - outMask));
+                float3 finalRgb = (pillRgb * outMask + shadowCol * shadowA * (1.0 - outMask)) / max(0.0001, alpha);
                 #ifndef UNITY_COLORSPACE_GAMMA
-                color=GammaToLinearSpace(saturate(color));
+                finalRgb = GammaToLinearSpace(saturate(finalRgb));
                 #endif
-                return float4(color,1);
+                return float4(finalRgb, alpha);
             }
             ENDCG
         }
