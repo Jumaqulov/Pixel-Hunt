@@ -1,14 +1,14 @@
-# PixelHunt 2.5.1
+# PixelHunt 2.6.0
 
 Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yo‘l ochib, o‘nta mozaika otkritkasini yig‘ing.
 
 [O‘ynash](http://127.0.0.1:8523/) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
 
-## 2.5.1
+## 2.6.0
 
-`2.5.0` relizidagi Object Pool chumolilarining qayta ishlanganda yurish animatsiyasi faollashishi (`SetActive(true)` dan keyin `Animation.Play` + 0-kadr burilish/o‘lcham), bildirishnoma kapsulasining (`No free hints left.` / `Wait for a free slot`) markazlashgan hoshiyasi hamda pauza taymerlari sinxronligi tuzatildi. Shuningdek 2–10-darajalarda **3 ta bepul Hint** (`+2` Rewarded Ad), **4/5 slot** qizil xavf pulsi va **10/10** g‘alaba otkritka jilosi mavjud.
+WebGL/mobil unumdorligi va **To‘lqin hissi (Wave Surge)** UX yangilanishi: saqlash (`Save()`) quti qo‘yilganda, kutuvchi quti ochilganda, pauza/fokusda hamda har ~20 yetkazish/`2.5 s` da cheklandi; `BurrowHints` yorug‘ligi keshlangan `Texture2D` maskalarga o‘tkazildi (`2` draw call); `MosaicRoutes` va `Spawn` yo‘l buferlari hamda `HUD` satr/offsetlari qayta ishlatildi; `Route.Sample` binar qidiruvga, WebGL/mobil kamera esa `allowMSAA = false` ga o‘tdi; kutuvchi quti yo‘li ochilganda yalpiz (`#52FFB8`) slot chaqnashi + ovoz va uya yonida `+N` to‘lqin nishoni qo‘shildi.
 
-[Yakuniy regressiya va topshirish qaydlari (2.3.0, 37/37 o‘tdi)](Builds/PixelHunt-2.3.0-Handoff.md)
+[Yakuniy regressiya va topshirish qaydlari (2.3.0, 37/37 o‘tdi)](Builds/PixelHunt-2.3.0-Handoff.md) · [2.5.1 QA arxivi](Builds/PixelHunt-2.5.1-QA.md)
 
 ## Saqlov
 
@@ -88,6 +88,7 @@ Git’da manba, sinovlar, hisobotlar va avval qo‘shilgan media saqlanadi. Yang
 | [2.2.2 hisoboti](Builds/PixelHunt-2.2.2-QA.md) | Kampaniya va SDK saqlovi sinovlari. Eksport `Builds/Release-2.2.2/` ichida. |
 | [2.2.3 hisoboti](Builds/PixelHunt-2.2.3-QA.md) | Energiya tiklash, reklama javobi va doska saqlovi sinovlari. Eksport `Builds/Release-2.2.3/` ichida. |
 | [2.4.2 hisoboti](Builds/PixelHunt-2.4.2-QA.md) | 2–9-daraja boshqotirma navbatlari, `PuzzleSolver` Hint, `No moves left` va `Out of energy` tuzatishlari. |
+| [2.5.1 hisoboti](Builds/PixelHunt-2.5.1-QA.md) | 3-Hint limiti (+2 Ad), 4/5 xavf pulsi, 10/10 otkritka jilosi va chumoli/yuk/zarra Object Pool. |
 | [2.3.0 hisoboti](Builds/PixelHunt-2.3.0-QA.md) | 2.3.0 WebGL relizi va 37/37 Playwright regressiya natijalari. |
 | [2.2.4 hisoboti](Builds/PixelHunt-2.2.4-QA.md) | Quti belgisi olib tashlangan versiya. Eksport `Builds/Release-2.2.4/` ichida. |
 | Lokal `progress.md` va loyiha tashqarisidagi arxiv | Canvas va ilk Unity prototiplari, eski loglar, tiklash tartibi va fayllar ro‘yxati. |

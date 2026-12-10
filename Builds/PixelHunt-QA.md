@@ -1,18 +1,17 @@
-# PixelHunt 2.5.1
+# PixelHunt 2.6.0
 
-2.5.1 versiyada `2.5.0` dagi Object Pool chumolilarining qayta ishlanganda yurish animatsiyasi faollashishi (`SetActive(true)` dan keyin `Animation.Play` + `Sample()` va 0-kadr burilish/o‘lcham), dock ustidagi bildirishnoma kapsulasining (`No free hints left.` / `Wait for a free slot`) markazlashgan hoshiyasi hamda pauza taymerlari sinxronligi tuzatildi. Shuningdek 2–10-darajalarda **3 ta bepul Hint** (`+2` Rewarded Ad), **4/5 slot** qizil xavf pulsi, **10/10** g‘alaba otkritkasi jilosi hamda barcha 10 ta darajada piksel mozaikalari (`Rows01..Rows10`) va quti tarkibi (`Order`, `Symbol`, `Size`) 100% saqlangan.
+2.6.0 versiyada WebGL/mobil unumdorligi hamda **To‘lqin hissi (Wave Surge)** UX yangilandi: `Save()` chastotasi (`2.5 s`, ~20 yetkazish, quti qo‘yilishi, kutuvchi quti uyg‘onishi va pauza/fokus) bilan cheklandi; `BurrowHints` piksel yoritishi har kadrdagi 1024-hujayra siklidan `MosaicRoutes.Revision` bo‘yicha keshlangan 2 ta `Texture2D` maskaga (`2` draw call) o‘tkazildi; `MosaicRoutes.pathScratch` va `BurrowGame` `outPtsScratch`/`inPtsScratch` buferlari hamda `BurrowHud`/`MenuUI` satr/offsetlari qayta ishlatildi; `Route.Sample` binar qidiruvga va WebGL/mobil kamera `allowMSAA = false` ga o‘tkazildi; kutuvchi slot yo‘li ochilganda yalpiz (`#52FFB8`) chaqnash + tovush signali va uya yonida `+N` to‘lqin nishoni qo‘shildi. Barcha 10 ta darajada piksel mozaikalari (`Rows01..Rows10`) va quti tarkibi (`Order`, `Symbol`, `Size`) 100% saqlangan.
 
-[Bosh sahifa](../README.md) · [O‘yin arxivi](PixelHunt-Web.zip) · [Manifest](PixelHunt-manifest.json) · [2.4.2 QA arxivi](PixelHunt-2.4.2-QA.md)
+[Bosh sahifa](../README.md) · [O‘yin arxivi](PixelHunt-Web.zip) · [Manifest](PixelHunt-manifest.json) · [2.5.1 QA arxivi](PixelHunt-2.5.1-QA.md)
 
-## Keng qamrovli tekshiruvlar (2.5.1)
+## Keng qamrovli tekshiruvlar (2.6.0)
 
 | Tekshiruv | Natija | Qamrov va dalillar |
 | :--- | :--- | :--- |
-| **Pool chumoli animatsiyasi & kapsula jilosi** | **O‘tdi** | `BurrowAnts.CreateAnt`: `SetActive(true)` -> `Play("Walk")` -> `Sample()`; `BurrowGame.Spawn`: 0-kadr chiqish burchagi/o‘lchami; `BurrowHud`: `stage.width - 48f` ichida markazlashgan `DockRim` + `Deep` kapsula; `BurrowRestart.SyncPause`: `slotHintUntil`/`noHintsUntil` siljishi |
-| **3-Hint limiti va Rewarded Ad (`+2`)** | **O‘tdi** | `BurrowHints.cs`, `BurrowEnergy.cs`, `BurrowHud.cs`, `MenuUI.cs`, `Words.cs`: L2–L10 da `HintsLeft=3`, `Tool` badge (`3..0`/`AD`), tugaganda `No free hints left.` yoki `StartHintRewardedAd()` -> `GrantAdHints()` (`+2`) |
-| **4/5 slot xavf ogohlantirishi** | **O‘tdi** | `BurrowGame.SyncDock3D`: `!NoMoves && occupied == 4 && waiting > 0` holatida `dockRimMat` va qolgan bo‘sh `slotRimMats[i]` `#FF5A4E` rangida puls beradi |
-| **10/10 g‘alaba otkritkasi & Object Pool** | **O‘tdi** | `BurrowAnts.cs`: `PostcardSweep` barcha darajalarda yoqildi; `antPool` (`MeshRenderer[]` + `CargoRoot` + `Rim`), `particlePool` (`MaxActiveParticles=60`) va `ClearParticles()` qo‘shildi |
-| **Qoida, solver va moslik testlari** | **100% O‘tdi** | `Tools/test_rules.ps1` (`ChooseHintLane` 10/10, `L05 peak=4`), `V3_ALL_9_DEALS_OK` (`1..9`), `check-browser-config.cjs` (`PASS`) muvaffaqiyatli o‘tdi |
+| **Saqlash (Save) chastotasini optimallashtirish** | **O‘tdi** | `BurrowCampaign.cs`, `BurrowGame.cs`, `BurrowAnts.cs`: `Snapshot` sxemasi o‘zgarmadi (`version: 3`); `Save()` faqat `saveImmediate`, bo‘sh ishchi navbat, `deliveriesSinceSave >= 20` yoki `2.5 s` oraliqda ishlaydi |
+| **Keshlangan Hint maskasi va GC/MSAA tozalovi** | **O‘tdi** | `MosaicRoutes.Revision` + `pathScratch`; `BurrowHints.RebuildHighlightStamps` (`2` draw call); `GladeArt`/`BurrowGame` WebGL `allowMSAA = false`; `Route.Sample` binar qidiruv; `BurrowHud` keshi & `OnGUI` yon ta’sirini tozalash |
+| **To‘lqin hissi (`Wave Surge`) & `SyncPause`** | **O‘tdi** | `BurrowAnts.ActiveWaveCount` (`>= 4`), `BurrowHud` uya yonidagi `+N` nishoni, `SyncDock3D` yalpiz (`#52FFB8`) chaqnashi, `BurrowSound.SoundWaveUnlock`, `BurrowRestart.SyncPause` |
+| **Qoida, solver va moslik testlari** | **100% O‘tdi** | `Tools/test_rules.ps1` (`MosaicRoutes.Revision`, non-aliasing `Delivery.Path`, `ChooseHintLane` 10/10), `V3_DEALS_OK` (`1..9`), `check-browser-config.cjs` (`PASS`) |
 | **WebGL build & paketlash (`BurrowBuild.Web` + `--check`)** | **O‘tdi** | Unity `6000.3.10f1` (`UNITY_EXIT=0`), `package_pixelhunt.py --check --url http://127.0.0.1:8523` (`CHECK_EXIT=0`): **209** manba va **7** WebGL fayli mos |
 
 ## 10 ta daraja bo‘yicha boshqotirma va Hint natijalari (`Verify.cs`)
@@ -32,4 +31,4 @@
 
 ## Paket va manifest
 
-`productVersion: "2.5.1"`, `AndroidBundleVersionCode: 16`. Lokal qayta yig‘ilgan WebGL 2.5.1 paketi hajmi **8 034 158 bayt**, SHA-256 `b0e21b578ddb8535d8d812156da374860b97952b60d30b9e14fcdcaa7d6c14ee`. `package_pixelhunt.py --check --url http://127.0.0.1:8523` orqali **209** manba fayli va **7** WebGL fayli tekshirildi — lokal HTTP, diskdagi eksport va ZIP tarkibi mos. [2.4.2 QA arxivi](PixelHunt-2.4.2-QA.md)
+`productVersion: "2.6.0"`, `AndroidBundleVersionCode: 17`. Lokal qayta yig‘ilgan WebGL 2.6.0 paketi hajmi **8 042 528 bayt**, SHA-256 `008f2c5350cc0cb3d171742d5e4899dd8d870b99d2a44e3c995c8096c6c02953`. `package_pixelhunt.py --check --url http://127.0.0.1:8523` orqali **209** manba fayli va **7** WebGL fayli tekshirildi — lokal HTTP, diskdagi eksport va ZIP tarkibi mos. [2.5.1 QA arxivi](PixelHunt-2.5.1-QA.md)
