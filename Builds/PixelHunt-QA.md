@@ -1,41 +1,35 @@
-# PixelHunt 2.3.0
+# PixelHunt 2.4.2
 
-2026-yil 10-dekabr. Unity 6000.3.10f1, Android versiya kodi 11. WebGL sahifasida `productVersion: "2.3.0"`.
+2.4.2 versiyada `Out of energy` oynasidagi matn kartasi va shrift o‘lchami modalning ichki oq maydoniga (`x = 40..320`, `wordWrap`) moslashtirildi. Shuningdek `2.4.0–2.4.1` dan `No moves left` lupa tuzatishi, 2–9-darajalardagi progressiv ko‘p slotli navbatlar, `PuzzleSolver` aqlli `Hint` tizimi hamda barcha 10 ta darajada piksel mozaikalari (`Rows01..Rows10`) va quti tarkibi (`Order`, `Symbol`, `Size`) 100% saqlangan.
 
-[O‘ynash](http://127.0.0.1:8523/?play=2.3.0) · [2.3.0 WebGL ZIP](PixelHunt-Web.zip) · [2.3.0 manifesti](PixelHunt-manifest.json) · [2.2.4 hisoboti](PixelHunt-2.2.4-QA.md)
+[Bosh sahifa](../README.md) · [O‘yin arxivi](PixelHunt-Web.zip) · [Manifest](PixelHunt-manifest.json) · [2.3.0 QA arxivi](PixelHunt-2.3.0-QA.md)
 
-**Regressiya yakunlandi (37/37).** Avvalgi 32 ta brauzer ssenariysi (`QA-2.3.0/final/live/results.jsonl`) ustiga qolgan beshta ssenariy (`campaign`, `endings`, `tropical-trap`, `tropical-win`, `energy-started`), C# qoidalari, karta identifikatorlari va paket tekshiruvi lokal yig‘ilgan 2.3.0 buildda to‘liq o‘tdi. [Davom ettirish natijalari](QA-2.3.0/continuation/live/results.jsonl) · [Yakuniy hisobot qaydlari](PixelHunt-2.3.0-Handoff.md)
+## Keng qamrovli tekshiruvlar (2.4.2)
 
-## Berry Kitty
+| Tekshiruv | Natija | Qamrov va dalillar |
+| :--- | :--- | :--- |
+| **`Out of energy` modal matn kartasi** | **O‘tdi** | `MenuUI.cs` da karta eni `280` (`x = 40..320`) ga moslandi, `15/13` shrift va `NoteText` (`wordWrap`) bilan barcha tillarda modal chetidan chiqmasligi ta’minlandi |
+| **`No moves left` lupa tuzatishi (`InspectBeads`)** | **O‘tdi** | `BurrowHints.DrawHighlights()` da `!NoMoves` va `Layout.Stage` ichida bosish tekshiruvi qo‘shildi; `Free Retry` / `Restart` / `Main menu` tugmalarini bosib ushlab turganda lupa ochilmaydi |
+| **Piksel va quti invarianti** | **10 / 10 (O‘tdi)** | `BerryDeck.cs` `HEAD` bilan solishtirildi: `Rows01..Rows10`, `Deal01`, `Deal10` va barcha tartiblangan `(Order, Symbol, Size)` to‘plamlari 100% bir xil; `BerryPicture.cs` va `LevelCatalog.cs` o‘zgarmagan |
+| **Qoida va solver testlari (`Tools/test_rules.ps1`)** | **100% O‘tdi** | `Catalog validated` (10 daraja, 16 rang), L2–L4/L6–L10 da 1-slot yechilmasligi, L3–L10 da `TrySolve(cap=5)` 100% yutuq va barcha 3 greedy strategiyaning (`first-ready`, `most-open`, `largest-ready`) tiqilib qolishi, 10/10 bosqichda `ChooseHintLane` to‘liq yechim berishi tasdiqlandi |
+| **V3 deal & browser config check** | **O‘tdi** | `validatePreviousDeals()` barcha 9 ta puzzle daraja (`1..9`, `V3_ALL_9_DEALS_OK`), `check-browser-config.cjs` (`PASS`), `check-launch-lock.cjs` (`PASS`) va 29 ta `.cjs` sintaksisi o‘tdi |
+| **WebGL build & paketlash (`BurrowBuild.Web` + `--check`)** | **O‘tdi** | Unity `6000.3.10f1` (`UNITY_EXIT=0`), `package_pixelhunt.py --check --url http://127.0.0.1:8523` (`CHECK_EXIT=0`): **209** manba va **7** WebGL fayli mos |
 
-Yashil qatlam to‘liq yig‘ilgach, sariq quti 12 pikselning 10 tasini olib kutadi. Shu ustundan chiqqan qizil qutini ikkinchi slotga yuborish sariqqa qolgan ikki piksel yo‘lini ochadi. C# sinovi bir vaqtda ko‘pi bilan bitta slotni band qilish orqali yetib boriladigan yettita qaror holatining barchasini tekshirdi. Ikki slotli yo‘l 784 pikselni yetkazdi. [Qoidalar natijasi](QA-2.3.0/rules.log)
+## 10 ta daraja bo‘yicha boshqotirma va Hint natijalari (`Verify.cs`)
 
-Dastlabki build’da brauzer chumolilari bir vaqtda bir nechta pikselni band qilgani uchun kichik sariq quti uch pikselning hammasini yig‘ib yubordi. Yakuniy tartibda yashil qatlam to‘liq ochiladi va o‘sha hududdan sariqqa boradigan yo‘l piksel tashish ketma-ketligiga bog‘liq bo‘lmaydi. [Dastlabki urinish](QA-2.3.0/resumed/live/results.jsonl)
+| Daraja | O‘lcham | Aktiv piksellar | Qutilar | Minimal/Solver natijasi (`TrySolve`) | Greedy (`first/most/largest`) | Tasodifiy mag‘lubiyat (`ready` / `blind`) | `ChooseHintLane` |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1. Juicy Watermelon | 26×26 | 322 | 15 | 1-slot o‘quv bosqichi | O‘tadi (o‘quv) | — | 100% to‘liq yechim |
+| 2. Sweet Strawberry | 24×26 | 316 | 14 | `!1-slot`; `StrawberryTrace` 4 slotda | `first-ready` ≥3 slot ishlatadi | — | 100% to‘liq yechim |
+| 3. Berry Kitty | 28×28 | 784 | 34 | `!1-slot`; 5 slotda to‘liq yechiladi | 3/3 deadlock @ 281 | 24/24 · 22/24 | 100% to‘liq yechim |
+| 4. Happy Corgi | 28×28 | 784 | 31 | `!1-slot`; 3 slotda to‘liq yechiladi | 3/3 deadlock @ 81 | 10/24 · 18/24 | 100% to‘liq yechim |
+| 5. Rainbow Husky | 28×28 | 784 | 32 | 4 slotda to‘liq yechiladi | 3/3 deadlock @ 124 | 12/24 · 12/24 | 100% to‘liq yechim |
+| 6. Bamboo Panda | 28×28 | 784 | 34 | `!1-slot`; 3 slotda to‘liq yechiladi | 3/3 deadlock @ 98 | 7/24 · 17/24 | 100% to‘liq yechim |
+| 7. Sunny Duckling | 28×28 | 784 | 34 | `!1-slot`; 2 slotda to‘liq yechiladi | 3/3 deadlock @ 43 | 14/24 · 10/24 | 100% to‘liq yechim |
+| 8. Cozy Red Fox | 30×30 | 900 | 40 | `!1-slot`; 2 slotda to‘liq yechiladi | 3/3 deadlock @ 56 | 24/24 · 13/24 | 100% to‘liq yechim |
+| 9. Ice Cream Bunny | 30×30 | 900 | 38 | `!1-slot`; 4 slotda to‘liq yechiladi | 3/3 deadlock @ 64 | 24/24 · 23/24 | 100% to‘liq yechim |
+| 10. Tropical Parrot | 32×32 | 1024 | 39 | `!1-slot`; 3 slotda to‘liq yechiladi | 3/3 deadlock @ 180 | 16/24 · 6/24 | 100% to‘liq yechim |
 
-390 × 740 sensorli emulyatsiya va 907 × 510 oynada 137 piksel yetkazilgach sariq quti yuborildi. U 147 pikseldagi kutish holatida 2 pikselni qoldirdi. **Yordam** shu ustundagi qizil qutini ko‘rsatdi. Uni ikkinchi slotga yuborgach sariq chumolilar yana yo‘lga chiqdi va ikkala quti 181 pikselda bo‘shadi. Yakuniy davom ettirishda (`campaign`) Juicy Watermelon (322/322), Sweet Strawberry (316/316) va Berry Kitty (784/784, ko‘pi bilan 2 slot band holda) hamda `endings` (4–10-daraja yakunlari va 10/10 albom) to‘liq o‘tdi. [Kutish](QA-2.3.0/final/live/berry-opening-390/berry-yellow-waiting.png) · [Berry Kitty yakuni](QA-2.3.0/continuation/live/campaign-907/complete-2.png) · [10/10 albom](QA-2.3.0/continuation/live/last-9-390/album.png)
+## Paket va manifest
 
-## Tropical Parrot
-
-Bir holatda birinchi va uchinchi ustunda ishlay oladigan ikkita qizil quti turadi. Birinchi ustundagisini yuborish o‘yinchini chiqishsiz qoldiradi. Uchinchi ustundagisi sariq qutini chiqaradi. Uni beshinchi slotga yuborish kutayotgan qutilarga yo‘l ochadi. C# sinovida ikkita turli yo‘l 1 024 pikselning hammasini yetkazdi. Ularda bir vaqtda eng ko‘pi bilan mos ravishda besh va uchta slot band bo‘ldi.
-
-| Quti tanlash usuli | Natija |
-|---|---|
-| Chapdan birinchi tayyor quti | 180/1 024 pikselda besh slot band bo‘lib tiqildi |
-| Hozir eng ko‘p pikselga yo‘li ochiq quti | 180/1 024 pikselda besh slot band bo‘lib tiqildi |
-| Tayyor qutilardan tasodifiy tanlov | 24 ta sinovning 15 tasida slotlar tiqildi |
-
-Har bir qarordan oldin ochiq yo‘ldagi barcha yetkazishlar tugatilgan. Tayyor quti qolmasa, simulyatsiya chapdagi birinchi ruxsatli qutini sinaydi. Teng qiymatda chapdagi quti tanlanadi. Tasodifiy sinovlarda `System.Random` 1 dan 24 gacha boshlang‘ich qiymatlar bilan ishlatildi. [Sinov kodi](../Tests/BerryTray/Verify.cs)
-
-Yakuniy 2.3.0 build’ida `tropical-trap` 180/1 024 pikselda beshta slotni band qilib energiyani 5 dan 4 ga tushirdi, `tropical-win` esa 1 024/1 024 piksel bilan 10/10 albomni yakunladi (`parrot-escape 390 740 PASS`). Shu bilan birga `energy-started` sinovi reklama boshlanganidan keyingi 121 soniyalik taymer, bepul `+1` urinish va kechikkan `adFinished` javobini rad etishni tasdiqladi (`started-ad-watchdog 390 740 PASS`). [Tiqilish holati](QA-2.3.0/continuation/live/parrot-trap-390/no-moves.png) · [To‘liq yechim](QA-2.3.0/continuation/live/parrot-escape-390/trace-complete.png)
-
-## Saqlov
-
-Rasmlar, qutilarning rang va hajmlari hamda quti identifikatorlari tasdiqlandi. Berry Kitty va Tropical Parrot’dagi qutilarning ustunlar bo‘yicha tartibi yangilandi. 2.2.4 ma’lumotlaridan tuzilgan faol doskalar brauzerda avvalgi tartibda ochildi. Har ikkala holatda piksel yetkazildi va yangilangandan keyin saqlov o‘sha joydan davom etdi. Darajani qayta boshlash 2.3.0 dagi tartibni qo‘llaydi. [2.2.4 sinov namunasi](../Tests/Web/v3-2.2.4-deals.json) · [Berry Kitty](QA-2.3.0/final/live/v3-2.2.4-level-3-390/previous-and-resumed.json) · [Tropical Parrot](QA-2.3.0/final/live/v3-2.2.4-level-10-390/previous-and-resumed.json)
-
-## Windows Security
-
-Dastlabki 32 ssenariy 07:50:07 dan 08:04:44 gacha, qolgan 5 ssenariy esa **09:59:17 dan 10:24:58 gacha** (Toshkent vaqti, `3 232` o‘qish, yozuv chegarasi `2721213 → 2721610`) kuzatildi. Har ikkala bosqichda ham yangi `4625` va `4740` qaydlari **0/0**, sun’iy `synthetic-event` va `synthetic-loss` nazoratlari `verified: true` hamda yakunda faol sinov jarayonlari `activeAfter: 0` bo‘ldi. Windows sozlamalariga tegilmadi. [Davom ettirish kuzatuvi](QA-2.3.0/continuation/live/result.json) · [Dastlabki kuzatuv](QA-2.3.0/final/live/result.json)
-
-## Paket
-
-Lokal qayta yig‘ilgan WebGL 2.3.0 paketi hajmi **8 012 315 bayt**, SHA-256 `ba5cffc92cc6791195ee74ab041ee13d84670db6041d0f5d198eacd44d3b2952`. `package_pixelhunt.py --check --url http://127.0.0.1:8523` orqali **207** manba fayli va **7** WebGL fayli tekshirildi — lokal HTTP, diskdagi eksport va ZIP tarkibi mos. [2.2.4 ZIP arxivi](Release-2.2.4/PixelHunt-Web.zip)
+`productVersion: "2.4.2"`, `AndroidBundleVersionCode: 14`. Lokal qayta yig‘ilgan WebGL 2.4.2 paketi hajmi **8 031 040 bayt**, SHA-256 `319f96721f530e74021b860dc1b125cf048a038b313a1e21aef3ba0af6f7d3df`. `package_pixelhunt.py --check --url http://127.0.0.1:8523` orqali **209** manba fayli va **7** WebGL fayli tekshirildi — lokal HTTP, diskdagi eksport va ZIP tarkibi mos. [2.3.0 QA arxivi](PixelHunt-2.3.0-QA.md)

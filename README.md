@@ -1,14 +1,14 @@
-# PixelHunt 2.3.0
+# PixelHunt 2.4.2
 
 Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yo‘l ochib, o‘nta mozaika otkritkasini yig‘ing.
 
 [O‘ynash](http://127.0.0.1:8523/) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
 
-## 2.3.0
+## 2.4.2
 
-Berry Kitty’da bir quti yig‘ishni boshlab kutib qoladi. Boshqa qutini ikkinchi slotga yuborish unga yo‘l ochadi. Tropical Parrot’da ustunlardagi qutilarni jo‘natish tartibi keyingi yurishlar uchun nechta slot qolishini belgilaydi.
+`Out of energy` oynasidagi matn kartasi va shrift o‘lchami modal ichiga moslashtirilib chetlardan chiqib ketishi bartaraf etildi (`wordWrap` qo‘shildi). Shuningdek `2.4.0–2.4.1` dagi 2–9-darajalarning progressiv ko‘p slotli navbatlari, `PuzzleSolver` aqlli `Hint` tizimi va `No moves left` lupa tuzatishi kiritilgan.
 
-[Yakuniy regressiya va topshirish qaydlari (37/37 o‘tdi)](Builds/PixelHunt-2.3.0-Handoff.md)
+[Yakuniy regressiya va topshirish qaydlari (2.3.0, 37/37 o‘tdi)](Builds/PixelHunt-2.3.0-Handoff.md)
 
 ## Saqlov
 
@@ -87,6 +87,7 @@ Git’da manba, sinovlar, hisobotlar va avval qo‘shilgan media saqlanadi. Yang
 | [2.2.1 hisoboti](Builds/PixelHunt-2.2.1-QA.md) | Avvalgi menyu, energiya, 3D qutilar va SDK bo‘yicha tarixiy qaydlar. |
 | [2.2.2 hisoboti](Builds/PixelHunt-2.2.2-QA.md) | Kampaniya va SDK saqlovi sinovlari. Eksport `Builds/Release-2.2.2/` ichida. |
 | [2.2.3 hisoboti](Builds/PixelHunt-2.2.3-QA.md) | Energiya tiklash, reklama javobi va doska saqlovi sinovlari. Eksport `Builds/Release-2.2.3/` ichida. |
+| [2.3.0 hisoboti](Builds/PixelHunt-2.3.0-QA.md) | 2.3.0 WebGL relizi va 37/37 Playwright regressiya natijalari. |
 | [2.2.4 hisoboti](Builds/PixelHunt-2.2.4-QA.md) | Quti belgisi olib tashlangan versiya. Eksport `Builds/Release-2.2.4/` ichida. |
 | Lokal `progress.md` va loyiha tashqarisidagi arxiv | Canvas va ilk Unity prototiplari, eski loglar, tiklash tartibi va fayllar ro‘yxati. |
 
