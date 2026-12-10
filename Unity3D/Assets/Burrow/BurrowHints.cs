@@ -143,6 +143,7 @@ namespace MosaicBurrow
             int solvedLane=PuzzleSolver.ChooseHintLane(Level,futureBoard,snapshot.ToArray(),navigation);
             if(solvedLane>=0 && Usable(solvedLane,0)){
                 if(!UnlimitedHints)HintsLeft--;
+                hintUsed=true;
                 noHintsUntil=0f;
                 HintLane=solvedLane;HintDepth=0;hintUntil=Tutorial?float.PositiveInfinity:Time.unscaledTime+6;
                 messageUntil=0;
@@ -164,6 +165,7 @@ namespace MosaicBurrow
             }
             if(best>=0){
                 if(!UnlimitedHints)HintsLeft--;
+                hintUsed=true;
                 noHintsUntil=0f;
             }
             HintLane=best;HintDepth=depth;hintUntil=Tutorial?float.PositiveInfinity:Time.unscaledTime+6;
@@ -237,9 +239,9 @@ namespace MosaicBurrow
                     { name="HintHighlightGlow", wrapMode=TextureWrapMode.Clamp, filterMode=FilterMode.Bilinear };
             }
             int len=texW*texH;
-            if(highlightShadowBuf==null || highlightShadowBuf.Length<len)highlightShadowBuf=new Color32[len];
+            if(highlightShadowBuf==null || highlightShadowBuf.Length!=len)highlightShadowBuf=new Color32[len];
             else System.Array.Clear(highlightShadowBuf,0,len);
-            if(highlightGlowBuf==null || highlightGlowBuf.Length<len)highlightGlowBuf=new Color32[len];
+            if(highlightGlowBuf==null || highlightGlowBuf.Length!=len)highlightGlowBuf=new Color32[len];
             else System.Array.Clear(highlightGlowBuf,0,len);
 
             float sx=texW/boardRect.width, sy=texH/boardRect.height;

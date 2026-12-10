@@ -83,7 +83,13 @@ namespace MosaicBurrow
                 if(Cleared)
                 {
                     collectedMask|=1<<LevelIndex;
-                    if(!restoring)CrazyPortal.HappyTime();
+                    if(!restoring)
+                    {
+                        LastEarnedStars=StarLedger.ComputeEarned((failedMask & (1<<LevelIndex))!=0,hintUsed);
+                        starsMask=StarLedger.RecordClear(starsMask,LevelIndex,LastEarnedStars);
+                        failedMask&=~(1<<LevelIndex);
+                        CrazyPortal.HappyTime();
+                    }
                     if(!restoring && !ReducedMotion)
                         postcardStart=Time.unscaledTimeAsDouble;
                 }

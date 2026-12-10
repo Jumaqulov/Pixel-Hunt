@@ -10,8 +10,8 @@ namespace MosaicBurrow
         // A picked bead is absent from the board but still belongs to its seat until arrival.
         [Serializable] private sealed class Snapshot
         {
-            public int version, level, unlocked, collection, preferred, turn;
-            public bool fast, tutorialDone;
+            public int version, level, unlocked, collection, preferred, turn, stars, failedMask;
+            public bool fast, tutorialDone, hintUsed;
             public float nextLaunch;
             public int[] delivered;
             public ColorTray.SavedCard[] cards;
@@ -29,8 +29,12 @@ namespace MosaicBurrow
 
         private const int SaveVersion=3;
         private readonly HashSet<int> delivered=new();
-        private int collectedMask;
-        private bool dirty, tutorialDone;
+        private int collectedMask, starsMask, failedMask;
+        private bool dirty, tutorialDone, hintUsed;
+        internal int LastEarnedStars { get; private set; } = StarLedger.MaxStarsPerLevel;
+        internal int Stars(int index) => StarLedger.Get(starsMask, collectedMask, index);
+        internal int TotalStars => StarLedger.Total(starsMask, collectedMask, LevelCatalog.All.Length);
+        internal int MaxTotalStars => LevelCatalog.All.Length * StarLedger.MaxStarsPerLevel;
         private int deliveriesSinceSave, savedProgress;
         private bool savedCarrying, saveImmediate;
         private float nextCheckpoint;
@@ -54,18 +58,31 @@ namespace MosaicBurrow
             if(mask<0 || mask>=(1<<LevelCatalog.All.Length) || (mask & (mask+1))!=0)
                 throw new ArgumentException("Album");
             collectedMask=mask;
+            starsMask=StarLedger.Sanitize(state.stars,collectedMask,LevelCatalog.All.Length);
+            failedMask=state.failedMask & ((1<<LevelCatalog.All.Length)-1);
             if(state.unlocked!=Unlocked || state.level<0 || state.level>Frontier)
                 throw new ArgumentException("Level");
         }
 
-        // Switching pictures is safe only from a completed board. Viewing an
-        // existing postcard during a round must never replace that round's save.
+        // Switching pictures is safe only from a completed or untouched board. Viewing an
+        // existing postcard during an active round must never replace that round's save.
+        private bool BoardUntouched
+        {
+            get
+            {
+                if (Tray == null || Progress != 0 || Working) return false;
+                for (int i = 0; i < Tray.Slots.Length; i++)
+                    if (Tray.Slots[i] != null) return false;
+                return true;
+            }
+        }
         internal bool CanStartPicture(int index) =>
-            Cleared && index>=0 && index<=Frontier;
+            (Cleared || (HasStarted && BoardUntouched)) && index>=0 && index<=Frontier;
         internal void StartPicture(int index)
         {
             if(!CanStartPicture(index))return;
             if(OutOfEnergy){OpenEnergy();return;}
+            failedMask&=~(1<<index);
             PrepareLevel(index);
             EnterBoard();
             Save();
@@ -92,7 +109,8 @@ namespace MosaicBurrow
             var arrivals=new int[delivered.Count];delivered.CopyTo(arrivals);
             return new Snapshot{
                 version=SaveVersion,level=LevelIndex,unlocked=Unlocked,collection=collectedMask,preferred=Tray.Preferred,
-                turn=turn,fast=Fast,tutorialDone=tutorialDone,nextLaunch=Mathf.Max(0,nextDispatch-waveTime),
+                turn=turn,stars=starsMask,failedMask=failedMask,fast=Fast,tutorialDone=tutorialDone,hintUsed=hintUsed,
+                nextLaunch=Mathf.Max(0,nextDispatch-waveTime),
                 delivered=arrivals,cards=Tray.Capture(),trips=trips.ToArray(),energyState=CaptureEnergy()
             };
         }
@@ -124,10 +142,11 @@ namespace MosaicBurrow
             try {
                 if(!ProgressStore.ReadCampaign(out string json,out bool original))
                     throw new InvalidOperationException("Storage unavailable");
-                if(json==null){PrepareLevel(0);return;}
+                if(json==null){starsMask=0;failedMask=0;hintUsed=false;PrepareLevel(0);return;}
                 var state=JsonUtility.FromJson<Snapshot>(json);
                 if(original && state!=null && (state.version==1 || state.version==2)){
                     ArchivedCampaign=true;
+                    starsMask=0;failedMask=0;hintUsed=false;
                     PrepareLevel(0);
                     return;
                 }
@@ -144,7 +163,7 @@ namespace MosaicBurrow
                 Debug.LogWarning("Invalid PixelHunt checkpoint: "+error.Message);
                 // Never replace an unreadable or newer save with an empty board on focus loss.
                 campaignBlocked=true;
-                collectedMask=0;
+                collectedMask=0;starsMask=0;failedMask=0;hintUsed=false;
                 HasStarted=false;
                 PrepareLevel(0);
                 Notify(()=>Words.RestoreFailed);
@@ -158,7 +177,7 @@ namespace MosaicBurrow
             if(state.turn<0 || state.turn>=Tray.Slots.Length || float.IsNaN(state.nextLaunch) || float.IsInfinity(state.nextLaunch))
                 throw new ArgumentException("Dispatch");
             turn=state.turn;nextDispatch=Mathf.Clamp(state.nextLaunch,0,DispatchInterval);
-            tutorialDone=state.tutorialDone;
+            tutorialDone=state.tutorialDone;hintUsed=state.hintUsed;
             int cellCount=Width*Height;
             var boardCopy=(int[,])tileColors.Clone();
             var remaining=new int[CrewNames.Length];
@@ -172,6 +191,7 @@ namespace MosaicBurrow
             foreach(var card in state.cards)remaining[card.pigment]-=card.size;
             foreach(int delta in remaining)if(delta!=0)throw new ArgumentException("Bead inventory");
             Progress=delivered.Count;
+            if(Cleared)LastEarnedStars=Stars(LevelIndex);
             if(Cleared && !Collected(LevelIndex))throw new ArgumentException("Missing postcard");
             var targets=new HashSet<int>();
             foreach(var t in state.trips){

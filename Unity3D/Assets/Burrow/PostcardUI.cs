@@ -10,7 +10,7 @@ namespace MosaicBurrow
             Aqua = Hex("#28C848"), Coral = Hex("#3298FF"), Plum = Hex("#1959CA"),
             Light = Hex("#FFFFFF"), Shadow = new Color(.03f,.09f,.25f,.42f);
         private static GUIStyle title, body;
-        private static Texture2D wood, padlock, sheen;
+        private static Texture2D wood, padlock, sheen, starGold, starEmpty;
         private static Texture2D[] pictures;
         private static int selected = -1;
         internal static bool DetailOpen => selected>=0;
@@ -34,6 +34,57 @@ namespace MosaicBurrow
             wood = Resources.Load<Texture2D>("Maple");
             padlock = Resources.Load<Texture2D>("TrayArt/lock");
             pictures = new Texture2D[LevelCatalog.All.Length];
+            starGold = MakeStarTexture(true);
+            starEmpty = MakeStarTexture(false);
+        }
+
+        private static Texture2D MakeStarTexture(bool filled)
+        {
+            const int size = 64;
+            var poly = new Vector2[10];
+            for (int k = 0; k < 10; k++)
+            {
+                float a = Mathf.PI * 0.5f + k * (Mathf.PI / 5f);
+                float r = (k & 1) == 0 ? 0.43f : 0.195f;
+                poly[k] = new Vector2(Mathf.Cos(a) * r, Mathf.Sin(a) * r);
+            }
+            var pixels = new Color32[size * size];
+            Color rimCol = filled ? Hex("#9E5A04") : Hex("#6B88BA");
+            Color botCol = filled ? Hex("#FFB814") : Hex("#B8CAE8");
+            Color topCol = filled ? Hex("#FFF08A") : Hex("#DCE8FB");
+            for (int y = 0; y < size; y++)
+            {
+                float py = (y + 0.5f) / size - 0.46f;
+                for (int x = 0; x < size; x++)
+                {
+                    float px = (x + 0.5f) / size - 0.5f;
+                    bool inside = false;
+                    float minD2 = float.MaxValue;
+                    for (int i = 0, j = 9; i < 10; j = i++)
+                    {
+                        Vector2 a = poly[j], b = poly[i], ab = b - a;
+                        if ((a.y > py) != (b.y > py) && px < (b.x - a.x) * (py - a.y) / (b.y - a.y) + a.x)
+                            inside = !inside;
+                        float t = Mathf.Clamp01(Vector2.Dot(new Vector2(px, py) - a, ab) / ab.sqrMagnitude);
+                        Vector2 diff = new Vector2(px, py) - (a + ab * t);
+                        float d2 = diff.sqrMagnitude;
+                        if (d2 < minD2) minD2 = d2;
+                    }
+                    float distPx = Mathf.Sqrt(minD2) * size;
+                    float sd = inside ? distPx : -distPx;
+                    float alpha = Mathf.Clamp01(sd + 1.0f);
+                    float rimT = Mathf.Clamp01(sd - 1.9f);
+                    Color grad = Color.Lerp(botCol, topCol, Mathf.Clamp01((py + 0.35f) / 0.75f));
+                    Color c = Color.Lerp(rimCol, grad, rimT);
+                    c.a = alpha;
+                    pixels[y * size + x] = c;
+                }
+            }
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+                { name = filled ? "StarGold" : "StarEmpty", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            return tex;
         }
 
         internal static void Draw(BurrowGame game, BurrowLayout layout)
@@ -53,9 +104,17 @@ namespace MosaicBurrow
                 int count = 0;
                 for (int i=0; i<LevelCatalog.All.Length; i++) if (game.Collected(i)) count++;
                 if(game.CollectionOpen)
-                    Text(new Rect(19,7,140,32), Application.productName, 22, Gold, TextAnchor.MiddleLeft);
-                Text(new Rect(159,9,181,29), Words.Postcards(count,LevelCatalog.All.Length), 14, Light,
+                    Text(new Rect(19,7,112,32), Application.productName, 22, Gold, TextAnchor.MiddleLeft);
+                Rect countR = game.CollectionOpen ? new Rect(132,9,134,29) : new Rect(162,9,104,29);
+                Text(countR, Words.Postcards(count,LevelCatalog.All.Length), 13, Light,
                     TextAnchor.MiddleRight, true);
+                Rect starPill = new Rect(272, 10, 74, 26);
+                Box(starPill, Gold, 13);
+                Box(new Rect(starPill.x+1.5f, starPill.y+1.5f, starPill.width-3, starPill.height-3), Hex("#09235C"), 11.5f);
+                if (Event.current.type == EventType.Repaint && starGold != null)
+                    GUI.DrawTexture(new Rect(starPill.x+7, starPill.y+5, 16, 16), starGold);
+                Text(new Rect(starPill.x+24, starPill.y+1, starPill.width-28, starPill.height-2),
+                    game.TotalStars + "/" + game.MaxTotalStars, 13, Light);
                 if (game.CollectionOpen)
                 {
                     if (selected >= 0 && selected < LevelCatalog.All.Length && game.Collected(selected))
@@ -78,8 +137,8 @@ namespace MosaicBurrow
         {
             bool last = game.NextMissing < 0;
             Heading(count == LevelCatalog.All.Length ? Words.AlbumFull : Words.Complete,
-                Words.Added);
-            LargeCard(game.LevelIndex, game.PostcardSweep);
+                Words.StarNote(game.LastEarnedStars));
+            LargeCard(game, game.LevelIndex, game.PostcardSweep);
             if (Button(new Rect(32,512,296,53), last ? Words.OpenAlbum : Words.Next, Aqua, 23))
             {
                 if (last) game.OpenCollection();
@@ -117,7 +176,14 @@ namespace MosaicBurrow
                 {
                     Rect cap=EnamelKey.Draw(r,Paper);
                     Picture(i, new Rect(cap.x+10,cap.y+5,cap.width-20,49));
-                    Text(new Rect(cap.x+3,cap.y+56,cap.width-6,22), Words.PictureName(i), 16, Ink);
+                    Text(new Rect(cap.x+6,cap.y+56,cap.width-12,22), Words.PictureName(i), 15, Ink);
+                    int earned = game.Stars(i);
+                    Rect sPill = new Rect(cap.xMax-45, cap.y+4, 41, 14);
+                    Box(sPill, Gold, 7);
+                    Box(new Rect(sPill.x+1, sPill.y+1, sPill.width-2, sPill.height-2), Hex("#09235C"), 6);
+                    if (Event.current.type == EventType.Repaint)
+                        for (int s=0; s<3; s++)
+                            GUI.DrawTexture(new Rect(sPill.x+3+s*12, sPill.y+1.5f, 11, 11), s < earned ? starGold : starEmpty);
                     if (MenuKeys.Button(r)) selected=i;
                 }
                 else if (game.CanStartPicture(i))
@@ -147,7 +213,7 @@ namespace MosaicBurrow
         private static void Detail(BurrowGame game, int index)
         {
             Heading(Words.Collection, Words.Picture(index+1));
-            LargeCard(index);
+            LargeCard(game, index);
             if (game.CanStartPicture(index) && Button(new Rect(47,512,266,47),Words.Replay,Gold,19))
             {
                 selected=-1;
@@ -157,7 +223,7 @@ namespace MosaicBurrow
             if (Button(new Rect(47,573,266,54), Words.BackToAlbum, Aqua, 20)) selected=-1;
         }
 
-        private static void LargeCard(int index, float sweep = 1f)
+        private static void LargeCard(BurrowGame game, int index, float sweep = 1f)
         {
             Rect card = new Rect(31,128,298,361);
             Frame(card);
@@ -166,7 +232,11 @@ namespace MosaicBurrow
                 DrawSheen(card, sweep);
             Box(new Rect(48,421,264,1), Hex("#E4D6BA"));
             Text(new Rect(48,426,216,37), Words.PictureName(index), 24, Ink, TextAnchor.MiddleLeft);
-            Text(new Rect(48,457,210,19), "PixelHunt", 13, Cocoa, TextAnchor.MiddleLeft, true);
+            int stars = game.Stars(index);
+            if (Event.current.type == EventType.Repaint)
+                for (int s = 0; s < 3; s++)
+                    GUI.DrawTexture(new Rect(48 + s * 19, 459, 16, 16), s < stars ? starGold : starEmpty);
+            Text(new Rect(109,458,149,19), "PixelHunt", 13, Cocoa, TextAnchor.MiddleLeft, true);
             Box(new Rect(268,431,43,43), Plum, 22);
             Box(new Rect(270,433,39,39), Paper, 20);
             Text(new Rect(270,433,39,39), (index+1).ToString("00"), 19, Plum);
