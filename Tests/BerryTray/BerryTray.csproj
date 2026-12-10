@@ -8,6 +8,7 @@
     <Compile Include="../../Unity3D/Assets/Burrow/BerryPicture.cs" Link="BerryPicture.cs" />
     <Compile Include="../../Unity3D/Assets/Burrow/BerryDeck.cs" Link="BerryDeck.cs" />
     <Compile Include="../../Unity3D/Assets/Burrow/ColorTray.cs" Link="ColorTray.cs" />
+    <Compile Include="../../Unity3D/Assets/Burrow/PuzzleSolver.cs" Link="PuzzleSolver.cs" />
     <Compile Include="../../Unity3D/Assets/Burrow/EnergyWallet.cs" Link="EnergyWallet.cs" />
     <Compile Include="../../Unity3D/Assets/Burrow/MosaicRoutes.cs" Link="MosaicRoutes.cs" />
   </ItemGroup>

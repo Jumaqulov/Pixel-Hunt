@@ -149,7 +149,8 @@ async function full(browser,count=3){
    if(i===2){
     const opened=await berryOpening(t);
     const {state,steps}=await playTrace(t,i,traceOrders('BerryRemainder'),{finish:true});
-    assert.ok(steps.every(step=>step.occupiedOnSend<=2));
+    assert.ok(steps.every(step=>step.occupiedOnSend<=5));
+    assert.ok(steps.some(step=>step.occupiedOnSend>=2));
     const sent=[...opened,...steps.map(s=>s.order)];
     assert.equal(new Set(sent).size,levels[i].cards.length);
     write('complete-'+i,{sent,state});await shot('complete-'+i);

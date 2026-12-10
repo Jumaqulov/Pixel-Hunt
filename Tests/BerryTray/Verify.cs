@@ -4,9 +4,12 @@ using MosaicBurrow;
 
 internal static class Verify
 {
+    private static readonly int[] StrawberryTrace = {
+        0, 1, 6, 12, 3, 7, 2, 8, 11, 13, 9, 4, 5, 10
+    };
     private static readonly int[] BerryRemainder = {
-        0, 4, 5, 19, 7, 10, 12, 16, 14, 15, 17, 31, 20, 22, 24, 26, 27,
-        28, 29, 11, 33, 25, 18, 21, 23, 32
+        31, 11, 20, 18, 28, 33, 26, 32, 17, 4, 10, 12, 14, 21, 22, 24, 27,
+        19, 16, 15, 29, 25, 5, 0, 7, 23
     };
     private static readonly int[] TropicalFork = { 0, 4, 10, 18, 28, 6, 24, 14 };
     private static readonly int[] TropicalWin = {
@@ -325,15 +328,219 @@ internal static class Verify
         Console.WriteLine($"{label}: {run.Delivered} beads, {run.PeakSlots} peak occupied slots.");
     }
 
+    private static (int[,] Board, ColorTray Tray, MosaicRoutes Routes, int Remaining) StartSimulation(LevelInfo level)
+    {
+        int height = level.Rows.Length, width = level.Rows[0].Length;
+        var board = new int[height, width];
+        int remaining = 0;
+        for (int r = 0; r < height; r++)
+        {
+            for (int c = 0; c < width; c++)
+            {
+                char ch = level.Rows[r][c];
+                if (ch == '.')
+                {
+                    board[r, c] = -1;
+                }
+                else
+                {
+                    board[r, c] = BerryPicture.Symbols.IndexOf(ch);
+                    remaining++;
+                }
+            }
+        }
+        var tray = new ColorTray(level);
+        var routes = new MosaicRoutes(width, height, BerryPicture.Symbols.Length);
+        routes.Reset(board);
+        return (board, tray, routes, remaining);
+    }
+
+    private static void SettleSimulation(ColorTray tray, MosaicRoutes routes, int[,] board, ref int remaining)
+    {
+        bool advanced;
+        do
+        {
+            advanced = false;
+            for (int s = 0; s < tray.Slots.Length; s++)
+            {
+                var slot = tray.Slots[s];
+                if (slot == null || !routes.TryReserve(slot.Pigment, out var trip)) continue;
+                board[trip.Row, trip.Column] = -1;
+                routes.Collect(trip);
+                tray.Arrive(s);
+                remaining--;
+                advanced = true;
+            }
+        } while (advanced);
+    }
+
+    private static int CountOccupied(ColorTray tray)
+    {
+        int count = 0;
+        for (int s = 0; s < tray.Slots.Length; s++)
+            if (tray.Slots[s] != null) count++;
+        return count;
+    }
+
+    private static (bool Solved, int Delivered, int PeakSlots) SimulatePolicy(LevelInfo level, int mode, int seed = 0)
+    {
+        var (board, tray, routes, remaining) = StartSimulation(level);
+        var rng = new Random(seed);
+        int peak = 0;
+        var candidates = new List<(int Lane, int Open, int Size, int Rand)>(level.Columns);
+        while (remaining > 0)
+        {
+            candidates.Clear();
+            for (int lane = 0; lane < level.Columns; lane++)
+            {
+                var front = tray.Peek(lane, 0);
+                if (front == null) continue;
+                int open = routes.Available(front.Pigment);
+                candidates.Add((lane, open, front.Size, rng.Next()));
+            }
+            if (candidates.Count == 0 || tray.FreeSlot < 0) break;
+
+            int chosenLane = -1;
+            if (mode == 0) // first-ready
+            {
+                foreach (var c in candidates)
+                    if (c.Open > 0) { chosenLane = c.Lane; break; }
+            }
+            else if (mode == 1) // most-open
+            {
+                int bestOpen = 0;
+                foreach (var c in candidates)
+                    if (c.Open > bestOpen) { bestOpen = c.Open; chosenLane = c.Lane; }
+            }
+            else if (mode == 2) // largest-ready
+            {
+                int bestSize = -1;
+                foreach (var c in candidates)
+                    if (c.Open > 0 && c.Size > bestSize) { bestSize = c.Size; chosenLane = c.Lane; }
+            }
+            else if (mode == 3) // ready-random
+            {
+                var ready = candidates.FindAll(c => c.Open > 0);
+                if (ready.Count > 0) chosenLane = ready[rng.Next(ready.Count)].Lane;
+            }
+            else // blind-random
+            {
+                chosenLane = candidates[rng.Next(candidates.Count)].Lane;
+            }
+
+            if (chosenLane < 0) chosenLane = candidates[0].Lane;
+            if (!tray.TryPlace(chosenLane, 0, routes, out int seat, out var first)) break;
+            if (first.Path != null)
+            {
+                board[first.Row, first.Column] = -1;
+                routes.Collect(first);
+                tray.Arrive(seat);
+                remaining--;
+            }
+            else
+            {
+                tray.Slots[seat].Flying = 0;
+            }
+            int occ = CountOccupied(tray);
+            if (occ > peak) peak = occ;
+            SettleSimulation(tray, routes, board, ref remaining);
+            if (tray.FreeSlot < 0 && remaining > 0) break;
+        }
+        bool emptyTray = true;
+        for (int c = 0; c < level.Columns; c++)
+            if (tray.Peek(c, 0) != null) { emptyTray = false; break; }
+        bool solved = remaining == 0 && CountOccupied(tray) == 0 && emptyTray;
+        return (solved, level.ActiveCount - remaining, peak);
+    }
+
+    private static void VerifySmartHintSolves(LevelInfo level)
+    {
+        var (board, tray, routes, remaining) = StartSimulation(level);
+        int steps = 0;
+        while (remaining > 0 || CountOccupied(tray) > 0)
+        {
+            int lane = PuzzleSolver.ChooseHintLane(level, board, tray.Capture(), routes);
+            Check(lane >= 0, $"{level.Name} ChooseHintLane returned {lane} at step {steps} with {remaining} remaining.");
+            Check(tray.TryPlace(lane, 0, routes, out int seat, out var first), $"{level.Name} ChooseHintLane chose invalid lane {lane}.");
+            if (first.Path != null)
+            {
+                board[first.Row, first.Column] = -1;
+                routes.Collect(first);
+                tray.Arrive(seat);
+                remaining--;
+            }
+            else
+            {
+                tray.Slots[seat].Flying = 0;
+            }
+            SettleSimulation(tray, routes, board, ref remaining);
+            steps++;
+            Check(steps <= level.Deal.Length + 2, $"{level.Name} ChooseHintLane exceeded expected move count.");
+        }
+        for (int c = 0; c < level.Columns; c++)
+            Check(tray.Peek(c, 0) == null, $"{level.Name} ChooseHintLane left unplaced crate in lane {c}.");
+    }
+
+    private static void VerifyProgressiveDifficultyAndHints()
+    {
+        // Level 1 remains the 1-slot tutorial; L2, L3, L4, L6..L10 require multi-slot planning.
+        Check(PuzzleSolver.TrySolve(LevelCatalog.All[0], out _, out _, 1, 2000), "Level 1 must stay 1-slot solvable.");
+        int[] multiSlotLevels = { 1, 2, 3, 5, 6, 7, 8, 9 };
+        foreach (int idx in multiSlotLevels)
+        {
+            var lvl = LevelCatalog.All[idx];
+            Check(!PuzzleSolver.TrySolve(lvl, out _, out _, 1, 2000),
+                $"{lvl.Name} must not be solvable in 1 slot.");
+        }
+
+        // Level 2: StrawberryTrace clears all pixels and first-ready needs >= 3 slots.
+        var l2 = LevelCatalog.All[1];
+        var l2Run = new SettledRun(l2, l2.Seats);
+        PlayOrders(l2, l2Run, StrawberryTrace, "Sweet Strawberry trace");
+        CheckClear(l2, l2Run, "Sweet Strawberry trace");
+        var l2First = SimulatePolicy(l2, 0);
+        Check(l2First.PeakSlots >= 3, $"Sweet Strawberry first-ready peak was {l2First.PeakSlots}, expected >= 3.");
+
+        // Levels 3..10: TrySolve(cap: 5) succeeds, all 3 greedy policies deadlock, report random fail rates.
+        for (int idx = 2; idx < LevelCatalog.All.Length; idx++)
+        {
+            var lvl = LevelCatalog.All[idx];
+            Check(PuzzleSolver.TrySolve(lvl, out int[] winOrders, out int peakSlots, 5, 3000),
+                $"{lvl.Name} must be solvable within 5 slots.");
+            Check(winOrders.Length == lvl.Deal.Length,
+                $"{lvl.Name} TrySolve returned {winOrders.Length}/{lvl.Deal.Length} moves.");
+
+            var first = SimulatePolicy(lvl, 0);
+            var most = SimulatePolicy(lvl, 1);
+            var largest = SimulatePolicy(lvl, 2);
+            Check(!first.Solved && !most.Solved && !largest.Solved,
+                $"{lvl.Name} greedy policies must deadlock (first={first.Solved}@{first.Delivered}, most={most.Solved}@{most.Delivered}, largest={largest.Solved}@{largest.Delivered}).");
+
+            int readyFail = 0, blindFail = 0;
+            for (int seed = 1; seed <= 24; seed++)
+            {
+                if (!SimulatePolicy(lvl, 3, seed).Solved) readyFail++;
+                if (!SimulatePolicy(lvl, 4, seed).Solved) blindFail++;
+            }
+            Console.WriteLine($"L{idx + 1:00} {lvl.Name,-18} peak={peakSlots} greedy=3/3_loss@{first.Delivered} readyFail={readyFail}/24 blindFail={blindFail}/24");
+        }
+
+        // All 10 levels must be 100% clearable step-by-step using PuzzleSolver.ChooseHintLane.
+        for (int idx = 0; idx < LevelCatalog.All.Length; idx++)
+            VerifySmartHintSolves(LevelCatalog.All[idx]);
+        Console.WriteLine("ChooseHintLane full-clear verified on all 10/10 levels.");
+    }
+
     private static void VerifyBerryKitty()
     {
         var level = LevelCatalog.All[2];
         var result = OneSlotSearch(level);
         Check(!result.Solved, "Berry Kitty must require at least two simultaneous slots.");
         Console.WriteLine($"Berry Kitty one-slot search exhausted {result.States} reachable decisions.");
-        var run = BerryOpening();
-        PlayOrders(level, run, BerryRemainder, "Berry Kitty full two-slot solution");
-        CheckClear(level, run, "Berry Kitty full two-slot solution");
+        var run = new SettledRun(level, 5);
+        PlayOrders(level, run, new[] { 1, 8, 2, 3, 13, 30, 9, 6 }, "Berry Kitty opening");
+        PlayOrders(level, run, BerryRemainder, "Berry Kitty full solution");
+        CheckClear(level, run, "Berry Kitty full solution");
     }
 
     private static List<int> RunGreedy(LevelInfo level, SettledRun run, Func<SettledRun, List<int>, int> choose)
@@ -523,9 +730,10 @@ internal static class Verify
         FullSlots();
         LastTargetAndUnlock();
         EnergyEconomy();
-        for (int i = 0; i < LevelCatalog.All.Length; i++)
-            if (i != 2 && i != 9) Solve(LevelCatalog.All[i], LevelCatalog.All[i].Seats);
+        Solve(LevelCatalog.All[0], LevelCatalog.All[0].Seats);
+        Solve(LevelCatalog.All[1], LevelCatalog.All[1].Seats);
         VerifyBerryKitty();
         VerifyTropicalParrot();
+        VerifyProgressiveDifficultyAndHints();
     }
 }

@@ -37,7 +37,7 @@ function previousDeal(level){
 }
 function validatePreviousDeals(){
  const inventory=cards=>cards.map(({order,pigment,size})=>[order,pigment,size]).sort((a,b)=>a[0]-b[0]);
- for(const i of [2,9]){
+ for(const i of Object.keys(oldDeals).map(Number).sort((a,b)=>a-b)){
   const old=inspect(previousDeal(i),true).cards;
   assert.deepEqual(inventory(levels[i].cards),inventory(old),`${levels[i].name} v3 card identities`);
   assert.equal(crypto.createHash('sha256').update(JSON.stringify(levels[i].cells)).digest('hex'),boardHashes[i],
