@@ -11,6 +11,14 @@ namespace MosaicBurrow
         private readonly List<Card>[] lanes=new List<Card>[Columns];
         internal int Preferred { get; private set; }=-1;
         internal int FreeSlot => Array.IndexOf(Slots,null);
+        internal bool SupplyEmpty
+        {
+            get
+            {
+                for(int i=0;i<Columns;i++)if(lanes[i].Count>0)return false;
+                return true;
+            }
+        }
 
         internal sealed class Card
         {

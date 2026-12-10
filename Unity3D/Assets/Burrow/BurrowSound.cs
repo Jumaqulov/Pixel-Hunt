@@ -96,17 +96,6 @@ namespace MosaicBurrow
             finale.Play();
         }
 
-        private void SoundWaveUnlock()
-        {
-            if(AudioSilenced || EffectsLevel<=0 || nest==null)return;
-            var source=cues[nextVoice];
-            nextVoice=(nextVoice+1)%cues.Length;
-            source.clip=nest;
-            source.pitch=1.33484f;
-            source.volume=EffectsLevel*.25f*.52f;
-            source.Play();
-        }
-
         private void AdjustEffects()
         {
             // A change is audible even from settings on the first visit.

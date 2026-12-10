@@ -13,6 +13,7 @@ namespace MosaicBurrow
             public int version, level, unlocked, collection, preferred, turn, stars, failedMask;
             public bool fast, tutorialDone, hintUsed;
             public float nextLaunch;
+            public long energyAnchorUtc;
             public int[] delivered;
             public ColorTray.SavedCard[] cards;
             public SavedTrip[] trips;
@@ -40,6 +41,7 @@ namespace MosaicBurrow
         private float nextCheckpoint;
         private bool campaignBlocked, campaignWriteFailed, energyWriteFailed;
         private EnergySave restoredEnergy;
+        private long restoredEnergyAnchorUtc;
         internal bool SaveFailed => campaignBlocked || campaignWriteFailed || energyWriteFailed;
         internal bool ArchivedCampaign { get; private set; }
         internal bool Collected(int index) => (collectedMask & (1<<index))!=0;
@@ -110,7 +112,7 @@ namespace MosaicBurrow
             return new Snapshot{
                 version=SaveVersion,level=LevelIndex,unlocked=Unlocked,collection=collectedMask,preferred=Tray.Preferred,
                 turn=turn,stars=starsMask,failedMask=failedMask,fast=Fast,tutorialDone=tutorialDone,hintUsed=hintUsed,
-                nextLaunch=Mathf.Max(0,nextDispatch-waveTime),
+                nextLaunch=Mathf.Max(0,nextDispatch-waveTime),energyAnchorUtc=wallet.AnchorUtc,
                 delivered=arrivals,cards=Tray.Capture(),trips=trips.ToArray(),energyState=CaptureEnergy()
             };
         }
@@ -142,11 +144,11 @@ namespace MosaicBurrow
             try {
                 if(!ProgressStore.ReadCampaign(out string json,out bool original))
                     throw new InvalidOperationException("Storage unavailable");
-                if(json==null){starsMask=0;failedMask=0;hintUsed=false;PrepareLevel(0);return;}
+                if(json==null){starsMask=0;failedMask=0;hintUsed=false;restoredEnergyAnchorUtc=0;PrepareLevel(0);return;}
                 var state=JsonUtility.FromJson<Snapshot>(json);
                 if(original && state!=null && (state.version==1 || state.version==2)){
                     ArchivedCampaign=true;
-                    starsMask=0;failedMask=0;hintUsed=false;
+                    starsMask=0;failedMask=0;hintUsed=false;restoredEnergyAnchorUtc=0;
                     PrepareLevel(0);
                     return;
                 }
@@ -156,6 +158,7 @@ namespace MosaicBurrow
                 Fast=state.fast;
                 Restore(state,WalkSpeed);
                 restoredEnergy=state.energyState;
+                restoredEnergyAnchorUtc=state.energyAnchorUtc;
                 HasStarted=true;
                 // Only publish a compatible checkpoint after validating its album, slots and routes.
                 if(original)campaignWriteFailed=!ProgressStore.Write(json);
@@ -163,7 +166,7 @@ namespace MosaicBurrow
                 Debug.LogWarning("Invalid PixelHunt checkpoint: "+error.Message);
                 // Never replace an unreadable or newer save with an empty board on focus loss.
                 campaignBlocked=true;
-                collectedMask=0;starsMask=0;failedMask=0;hintUsed=false;
+                collectedMask=0;starsMask=0;failedMask=0;hintUsed=false;restoredEnergyAnchorUtc=0;
                 HasStarted=false;
                 PrepareLevel(0);
                 Notify(()=>Words.RestoreFailed);
@@ -191,6 +194,7 @@ namespace MosaicBurrow
             foreach(var card in state.cards)remaining[card.pigment]-=card.size;
             foreach(int delta in remaining)if(delta!=0)throw new ArgumentException("Bead inventory");
             Progress=delivered.Count;
+            autoFast=Tray.SupplyEmpty && !Cleared;
             if(Cleared)LastEarnedStars=Stars(LevelIndex);
             if(Cleared && !Collected(LevelIndex))throw new ArgumentException("Missing postcard");
             var targets=new HashSet<int>();

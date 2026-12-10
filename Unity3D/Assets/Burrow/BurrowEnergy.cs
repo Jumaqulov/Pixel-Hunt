@@ -21,10 +21,28 @@ namespace MosaicBurrow
         private bool lossPenalized, adStarted;
         private string activeAd;
         private int adSequence;
-        private float adDeadline, lastAdAt = -MidgameCooldown;
+        private float adDeadline, lastAdAt = -MidgameCooldown, nextEnergyTick;
+        private int cachedTimerSec = -1;
+        private string cachedTimerText = "10:00";
 
+        private static long NowUtc() => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         internal int Energy => wallet.Current;
         internal int MaxEnergy => EnergyWallet.Max;
+        internal bool EnergyFull => wallet.IsFull;
+        internal int SecondsUntilNextEnergy => wallet.SecondsUntilNext(NowUtc());
+        internal string EnergyTimerText
+        {
+            get
+            {
+                int sec = SecondsUntilNextEnergy;
+                if (sec != cachedTimerSec)
+                {
+                    cachedTimerSec = sec;
+                    cachedTimerText = (sec / 60).ToString("00") + ":" + (sec % 60).ToString("00");
+                }
+                return cachedTimerText;
+            }
+        }
         internal bool OutOfEnergy => !wallet.CanPlay;
         internal bool AdWatching => activeAd != null;
         internal bool AdIsPlaying => AdWatching && adStarted;
@@ -50,7 +68,7 @@ namespace MosaicBurrow
                     lossPenalized = false;
                     return;
                 }
-                wallet.Restore(save.energy);
+                wallet.Restore(save.energy, restoredEnergyAnchorUtc, NowUtc());
                 lossPenalized = save.penalized && HasStarted && !Cleared;
             }
             catch (Exception)
@@ -82,14 +100,22 @@ namespace MosaicBurrow
             {
                 lossPenalized = true;
                 failedMask |= 1 << LevelIndex;
-                wallet.LoseOne();
+                wallet.LoseOne(NowUtc());
                 SaveEnergy();
             }
         }
 
+        internal void TickEnergyRegen()
+        {
+            if (Time.unscaledTime < nextEnergyTick) return;
+            nextEnergyTick = Time.unscaledTime + 1f;
+            if (wallet.Advance(NowUtc()))
+                SaveEnergy();
+        }
+
         internal void FreeRetry()
         {
-            if (AdWatching || !wallet.ClaimFreeRetry()) return;
+            if (AdWatching || !wallet.ClaimFreeRetry(NowUtc())) return;
             ContinueAfterRecovery();
         }
 
@@ -184,7 +210,7 @@ namespace MosaicBurrow
             CloseAd();
             if (wasMidgame) NextPicture();
             else if (wasHint) GrantAdHints();
-            else if (wallet.ClaimAdReward()) ContinueAfterRecovery();
+            else if (wallet.ClaimAdReward(NowUtc())) ContinueAfterRecovery();
         }
 
         public void OnSdkAdError(string request)

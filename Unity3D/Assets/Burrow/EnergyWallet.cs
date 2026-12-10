@@ -1,31 +1,89 @@
 namespace MosaicBurrow
 {
-    // Tracks the player's 5/5 retry energy wallet cleanly across loss and rewarded ad recovery.
+    // Tracks the player's 5/5 retry energy wallet with 10-minute automatic regeneration.
     internal sealed class EnergyWallet
     {
         internal const int Max = 5;
+        internal const int RegenSeconds = 600;
         internal int Current { get; private set; } = Max;
+        internal long AnchorUtc { get; private set; }
         internal bool CanPlay => Current > 0;
         internal bool CanWatchAd => Current == 0;
+        internal bool IsFull => Current >= Max;
 
-        internal void Restore(int saved) =>
-            Current = saved < 0 || saved > Max ? Max : saved;
-
-        internal bool LoseOne()
+        internal void Restore(int saved, long savedAnchorUtc = 0, long nowUtc = 0)
         {
-            if (Current <= 0) return false;
-            Current--;
+            Current = saved < 0 || saved > Max ? Max : saved;
+            if (Current >= Max)
+            {
+                AnchorUtc = 0;
+                return;
+            }
+            if (nowUtc <= 0)
+            {
+                AnchorUtc = savedAnchorUtc > 0 ? savedAnchorUtc : 0;
+                return;
+            }
+            if (savedAnchorUtc <= 0 || savedAnchorUtc > nowUtc)
+            {
+                AnchorUtc = nowUtc;
+                return;
+            }
+            AnchorUtc = savedAnchorUtc;
+            Advance(nowUtc);
+        }
+
+        internal bool Advance(long nowUtc)
+        {
+            if (Current >= Max)
+            {
+                if (AnchorUtc == 0) return false;
+                AnchorUtc = 0;
+                return true;
+            }
+            if (nowUtc <= 0) return false;
+            if (AnchorUtc <= 0 || AnchorUtc > nowUtc)
+            {
+                AnchorUtc = nowUtc;
+                return true;
+            }
+            long elapsed = nowUtc - AnchorUtc;
+            if (elapsed < RegenSeconds) return false;
+            long gained = elapsed / RegenSeconds;
+            long next = (long)Current + gained;
+            Current = next >= Max ? Max : (int)next;
+            AnchorUtc = Current >= Max ? 0 : AnchorUtc + gained * RegenSeconds;
             return true;
         }
 
-        internal bool ClaimFreeRetry() => Recover(1);
-        internal bool ClaimAdReward() => Recover(2);
+        internal bool LoseOne(long nowUtc = 0)
+        {
+            if (Current <= 0) return false;
+            bool wasFull = Current >= Max;
+            Current--;
+            if (nowUtc > 0 && (wasFull || AnchorUtc <= 0 || AnchorUtc > nowUtc))
+                AnchorUtc = nowUtc;
+            return true;
+        }
 
-        private bool Recover(int amount)
+        internal bool ClaimFreeRetry(long nowUtc = 0) => Recover(1, nowUtc);
+        internal bool ClaimAdReward(long nowUtc = 0) => Recover(2, nowUtc);
+
+        private bool Recover(int amount, long nowUtc)
         {
             if (Current != 0) return false;
-            Current = amount;
+            Current = amount >= Max ? Max : amount;
+            if (Current >= Max) AnchorUtc = 0;
+            else if (nowUtc > 0 && (AnchorUtc <= 0 || AnchorUtc > nowUtc)) AnchorUtc = nowUtc;
             return true;
+        }
+
+        internal int SecondsUntilNext(long nowUtc)
+        {
+            if (Current >= Max || nowUtc <= 0) return 0;
+            if (AnchorUtc <= 0 || AnchorUtc > nowUtc) return RegenSeconds;
+            long rem = RegenSeconds - (nowUtc - AnchorUtc);
+            return rem < 1 ? 1 : rem > RegenSeconds ? RegenSeconds : (int)rem;
         }
     }
 

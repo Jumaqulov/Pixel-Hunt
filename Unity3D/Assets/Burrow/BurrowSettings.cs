@@ -78,7 +78,14 @@ namespace MosaicBurrow
 
         internal void ToggleSpeed()
         {
+            if (AutoFast)
+            {
+                autoFast = false;
+                SyncGait();
+                return;
+            }
             Fast = !Fast;
+            autoFast = false;
             SyncGait();
             SaveSettings();
             // Keep the legacy speed field useful for existing checkpoint readers.

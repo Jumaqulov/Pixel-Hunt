@@ -167,7 +167,8 @@ namespace MosaicBurrow
         internal static string RestoreFailed => Pick("Saqlov tiklanmadi. Rasm boshidan ochildi.", "Could not restore the save. Picture restarted.", "Не удалось загрузить игру. Рисунок начат заново.");
         internal static string EnergyTitle => Pick("Energiya", "Energy", "Энергия");
         internal static string OutOfEnergyTitle => Pick("Energiya tugadi", "Out of energy", "Нет энергии");
-        internal static string EnergyRule => Pick("Har yutqazganda 1 energiya ketadi.", "You lose 1 energy on each loss.", "При каждом проигрыше тратится 1 энергия.");
+        internal static string EnergyRule => Pick("Har yutqazganda 1 energiya ketadi. Har 10 daqiqada +1 tiklanadi.", "You lose 1 energy on each loss. +1 restores every 10 min.", "При проигрыше −1 энергия. +1 каждые 10 мин.");
+        internal static string NextEnergy(string timer) => Pick("Keyingi +1: " + timer, "Next +1: " + timer, "След. +1: " + timer);
         internal static string FreeRetryPrompt => Pick("Bepul qayta urinish mumkin.", "A free retry is available.", "Доступна бесплатная попытка.");
         internal static string FreeRetry => Pick("Bepul urinish · +1", "Free Retry · +1", "Бесплатно · +1");
         internal static string WatchAdBtn => Pick("Reklama · +2", "Watch Ad · +2", "Реклама · +2");
