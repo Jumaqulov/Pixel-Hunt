@@ -69,7 +69,7 @@ namespace MosaicBurrow
             {
                 if(game.EnergyOpen)
                 {
-                    Panel(game.OutOfEnergy?Words.OutOfEnergyTitle:Words.EnergyTitle,false);
+                    Panel(game.OutOfEnergy?Words.OutOfEnergyTitle:Words.EnergyTitle,game.OutOfEnergy && game.CanWatchRewardedAd);
                     Energy(game);
                 }
                 else
@@ -222,7 +222,7 @@ namespace MosaicBurrow
         private static void Pause(BurrowGame g)
         {
             if(CloseButton(new(310,28,40,40))){g.ResumePlay();return;}
-            Text(new(28,82,304,26),Words.PictureName(g.LevelIndex)+"   ·   "+g.Progress+" / "+g.Total,18,Ink);
+            Text(new(40,82,280,26),Words.PictureName(g.LevelIndex)+"   ·   "+g.Progress+" / "+g.Total,18,Ink);
             Box(new(54,114,252,10),Hex("#C7DBF9"),5);
             if(g.Progress>0)Box(new(54,114,Mathf.Max(10,252f*g.Progress/g.Total),10),PlayGreen,5);
             if(Key(new(40,136,280,58),Words.Continue,PlayGreen,24,Symbol.Play)){g.ResumePlay();return;}
@@ -251,9 +251,9 @@ namespace MosaicBurrow
             Box(Inset(meter,2f,2f),empty?Hex("#5A1428"):Hex("#102754"),16);
             DrawBoltLabel(meter,g.Energy+" / "+g.MaxEnergy,28,34f,7f,Color.white,Navy);
 
-            Card(new(28,150,304,96));
-            Text(new(40,160,280,36),empty?Words.FreeRetryPrompt:Words.EnergyReady,18,Ink);
-            Text(new(40,198,280,34),empty && g.AdErrorNotice?Words.AdFailed:Words.EnergyRule,15,empty && g.AdErrorNotice?Hex("#C92A42"):SubInk);
+            Card(new(40,156,280,86));
+            Text(new(54,163,252,26),empty?Words.FreeRetryPrompt:Words.EnergyReady,15,Ink);
+            NoteText(new(54,191,252,42),empty && g.AdErrorNotice?Words.AdFailed:Words.EnergyRule,13,empty && g.AdErrorNotice?Hex("#C92A42"):SubInk);
 
             if(empty)
             {
@@ -337,7 +337,7 @@ namespace MosaicBurrow
             if(g.ReducedMotion)TintedIcon(new(knob.center.x-8,knob.center.y-8,16,16),Symbol.Check,PlayGreen);
             if(MenuKeys.Button(row))g.ToggleMotion();
 
-            Text(new(24,373,312,24),(g.SettingsFailed || Words.SaveFailed)?Words.SettingsError:Words.MuteTip,14,SubInk);
+            Text(new(40,373,280,24),(g.SettingsFailed || Words.SaveFailed)?Words.SettingsError:Words.MuteTip,14,SubInk);
             if(Key(new(42,402,276,58),Words.Back,Gold,23,Symbol.Back))g.CloseSettings();
         }
 
@@ -423,6 +423,22 @@ namespace MosaicBurrow
             Words.Fit(font,caption,size,r.width-4);
             font.normal.textColor=color;
             GUI.Label(r,caption,font);
+        }
+
+        private static void NoteText(Rect r,string caption,int size,Color color)
+        {
+            if(Event.current.type!=EventType.Repaint)return;
+            bool prevWrap=font.wordWrap;
+            font.fontSize=size;
+            if(font.CalcSize(new GUIContent(caption)).x>r.width-4)
+            {
+                font.wordWrap=true;
+                while(font.fontSize>11 && font.CalcHeight(new GUIContent(caption),r.width-4)>r.height)
+                    font.fontSize--;
+            }
+            font.normal.textColor=color;
+            GUI.Label(r,caption,font);
+            font.wordWrap=prevWrap;
         }
 
         private static Rect Inset(Rect r,float x,float y)=>new(r.x+x,r.y+y,r.width-2*x,r.height-2*y);

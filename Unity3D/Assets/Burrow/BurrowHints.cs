@@ -10,10 +10,12 @@ namespace MosaicBurrow
         internal string CardHintText => Tray.FreeSlot<0 && HudTime<slotHintUntil ? Words.WaitForFreeSlot : null;
         private ColorTray.Card nextAfterRecall;
         private int recallLane;
+        private bool inspectingBoard;
         private void ApplyOpeningHint()
         {
             recallSeat=-1;
             nextAfterRecall=null;
+            inspectingBoard=false;
             if(Tutorial){HintLane=0;HintDepth=0;hintUntil=float.PositiveInfinity;}
         }
         private int HighlightPigment
@@ -79,6 +81,27 @@ namespace MosaicBurrow
                 slotHintUntil=HudTime+4;
                 return;
             }
+            int[,] futureBoard=(int[,])tileColors.Clone();
+            foreach(int id in delivered)futureBoard[id/Width,id%Width]=-1;
+            foreach(var w in workers)futureBoard[w.Delivery.Row,w.Delivery.Column]=-1;
+            foreach(var item in pending)futureBoard[item.Trip.Row,item.Trip.Column]=-1;
+            var snapshot=new System.Collections.Generic.List<ColorTray.SavedCard>();
+            for(int c=0;c<Level.Columns;c++)
+                for(int d=0;d<Tray.LaneCount(c);d++){
+                    var card=Tray.PeekAll(c,d);
+                    snapshot.Add(new ColorTray.SavedCard(c,card.Pigment,card.Size,card.Order,-1));
+                }
+            for(int i=0;i<Tray.Slots.Length;i++){
+                var s=Tray.Slots[i];
+                if(s!=null && s.Left-s.Flying>0)
+                    snapshot.Add(new ColorTray.SavedCard(s.Lane,s.Pigment,s.Left-s.Flying,s.Order,i));
+            }
+            int solvedLane=PuzzleSolver.ChooseHintLane(Level,futureBoard,snapshot.ToArray(),navigation);
+            if(solvedLane>=0 && Usable(solvedLane,0)){
+                HintLane=solvedLane;HintDepth=0;hintUntil=Tutorial?float.PositiveInfinity:Time.unscaledTime+6;
+                messageUntil=0;
+                return;
+            }
             int best=-1,depth=-1,order=int.MaxValue;
             for(int i=0;i<Level.Columns;i++)for(int j=0;j<ColorTray.VisibleRows;j++){
                 var card=Tray.Peek(i,j);
@@ -113,12 +136,17 @@ namespace MosaicBurrow
 
         internal void DrawHighlights()
         {
-            if(Event.current.type!=EventType.Repaint || (OverlayOpen && !RestartOpen))return;
+            var ev=Event.current;
+            if(OverlayOpen || NoMoves || !Input.GetMouseButton(0))inspectingBoard=false;
+            else if(ev.type==EventType.MouseDown && ev.button==0 && Layout.Stage.Contains(ev.mousePosition))
+                inspectingBoard=true;
+
+            if(ev.type!=EventType.Repaint || NoMoves || (OverlayOpen && !RestartOpen))return;
             int p=HighlightPigment;
             Vector2 first=ProjectFace(0,0),across=ProjectFace(0,1)-first,down=ProjectFace(1,0)-first;
             float width=across.magnitude,height=down.magnitude,size=Mathf.Min(width,height);
             bool large=size>=13;
-            bool inspect=Total>=400 && !OverlayOpen && Input.GetMouseButton(0);
+            bool inspect=Total>=400 && !OverlayOpen && inspectingBoard;
             if(p<0){
                 if(inspect)InspectBeads(first,across.x,down.y,p);
                 return;
