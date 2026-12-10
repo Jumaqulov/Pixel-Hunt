@@ -16,12 +16,14 @@ function cases(){
  });
  for(const v of [1,2])add('legacy'+v,'storage',[v],'legacy');
  add('import','storage',[],'current');add('damaged','storage',[],'damaged');
+ for(const level of [2,9])add('v3-previous-level-'+(level+1),'storage',[level],'previousTray');
  for(const check of ['atomic','hint','ads','midgame'])add('energy-'+check,'energy',[],check);
  for(const mode of require('./check-sdk.cjs').modes)add('sdk-'+mode,'sdk',[mode]);
  for(const w of [320,390,907])for(const name of ['menus','buttons'])add(name+w,name,[w]);
  add('languages','languages');
  for(const w of [390,907]){add('rules'+w,'rules',[w]);add('sheen'+w,'postcard-sheen',[w])}
  add('campaign','campaign',[3],'full');add('endings','campaign',[3],'endings');
+ add('tropical-trap','campaign',[false],'tropical');add('tropical-win','campaign',[true],'tropical');
  add('energy-started','energy',[],'started');
  return list;
 }
@@ -35,10 +37,12 @@ async function main(){
  process.env.PIXELHUNT_TEST_OUTPUT=dir;
  if(worker){
   stamp('C# rules');run('powershell.exe','-NoProfile','-NonInteractive','-File','Tools/test_rules.ps1');log('C#','pass');
+  require('./player.cjs').validatePreviousDeals();log('v3 card inventories','pass');
   stamp('package');run('python','-B','Tools/package_pixelhunt.py','--check','--url',process.env.PIXELHUNT_ORIGIN||'http://127.0.0.1:8523');log('package','pass');
  }
  const all=cases(),failed=new Set();
  const selected=process.env.PIXELHUNT_TEST_CASES?.split(',') || [...all.keys()];
+ all.set('berry-opening',b=>require('./check-campaign.cjs').berry(b));
  for(const name of selected)if(!all.has(name))throw Error('Unknown case '+name);
  stamp('guarded Chrome startup');
  await require('./test-browser.cjs').withChrome(async browser=>{

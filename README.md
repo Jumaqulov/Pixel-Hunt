@@ -1,19 +1,20 @@
-# PixelHunt 2.2.4
+# PixelHunt 2.3.0
 
 Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yo‘l ochib, o‘nta mozaika otkritkasini yig‘ing.
 
 [O‘ynash](http://127.0.0.1:8523/) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
 
-## 2.2.4
+## 2.3.0
 
-Energiya tugaganda bepul urinish +1 beradi. Reklama mavjud bo‘lsa, uni ixtiyoriy ko‘rib +2 olish mumkin. Javobsiz reklama so‘rovi kutish oynasini yopadi.
+Berry Kitty’da bir quti yig‘ishni boshlab kutib qoladi. Boshqa qutini ikkinchi slotga yuborish unga yo‘l ochadi. Tropical Parrot’da ustunlardagi qutilarni jo‘natish tartibi keyingi yurishlar uchun nechta slot qolishini belgilaydi.
 
-Qutilardan kichik raqamli belgilar olib tashlandi. Qutida yig‘ilishi kerak bo‘lgan piksellar soni ko‘rinadi. Besh slot band bo‘lsa, **Yordam** slot bo‘shashini kutish kerakligini aytadi.
+[Qolgan regressiya tekshiruvlarini davom ettirish](Builds/PixelHunt-2.3.0-Handoff.md)
 
 ## Saqlov
 
 - Yangi kampaniya `pixelhunt.progress.v3` kalitiga yoziladi. `pixelhunt.progress.v1` o‘zgarishsiz qoladi. Undagi v1 yoki v2 eski kolleksiya bo‘lsa, menyu yangi rasmlar birinchi darajadan boshlanishini tushuntiradi. Eski albomni avvalgi mos versiyada ochish mumkin.
 - Eski kalitdagi v3 holati tekshirilib, yangi kalitga nusxalanadi. Keyingi ochilishda yangi kalit ustuvor. Eski energiya qiymati birinchi ochilishda o‘qiladi. Keyingi saqlovlarda doska va energiya bitta yozuvga tushadi, shu sabab qayta boshlash saqlanmasa, eski doska o‘zining energiya holati bilan qaytadi.
+- Berry Kitty yoki Tropical Parrot eski saqlovdan davom ettirilganda, qutilar saqlangan tartibda ochiladi. Daraja yangidan boshlanganda 2.3.0 tartibi ishlatiladi.
 - Lokal serverda oddiy o‘yin brauzer xotirasidan foydalanadi. CrazyGames’da mehmon va hisobga kirgan o‘yinchining ma’lumotlari faqat [SDK Data Module](https://docs.crazygames.com/sdk/data/) orqali olinadi. Portalda **Progress Save** yoqilishi kerak. O‘qish amalga oshmasa, sahifani qayta oching. Lokal mock sinovlari natijalari hisobotda berilgan.
 
 ## O‘yin
@@ -86,6 +87,7 @@ Git’da manba, sinovlar, hisobotlar va avval qo‘shilgan media saqlanadi. Yang
 | [2.2.1 hisoboti](Builds/PixelHunt-2.2.1-QA.md) | Avvalgi menyu, energiya, 3D qutilar va SDK bo‘yicha tarixiy qaydlar. |
 | [2.2.2 hisoboti](Builds/PixelHunt-2.2.2-QA.md) | Kampaniya va SDK saqlovi sinovlari. Eksport `Builds/Release-2.2.2/` ichida. |
 | [2.2.3 hisoboti](Builds/PixelHunt-2.2.3-QA.md) | Energiya tiklash, reklama javobi va doska saqlovi sinovlari. Eksport `Builds/Release-2.2.3/` ichida. |
+| [2.2.4 hisoboti](Builds/PixelHunt-2.2.4-QA.md) | Quti belgisi olib tashlangan versiya. Eksport `Builds/Release-2.2.4/` ichida. |
 | Lokal `progress.md` va loyiha tashqarisidagi arxiv | Canvas va ilk Unity prototiplari, eski loglar, tiklash tartibi va fayllar ro‘yxati. |
 
 ## Tarjimalar va shrift

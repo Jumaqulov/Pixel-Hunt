@@ -1,5 +1,5 @@
 'use strict';
-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const src=n=>fs.readFileSync(path.resolve(__dirname,'../../Unity3D/Assets/Burrow',n+'.cs'),'utf8');
 const palette=src('BerryPicture').match(/Symbols\s*=\s*"([A-Z]+)"/)[1],deck=src('BerryDeck');
 const block=name=>deck.match(new RegExp('\\b'+name+'\\s*=\\s*\\{([^}]+)'))[1];
@@ -16,6 +16,7 @@ const levels=Array.from(src('LevelCatalog').matchAll(/new LevelInfo\("([^"]+)", 
 assert.equal(levels.length,10);assert.equal(palette.length,16);
 const K={game:'pixelhunt.progress.v3',old:'pixelhunt.progress.v1',prefs:'pixelhunt.settings.v1',lang:'pixelhunt.language.v1',energy:'pixelhunt.energy.v1'};
 const prefs={version:2,fast:true,reducedMotion:false,music:2,effects:3};
+const {levels:oldDeals,boardHashes}=require('./v3-2.2.4-deals.json');
 const origin=process.env.PIXELHUNT_ORIGIN||'http://127.0.0.1:8523';
 const sizes={320:568,390:740,907:510};
 const root=process.env.PIXELHUNT_TEST_OUTPUT||fs.mkdtempSync(path.join(require('os').tmpdir(),'pixelhunt-'));
@@ -29,7 +30,21 @@ function last(level){
  const target=l.ids.find(i=>l.cells[i]===card.pigment);
  return {...s,delivered:l.ids.filter(i=>i!==target),cards:[{...card,size:1}]};
 }
-function inspect(s){
+function previousDeal(level){
+ const state=fresh(level);
+ state.cards=oldDeals[level].map(([lane,pigment,size,order])=>({lane,pigment,size,order,seat:-1}));
+ return state;
+}
+function validatePreviousDeals(){
+ const inventory=cards=>cards.map(({order,pigment,size})=>[order,pigment,size]).sort((a,b)=>a[0]-b[0]);
+ for(const i of [2,9]){
+  const old=inspect(previousDeal(i),true).cards;
+  assert.deepEqual(inventory(levels[i].cards),inventory(old),`${levels[i].name} v3 card identities`);
+  assert.equal(crypto.createHash('sha256').update(JSON.stringify(levels[i].cells)).digest('hex'),boardHashes[i],
+   `${levels[i].name} v3 pixel identities`);
+ }
+}
+function inspect(s,previous=false){
  assert.equal(s.version,3);
  const l=levels[s.level],seen=new Set(),occupied=new Map(),balance=Array(palette.length).fill(0);
  assert.ok(s.level<=s.unlocked&&s.unlocked<levels.length);
@@ -38,7 +53,8 @@ function inspect(s){
  const orders=new Set();
  for(const c of s.cards){
   const original=l.cards.find(k=>k.order===c.order);
-  assert.ok(original&&!orders.has(c.order)&&c.lane===original.lane&&c.pigment===original.pigment&&c.size>0&&c.size<=original.size);
+  const lane=previous?oldDeals[s.level].find(box=>box[3]===c.order)?.[0]:original?.lane;
+  assert.ok(original&&!orders.has(c.order)&&c.lane===lane&&c.pigment===original.pigment&&c.size>0&&c.size<=original.size);
   orders.add(c.order);balance[c.pigment]-=c.size;
   if(c.seat>=0){assert.ok(c.seat<5&&!occupied.has(c.seat));occupied.set(c.seat,{...c})}
  }
@@ -101,4 +117,4 @@ function entry(mod,run){
  mod.exports=run;
  if(require.main===mod)require('./test-browser.cjs').withChrome(b=>run(b,...process.argv.slice(2))).catch(e=>{console.error(e);process.exitCode=1});
 }
-module.exports={assert,fs,path,levels,palette,K,prefs,sizes,root,folder,fresh,last,inspect,play,entry};
+module.exports={assert,fs,path,levels,palette,K,prefs,sizes,root,folder,fresh,previousDeal,validatePreviousDeals,last,inspect,play,entry};

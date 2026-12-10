@@ -1,5 +1,5 @@
 'use strict';
-const {entry,play,K,prefs,fresh,inspect,assert,fs,path}=require('./player.cjs');
+const {entry,play,K,prefs,fresh,previousDeal,validatePreviousDeals,inspect,assert,fs,path}=require('./player.cjs');
 const crypto=require('node:crypto');
 const hash=s=>crypto.createHash('sha256').update(s,'utf8').digest('hex');
 async function legacy(browser,version){
@@ -55,5 +55,29 @@ async function damaged(browser){
   assert.equal(await t.raw(K.game),bad);await t.shot('protected');
  });
 }
-entry(module,async browser=>{for(const v of [1,2])await legacy(browser,v);await current(browser);await damaged(browser)});
-Object.assign(module.exports,{legacy,current,damaged});
+async function previousTray(browser,level){
+ validatePreviousDeals();
+ const before=previousDeal(level);
+ // Exercise an in-progress Berry Kitty checkpoint with a card waiting in an occupied slot.
+ if(level===2){
+  const index=before.cards.findIndex(c=>c.lane===2);
+  const [waiting]=before.cards.splice(index,1);
+  before.cards.push({...waiting,seat:0});
+ }
+ // Fresh checkpoint serialization captures the lanes first, in column order.
+ before.cards.sort((a,b)=>(a.seat>=0)-(b.seat>=0)||a.lane-b.lane);
+ const openOrder=before.cards.find(c=>c.lane===0).order;
+ await play(browser,`v3-2.2.4-level-${level+1}`,390,{seed:{[K.game]:before,[K.prefs]:prefs}},async t=>{
+  const {tap,g,read,write,reload,key,shot,until}=t;
+  assert.deepEqual(inspect(await read(),true),before);
+  await tap(g.play);await shot('restored-previous-lanes');
+  await tap(g.card(level,0));
+  await until(s=>s.cards.some(c=>c.order===openOrder&&c.seat>=0));
+  await until(s=>s.delivered.length>0);
+  await key('p');const moved=inspect(await read(),true);
+  await reload();assert.deepEqual(await read(),moved);
+  write('previous-and-resumed',{before,moved});
+ });
+}
+entry(module,async browser=>{for(const v of [1,2])await legacy(browser,v);await current(browser);await damaged(browser);for(const level of [2,9])await previousTray(browser,level)});
+Object.assign(module.exports,{legacy,current,damaged,previousTray});

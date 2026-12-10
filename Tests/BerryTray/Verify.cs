@@ -4,6 +4,15 @@ using MosaicBurrow;
 
 internal static class Verify
 {
+    private static readonly int[] BerryRemainder = {
+        0, 4, 5, 19, 7, 10, 12, 16, 14, 15, 17, 31, 20, 22, 24, 26, 27,
+        28, 29, 11, 33, 25, 18, 21, 23, 32
+    };
+    private static readonly int[] TropicalFork = { 0, 4, 10, 18, 28, 6, 24, 14 };
+    private static readonly int[] TropicalWin = {
+        9, 30, 3, 1, 2, 5, 8, 11, 15, 19, 12, 22, 27, 26, 31, 32, 33, 16, 17,
+        21, 23, 34, 25, 35, 36, 7, 13, 20, 29, 37, 38
+    };
     private static void Check(bool ok, string message) { if (!ok) throw new Exception(message); }
     private static int Pig(char symbol) => BerryPicture.Symbols.IndexOf(symbol);
 
@@ -184,6 +193,244 @@ internal static class Verify
             "Opening outer layer did not activate waiting slot.");
     }
 
+    // Resolve every reachable delivery between choices. This models a player
+    // waiting for all walking ants before choosing another front card.
+    private sealed class SettledRun
+    {
+        internal readonly ColorTray Tray;
+        internal readonly MosaicRoutes Routes;
+        internal int Delivered { get; private set; }
+        internal int PeakSlots { get; private set; }
+        private readonly int capacity;
+
+        internal SettledRun(LevelInfo level, int capacity)
+        {
+            (Tray, Routes) = Fresh(level);
+            this.capacity = capacity;
+        }
+
+        internal int Occupied
+        {
+            get
+            {
+                int count = 0;
+                foreach (var slot in Tray.Slots) if (slot != null) count++;
+                return count;
+            }
+        }
+
+        internal bool TrySend(int lane)
+        {
+            if (Occupied >= capacity || !Tray.TryPlace(lane, 0, Routes, out int seat, out var first)) return false;
+            PeakSlots = Math.Max(PeakSlots, Occupied);
+            if (first.Path != null) Deliver(seat, first);
+            bool advanced;
+            do
+            {
+                advanced = false;
+                for (int i = 0; i < Tray.Slots.Length; i++)
+                {
+                    var slot = Tray.Slots[i];
+                    if (slot == null || !Routes.TryReserve(slot.Pigment, out var trip)) continue;
+                    slot.Flying++;
+                    Deliver(i, trip);
+                    advanced = true;
+                }
+            } while (advanced);
+            Check(!Tray.Working(Routes), "Every reachable bead must settle before the next choice.");
+            return true;
+        }
+
+        private void Deliver(int seat, MosaicRoutes.Delivery trip)
+        {
+            Routes.Collect(trip);
+            Tray.Arrive(seat);
+            Delivered++;
+        }
+    }
+
+    private static (bool Solved, int States) OneSlotSearch(LevelInfo level)
+    {
+        var visited = new HashSet<string>();
+        var prefix = new List<int>();
+        bool Search()
+        {
+            var run = new SettledRun(level, 1);
+            foreach (int lane in prefix) Check(run.TrySend(lane), "Single-slot prefix must be playable.");
+            if (run.Delivered == level.ActiveCount) return true;
+            if (run.Occupied != 0) return false;
+
+            // With no occupied slots the visible fronts uniquely identify the
+            // remaining tray. Include occupied pixels because routes can differ.
+            var key = new System.Text.StringBuilder();
+            for (int lane = 0; lane < level.Columns; lane++) key.Append(run.Tray.Peek(lane, 0)?.Order ?? -1).Append('/');
+            for (int row = 0; row < level.Rows.Length; row++)
+                for (int col = 0; col < level.Rows[row].Length; col++) key.Append(run.Routes.Occupied(row, col) ? '1' : '0');
+            if (!visited.Add(key.ToString())) return false;
+
+            for (int lane = 0; lane < level.Columns; lane++)
+            {
+                if (run.Tray.OpenCount(lane, 0, run.Routes) == 0) continue;
+                prefix.Add(lane);
+                if (Search()) return true;
+                prefix.RemoveAt(prefix.Count - 1);
+            }
+            return false;
+        }
+        bool solved = Search();
+        return (solved, visited.Count);
+    }
+
+    private static SettledRun BerryOpening()
+    {
+        var run = new SettledRun(LevelCatalog.All[2], 2);
+        foreach (int order in new[] { 1, 8, 2, 3, 13, 30 })
+        {
+            var intro = run.Tray.Peek(0, 0);
+            Check(intro?.Order == order && run.TrySend(0) && run.Occupied == 0,
+                $"Berry Kitty Lime card {order} must settle completely.");
+        }
+        int before = run.Delivered;
+        Check(before == 137, "Berry Kitty Lime opening must deliver 137 beads.");
+        var yellow = run.Tray.Peek(0, 0);
+        Check(yellow?.Order == 9 && run.TrySend(0) && run.Delivered == before + 10,
+            "Berry Kitty Yellow must collect ten beads before it waits.");
+        var waiting = run.Tray.Slots[0];
+        Check(waiting?.Order == 9 && waiting.Left == 2 && !ColorTray.IsWorking(waiting, run.Routes),
+            "Berry Kitty Yellow must retain its committed slot for the last two beads.");
+        var red = run.Tray.Peek(0, 0);
+        Check(red?.Order == 6 && run.Tray.OpenCount(0, 0, run.Routes) > 0,
+            "Berry Kitty Red must be the ready follow-up in the same lane.");
+        for (int c = 1; c < LevelCatalog.All[2].Columns; c++)
+            Check(run.Tray.OpenCount(c, 0, run.Routes) == 0, "The intended Berry Kitty follow-up must be uniquely ready.");
+        Check(run.TrySend(0) && run.Occupied == 0 && run.PeakSlots == 2 && run.Delivered == before + yellow.Size + red.Size,
+            "The second slot must free the last two Yellow beads while resolving Red.");
+        return run;
+    }
+
+    private static void PlayOrders(LevelInfo level, SettledRun run, int[] orders, string label)
+    {
+        foreach (int order in orders)
+        {
+            int lane = 0;
+            while (lane < level.Columns && run.Tray.Peek(lane, 0)?.Order != order) lane++;
+            Check(lane < level.Columns && run.TrySend(lane), $"{label}: card {order} is not a playable front.");
+        }
+    }
+
+    private static void CheckClear(LevelInfo level, SettledRun run, string label)
+    {
+        Check(run.Delivered == level.ActiveCount && run.Occupied == 0 && run.Tray.Capture().Length == 0,
+            $"{label}: settled at {run.Delivered}/{level.ActiveCount}, with {run.Occupied} cards still in slots.");
+        Console.WriteLine($"{label}: {run.Delivered} beads, {run.PeakSlots} peak occupied slots.");
+    }
+
+    private static void VerifyBerryKitty()
+    {
+        var level = LevelCatalog.All[2];
+        var result = OneSlotSearch(level);
+        Check(!result.Solved, "Berry Kitty must require at least two simultaneous slots.");
+        Console.WriteLine($"Berry Kitty one-slot search exhausted {result.States} reachable decisions.");
+        var run = BerryOpening();
+        PlayOrders(level, run, BerryRemainder, "Berry Kitty full two-slot solution");
+        CheckClear(level, run, "Berry Kitty full two-slot solution");
+    }
+
+    private static List<int> RunGreedy(LevelInfo level, SettledRun run, Func<SettledRun, List<int>, int> choose)
+    {
+        var sent = new List<int>();
+        while (run.Occupied < level.Seats && run.Delivered < level.ActiveCount)
+        {
+            var fronts = new List<int>();
+            var ready = new List<int>();
+            for (int lane = 0; lane < level.Columns; lane++)
+            {
+                if (run.Tray.Peek(lane, 0) != null) fronts.Add(lane);
+                if (run.Tray.OpenCount(lane, 0, run.Routes) > 0) ready.Add(lane);
+            }
+            if (fronts.Count == 0) break;
+            int choice = ready.Count == 0 ? fronts[0] : choose(run, ready);
+            sent.Add(run.Tray.Peek(choice, 0).Order);
+            Check(run.TrySend(choice), "Greedy policy selected an unplayable card.");
+        }
+        return sent;
+    }
+
+    private static int MinOrder(SettledRun run, List<int> ready)
+    {
+        int choice = ready[0];
+        foreach (int lane in ready)
+            if (run.Tray.Peek(lane, 0).Order < run.Tray.Peek(choice, 0).Order) choice = lane;
+        return choice;
+    }
+
+    private static void VerifyTropicalParrot()
+    {
+        var level = LevelCatalog.All[9];
+        var primary = new SettledRun(level, 5);
+        PlayOrders(level, primary, TropicalFork, "Tropical Parrot shared opening");
+        Check(primary.Occupied == 3 && primary.Tray.Peek(0, 0)?.Order == 32 &&
+              primary.Tray.Peek(2, 0)?.Order == 9 && primary.Tray.OpenCount(0, 0, primary.Routes) > 0 &&
+              primary.Tray.OpenCount(2, 0, primary.Routes) > 0,
+            "Tropical Parrot fork must offer two ready Cherry cards with two slots left.");
+        PlayOrders(level, primary, TropicalWin, "Tropical Parrot short Cherry and Sunny escape");
+        CheckClear(level, primary, "Tropical Parrot short Cherry solution");
+
+        var alternate = new SettledRun(level, 5);
+        PlayOrders(level, alternate, new[] { 6, 24, 9, 30 }, "Tropical Parrot independent opening");
+        var alternateSolution = RunGreedy(level, alternate, MinOrder);
+        CheckClear(level, alternate, "Tropical Parrot Tan-first solution");
+        Console.WriteLine($"Tropical Parrot alternate continuation: {string.Join(",", alternateSolution)}.");
+
+        for (int lane = 0; lane < level.Columns; lane++)
+        {
+            var trap = new SettledRun(level, 5);
+            PlayOrders(level, trap, TropicalFork, "Tropical Parrot shared opening");
+            PlayOrders(level, trap, new[] { 32 }, "Tropical Parrot long Cherry trap");
+            Check(trap.Occupied == 4, "Long Cherry must consume the fourth slot.");
+            for (int c = 0; c < level.Columns; c++)
+                Check(trap.Tray.OpenCount(c, 0, trap.Routes) == 0, "Long Cherry trap has a ready out.");
+            int before = trap.Delivered;
+            Check(trap.TrySend(lane) && trap.Delivered == before && trap.Tray.FreeSlot < 0 && !trap.Tray.Working(trap.Routes),
+                "Each remaining legal choice must turn the trap into a full stalling loss.");
+        }
+
+        var first = new SettledRun(level, 5);
+        RunGreedy(level, first, (_, ready) => ready[0]);
+        var largest = new SettledRun(level, 5);
+        RunGreedy(level, largest, (run, ready) =>
+        {
+            int choice = ready[0];
+            foreach (int lane in ready)
+                if (run.Tray.Peek(lane, 0).Size > run.Tray.Peek(choice, 0).Size) choice = lane;
+            return choice;
+        });
+        Check(first.Occupied == 5 && largest.Occupied == 5 && first.Delivered < level.ActiveCount && largest.Delivered < level.ActiveCount,
+            "First-ready and largest-ready policies must reach deadlocks.");
+        var mostOpen = new SettledRun(level, 5);
+        var mostOpenOrders = RunGreedy(level, mostOpen, (run, ready) =>
+        {
+            int choice = ready[0];
+            foreach (int lane in ready)
+                if (run.Tray.OpenCount(lane, 0, run.Routes) > run.Tray.OpenCount(choice, 0, run.Routes)) choice = lane;
+            return choice;
+        });
+        Check(mostOpen.Occupied == 5 && mostOpen.Delivered < level.ActiveCount,
+            "The most-open policy must reach a deadlock.");
+        const int seeds = 24;
+        int failed = 0;
+        for (int seed = 1; seed <= seeds; seed++)
+        {
+            var random = new Random(seed);
+            var run = new SettledRun(level, 5);
+            RunGreedy(level, run, (_, ready) => ready[random.Next(ready.Count)]);
+            if (run.Occupied == 5 && run.Delivered < level.ActiveCount) failed++;
+        }
+        Check(failed >= seeds / 2, "At least half of the fixed random seeds must reach deadlocks.");
+        Console.WriteLine($"Tropical Parrot greedy failures: first-ready {first.Delivered}, largest-ready {largest.Delivered}; {failed}/{seeds} seeds deadlocked.");
+        Console.WriteLine($"Tropical Parrot most-open policy: {mostOpen.Delivered}/{level.ActiveCount}, {mostOpen.Occupied} occupied; {string.Join(",", mostOpenOrders)}.");
+    }
+
     private static void Solve(LevelInfo level, int simultaneous)
     {
         var (tray, nav) = Fresh(level);
@@ -276,7 +523,9 @@ internal static class Verify
         FullSlots();
         LastTargetAndUnlock();
         EnergyEconomy();
-        foreach (var level in LevelCatalog.All) Solve(level, level.Seats);
-        Solve(LevelCatalog.All[9], 1);
+        for (int i = 0; i < LevelCatalog.All.Length; i++)
+            if (i != 2 && i != 9) Solve(LevelCatalog.All[i], LevelCatalog.All[i].Seats);
+        VerifyBerryKitty();
+        VerifyTropicalParrot();
     }
 }
