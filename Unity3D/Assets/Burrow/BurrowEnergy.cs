@@ -17,12 +17,13 @@ namespace MosaicBurrow
         private const float AdFinishTimeout = 120f;
         private const float MidgameCooldown = 60f;
 
-        private enum AdPurpose { Energy, Hint, Speed, Midgame }
+        private enum AdPurpose { Energy, Hint, Speed, Midgame, BonusSeat }
 
         private readonly EnergyWallet wallet = new();
         private bool lossPenalized, adStarted;
         private string activeAd;
         private AdPurpose adPurpose;
+        private (ColorTray Tray, int Seat) adBonusSeat;
         private int adSequence;
         private float adDeadline, lastAdAt = -MidgameCooldown, nextEnergyTick;
         private int cachedTimerSec = -1;
@@ -53,8 +54,11 @@ namespace MosaicBurrow
         internal bool MidgameBreak => AdWatching && adPurpose == AdPurpose.Midgame;
         internal bool HintAdReward => AdWatching && adPurpose == AdPurpose.Hint;
         internal bool SpeedAdReward => AdWatching && adPurpose == AdPurpose.Speed;
+        internal bool BonusSeatAdReward => AdWatching && adPurpose == AdPurpose.BonusSeat;
         internal bool AdErrorNotice => Time.unscaledTime < adErrorUntil;
+        internal bool BonusSeatAdError => Time.unscaledTime < bonusSeatAdErrorUntil;
         private float adErrorUntil = -10f;
+        private float bonusSeatAdErrorUntil = -10f;
 
         internal void LoadEnergy()
         {
@@ -130,6 +134,14 @@ namespace MosaicBurrow
             if (!BeginAd(AdPurpose.Energy)) adErrorUntil = Time.unscaledTime + 3.5f;
         }
 
+        private void RequestBonusSeatAd(int seat)
+        {
+            if (!HasStarted || OverlayOpen || NoMoves || !Tray.IsBonusSeatLocked(seat)) return;
+            bonusSeatAdErrorUntil = -10f;
+            if (!CrazyPortal.CanRequestRewardedAd() || !BeginAd(AdPurpose.BonusSeat, seat))
+                bonusSeatAdErrorUntil = Time.unscaledTime + 3.5f;
+        }
+
         internal void NextPictureWithAd()
         {
             if (!CanStartPicture(NextMissing)) return;
@@ -142,13 +154,14 @@ namespace MosaicBurrow
             NextPicture();
         }
 
-        private bool BeginAd(AdPurpose purpose)
+        private bool BeginAd(AdPurpose purpose, int bonusSeat = -1)
         {
             if (AdWatching) return false;
             string request = (++adSequence).ToString();
             activeAd = request;
             adStarted = false;
             adPurpose = purpose;
+            if (purpose == AdPurpose.BonusSeat) adBonusSeat = (Tray, bonusSeat);
             adDeadline = Time.unscaledTime + AdStartTimeout;
             CrazyPortal.SyncGameplay(false);
             SyncPause();
@@ -167,6 +180,7 @@ namespace MosaicBurrow
         {
             activeAd = null;
             adStarted = false;
+            adBonusSeat = default;
             ApplyMasterMute();
             SyncPause();
         }
@@ -206,6 +220,7 @@ namespace MosaicBurrow
             if (!AcceptAdCallback(request)) return;
             lastAdAt = Time.unscaledTime;
             AdPurpose purpose = adPurpose;
+            var bonus = adBonusSeat;
             CloseAd();
             switch (purpose)
             {
@@ -217,6 +232,9 @@ namespace MosaicBurrow
                     break;
                 case AdPurpose.Speed:
                     GrantAdSpeedBoost();
+                    break;
+                case AdPurpose.BonusSeat:
+                    if (ReferenceEquals(Tray, bonus.Tray) && Tray.UnlockBonusSeat(bonus.Seat)) Save();
                     break;
                 case AdPurpose.Energy:
                     wallet.GrantAdReward(NowUtc());
@@ -232,6 +250,7 @@ namespace MosaicBurrow
             CloseAd();
             if (purpose == AdPurpose.Midgame) NextPicture();
             else if (purpose == AdPurpose.Energy) adErrorUntil = Time.unscaledTime + 3.5f;
+            else if (purpose == AdPurpose.BonusSeat) bonusSeatAdErrorUntil = Time.unscaledTime + 3.5f;
         }
     }
 }

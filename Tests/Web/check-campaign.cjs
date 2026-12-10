@@ -23,16 +23,18 @@ function traceOrders(name){
  assert.ok(trace,`Missing offline trace ${name}`);
  return Array.from(trace[1].matchAll(/\d+/g),match=>Number(match[0]));
 }
-function settled(state){
- if(state.trips.length!==0)return false;
+function readyForBox(state){
+ if(state.trips.some(t=>!t.carrying))return false;
  const open=exposed(state);
  return state.cards.every(c=>c.seat<0||!open.has(c.pigment));
 }
+const settled=state=>state.trips.length===0&&readyForBox(state);
 function delivered(state,order){
  return !state.cards.some(c=>c.order===order)&&!state.trips.some(t=>t.order===order);
 }
-async function playTrace(t,i,orders,{finish=false,captureAt=[]}={}){
+async function playTrace(t,i,orders,{finish=false,captureAt=[],overlapReturns=false}={}){
  const {read,tap,g,shot,write,until}=t,steps=[];
+ const canContinue=overlapReturns?readyForBox:settled;
  let state=inspect(await read());
  for(const order of orders){
   const lane=state.cards.find(c=>c.order===order&&c.seat<0)?.lane;
@@ -43,7 +45,14 @@ async function playTrace(t,i,orders,{finish=false,captureAt=[]}={}){
   await tap(g.card(i,lane));
   const sent=await until(s=>!s.cards.some(c=>c.order===order&&c.seat<0));
   if(captureAt.includes(order))await shot(`playing-card-${order}`);
-  state=inspect(settled(sent)?sent:await until(settled,70000));
+  let lastDelivery=sent.delivered.length,lastChange=Date.now();
+  try{
+   state=inspect(canContinue(sent)?sent:await until(s=>{
+    if(s.delivered.length>lastDelivery){lastDelivery=s.delivered.length;lastChange=Date.now()}
+    assert.ok(Date.now()-lastChange<90000,`No deliveries after box ${order}`);
+    return canContinue(s);
+   },overlapReturns?240000:70000));
+  }catch(error){write('stalled',{order,state:await read()});throw error}
   const step={order,lane,occupiedOnSend:sent.cards.filter(c=>c.seat>=0).length,
    delivered:state.delivered.length,slots:state.cards.filter(c=>c.seat>=0)};
   steps.push(step);
@@ -52,6 +61,7 @@ async function playTrace(t,i,orders,{finish=false,captureAt=[]}={}){
   write('trace',{steps,state});
  }
  if(finish){
+  if(!settled(state))state=inspect(await until(settled,70000));
   assert.equal(state.collection,2**(i+1)-1);
   assert.equal(state.delivered.length,levels[i].ids.length);
   assert.equal(state.cards.length+state.trips.length,0);
@@ -183,7 +193,7 @@ async function endings(browser,start=3){
     const next=await until(v=>v.level===i+1);assert.deepEqual(next.cards,levels[i+1].cards);
     assert.equal(next.fast,false);assert.equal(next.speedBoostsLeft,1);
    }
-  else{await shot('album');await t.reload();assert.equal((await read()).collection,1023)}
+  else{await shot('album');await t.reload();assert.equal((await read()).collection,2**levels.length-1)}
   console.log('LAST ONLY',levels[i].name);
  });
 }
@@ -208,5 +218,70 @@ async function tropical(browser,winning){
   }
  });
 }
+
+async function albumExpansion(browser){
+ const oldLevel=9,oldCollection=2**10-1,stars=2*4**oldLevel+3;
+ const completed={...fresh(oldLevel),collection:oldCollection,stars,delivered:[...levels[oldLevel].ids],cards:[],fast:false};
+ await play(browser,'album-expansion',390,{seed:{[K.game]:completed,[K.prefs]:{...prefs,reducedMotion:true}}},async t=>{
+  const {g,tap,read,until,shot}=t;
+  assert.deepEqual(await read(),completed);
+  await tap(g.play);
+  const next=inspect(await until(s=>s.level===10));
+  assert.equal(next.collection,oldCollection);
+  assert.equal(next.stars,stars);
+  assert.equal(next.bonusSeatMask,0);
+  assert.deepEqual(next.cards,levels[10].cards);
+  await shot('level-11-from-v3');
+  await tap(g.tool(2));
+  const newPage=await shot('album-11-to-20');
+  await tap(g.album(56,630));
+  const oldPage=await shot('album-1-to-10');
+  assert.ok(!oldPage.equals(newPage));
+  await tap(g.album(261,548));
+  assert.ok(!(await shot('old-level-detail')).equals(oldPage));
+  await tap(g.album(180,606));
+  await tap(g.album(304,630));
+  const playPage=await shot('album-play-level-11');
+  await tap(g.album(99,181));
+  assert.equal((await read()).level,10);
+  assert.ok(!(await shot('back-on-level-11')).equals(playPage));
+ });
+}
+
+async function campaignFinale(browser){
+ const index=19,stars=2*4**15+3,finish={...last(index),stars,fast:false};
+ await play(browser,'campaign-finale',390,{seed:{[K.game]:finish,[K.prefs]:{...prefs,reducedMotion:true}}},async t=>{
+  const {g,tap,until,read,reload,shot}=t;
+  await tap(g.play);
+  await tap(g.card(index,finish.cards[0].lane));
+  const won=inspect(await until(s=>s.collection===2**levels.length-1,35000));
+  assert.equal(won.stars,stars+3*4**index);
+  assert.equal(won.delivered.length,levels[index].ids.length);
+  assert.equal(won.bonusSeatMask,0);
+  await shot('campaign-complete');
+  await tap(g.album(180,539));
+  await shot('complete-album-page-two');
+  await reload();
+  assert.equal((await read()).stars,won.stars);
+ });
+}
+
+async function expansionClear(browser){
+ const index=10,level=levels[index],orders=level.cards.map(c=>c.order).sort((a,b)=>a-b);
+ const checkpoint={...fresh(index),fast:false};
+ await play(browser,'five-slot-expansion-clear',390,{seed:{[K.game]:checkpoint,[K.prefs]:{...prefs,reducedMotion:true}}},async t=>{
+  const {g,tap,until,shot}=t;
+  await tap(g.play);
+  await tap(g.tool(1));
+  await until(s=>s.fast&&s.speedBoostsLeft===0);
+  await shot('five-slot-opening');
+ const {state,steps}=await playTrace(t,index,orders,{finish:true,overlapReturns:true});
+  assert.equal(state.bonusSeatMask,0);
+  assert.equal(state.energyState.energy,5);
+  assert.equal(state.stars,3*4**index);
+  assert.ok(steps.some(step=>step.occupiedOnSend===5));
+ });
+}
+
 entry(module,async(browser,count=3)=>{await full(browser,+count);await endings(browser,+count)});
-Object.assign(module.exports,{full,berry,endings,tropical});
+Object.assign(module.exports,{full,berry,endings,tropical,albumExpansion,campaignFinale,expansionClear});

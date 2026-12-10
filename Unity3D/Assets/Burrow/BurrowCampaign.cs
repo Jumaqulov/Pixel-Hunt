@@ -10,11 +10,11 @@ namespace MosaicBurrow
         // A departed ant keeps its original crate and seat even after another crate takes that seat.
         [Serializable] private sealed class Snapshot
         {
-            public int version, level, unlocked, collection, preferred, turn, stars, failedMask, hintsLeft;
-            public int speedBoostsLeft;
+            public int version, level, unlocked, collection, preferred, turn, failedMask, hintsLeft;
+            public int speedBoostsLeft, bonusSeatMask;
             public bool fast, tutorialDone, hintUsed, countAtDeparture;
             public float nextLaunch;
-            public long energyAnchorUtc;
+            public long stars, energyAnchorUtc;
             public int[] delivered;
             public ColorTray.SavedCard[] cards;
             public SavedTrip[] trips;
@@ -29,9 +29,10 @@ namespace MosaicBurrow
             public int[] path;
         }
 
-        private const int SaveVersion=3;
+        private const int SaveVersion=3, OriginalAlbumSize=10;
         private readonly HashSet<int> delivered=new();
-        private int collectedMask, starsMask, failedMask;
+        private int collectedMask, failedMask;
+        private long starsMask;
         private bool dirty, tutorialDone, hintUsed;
         internal int LastEarnedStars { get; private set; } = StarLedger.MaxStarsPerLevel;
         internal int Stars(int index) => StarLedger.Get(starsMask, collectedMask, index);
@@ -63,7 +64,10 @@ namespace MosaicBurrow
             collectedMask=mask;
             starsMask=StarLedger.Sanitize(state.stars,collectedMask,LevelCatalog.All.Length);
             failedMask=state.failedMask & ((1<<LevelCatalog.All.Length)-1);
-            if(state.unlocked!=Unlocked || state.level<0 || state.level>Frontier)
+            // The original completed album saved its last picture as the frontier.
+            bool originalAlbumComplete=mask==(1<<OriginalAlbumSize)-1 &&
+                state.unlocked==OriginalAlbumSize-1 && state.level<OriginalAlbumSize;
+            if((state.unlocked!=Unlocked && !originalAlbumComplete) || state.level<0 || state.level>Frontier)
                 throw new ArgumentException("Level");
         }
 
@@ -114,6 +118,7 @@ namespace MosaicBurrow
                 version=SaveVersion,level=LevelIndex,unlocked=Unlocked,collection=collectedMask,preferred=Tray.Preferred,
                 turn=turn,stars=starsMask,failedMask=failedMask,fast=Fast,tutorialDone=tutorialDone,
                 hintUsed=hintUsed,hintsLeft=HintsLeft,speedBoostsLeft=SpeedBoostsLeft,countAtDeparture=true,
+                bonusSeatMask=Tray.BonusSeatMask,
                 nextLaunch=Mathf.Max(0,nextDispatch-waveTime),energyAnchorUtc=wallet.AnchorUtc,
                 delivered=arrivals,cards=Tray.Capture(),trips=trips.ToArray(),energyState=CaptureEnergy()
             };
@@ -180,6 +185,7 @@ namespace MosaicBurrow
 
         private void Restore(Snapshot state)
         {
+            Tray.RestoreBonusSeats(state.bonusSeatMask);
             Tray.Restore(Level,state.cards,state.preferred);
             if(state.turn<0 || state.turn>=Tray.Slots.Length || float.IsNaN(state.nextLaunch) || float.IsInfinity(state.nextLaunch))
                 throw new ArgumentException("Dispatch");
@@ -211,7 +217,7 @@ namespace MosaicBurrow
             foreach(var t in state.trips){
                 if(t.target<0 || t.target>=cellCount || tileColors[t.target/Width,t.target%Width]<0 ||
                     delivered.Contains(t.target) || !targets.Add(t.target) ||
-                    t.seat<0 || t.seat>=Tray.Slots.Length || (t.carrying && t.queued))
+                    !Tray.IsSeatOpen(t.seat) || (t.carrying && t.queued))
                     throw new ArgumentException("Trip");
                 int pigment=tileColors[t.target/Width,t.target%Width];
                 if(t.queued || !state.countAtDeparture){

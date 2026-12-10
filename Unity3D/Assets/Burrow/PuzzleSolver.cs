@@ -58,7 +58,8 @@ namespace MosaicBurrow
             return SolveFrom(level, board, cards.ToArray(), slotCap, maxVisited, out winningOrders, out peakSlots);
         }
 
-        internal static int ChooseHintLane(LevelInfo level, int[,] postInflightBoard, ColorTray.SavedCard[] postInflightCards, MosaicRoutes liveRoutes, int maxVisited = 2500)
+        internal static int ChooseHintLane(LevelInfo level, int[,] postInflightBoard, ColorTray.SavedCard[] postInflightCards,
+            MosaicRoutes liveRoutes, int maxVisited = 2500, bool tryOrderedContinuation = false)
         {
             if (level == null || postInflightBoard == null || postInflightCards == null || liveRoutes == null) return -1;
             int height = level.Rows.Length, width = level.Rows[0].Length;
@@ -77,6 +78,12 @@ namespace MosaicBurrow
                 SettleExisting(tray, routes, board, ref remaining);
                 if (remaining == 0 && AllEmpty(tray, level.Columns)) return -1;
                 cards = tray.Capture();
+                if (tryOrderedContinuation)
+                {
+                    // Keep the settled checkpoint available for search if the ordered replay gets stuck.
+                    int orderedLane = ChooseOrderedHintLane(level.Columns, (int[,])board.Clone(), tray, routes, remaining);
+                    if (orderedLane >= 0) return orderedLane;
+                }
             }
             catch (ArgumentException)
             {
@@ -120,19 +127,45 @@ namespace MosaicBurrow
                 var branchRoutes = new MosaicRoutes(width, height, BerryPicture.Symbols.Length);
                 branchRoutes.Reset(branchBoard);
                 int remaining = CountRemaining(branchBoard, height, width);
-                if (!branchTray.TryPlace(lane, 0, branchRoutes, out int seat, out var first)) continue;
-                if (first.Path != null)
-                {
-                    branchTray.Depart(seat, reserved: true);
-                    branchRoutes.Collect(first);
-                    branchBoard[first.Row, first.Column] = -1;
-                    remaining--;
-                }
-                SettleExisting(branchTray, branchRoutes, branchBoard, ref remaining);
+                if (!PlaceThenSettle(branchTray, lane, branchRoutes, branchBoard, ref remaining)) continue;
                 if (SolveFrom(level, branchBoard, branchTray.Capture(), level.Seats, perBranchBudget, out _, out _))
                     return lane;
             }
             return -1;
+        }
+
+        private static int ChooseOrderedHintLane(int columns, int[,] board, ColorTray tray, MosaicRoutes routes, int remaining)
+        {
+            int firstLane = -1;
+            while (tray.FreeSlot >= 0)
+            {
+                int lane = -1, order = int.MaxValue;
+                for (int c = 0; c < columns; c++)
+                {
+                    var front = tray.PeekAll(c, 0);
+                    if (front == null || front.Order >= order) continue;
+                    lane = c;
+                    order = front.Order;
+                }
+                if (lane < 0) break;
+                if (firstLane < 0) firstLane = lane;
+                if (!PlaceThenSettle(tray, lane, routes, board, ref remaining)) return -1;
+            }
+            return remaining == 0 && AllEmpty(tray, columns) ? firstLane : -1;
+        }
+
+        private static bool PlaceThenSettle(ColorTray tray, int lane, MosaicRoutes routes, int[,] board, ref int remaining)
+        {
+            if (!tray.TryPlace(lane, 0, routes, out int seat, out var first)) return false;
+            if (first.Path != null)
+            {
+                tray.Depart(seat, reserved: true);
+                routes.Collect(first);
+                board[first.Row, first.Column] = -1;
+                remaining--;
+            }
+            SettleExisting(tray, routes, board, ref remaining);
+            return true;
         }
 
         internal static bool SolveFrom(LevelInfo level, int[,] initialBoard, ColorTray.SavedCard[] cards, int slotCap, int maxVisited, out int[] winningOrders, out int peakSlots)

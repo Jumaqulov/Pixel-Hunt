@@ -148,6 +148,7 @@ namespace MosaicBurrow
         {
             if (dialog != Dialog.None) return;
             dialog = Dialog.Album;
+            PostcardUI.Open(HomeLevel);
             SyncPause();
             Save();
         }

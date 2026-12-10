@@ -7,14 +7,15 @@ namespace MosaicBurrow
     internal readonly struct BurrowLayout
     {
         internal readonly float Scale, Width, Height, Header, RowHeight;
-        internal readonly Rect Stage, Panel;
+        internal readonly Rect Stage, Panel, SeatRow;
         internal readonly int Rows;
-        private readonly float seatHeight;
+        private readonly int baseSeatCount, seatCount;
+        private readonly float seatWidth, seatHeight;
         private const float GapHeight=10f, SupplyWindowHeight=143f, ToolGap=6f, ToolHeight=72f;
 
         internal BurrowLayout(int w,int h) : this(w,h,null) {}
 
-        internal BurrowLayout(int w,int h,LevelInfo level)
+        internal BurrowLayout(int w,int h,LevelInfo level,int bonusSeatCount=0)
         {
             w=Mathf.Max(1,w); h=Mathf.Max(1,h);
             Scale=Mathf.Min(w/358f,h/692f);
@@ -23,20 +24,31 @@ namespace MosaicBurrow
             float top=(Height-total)/2;
             float col=Mathf.Min(Width-8,total*.525f);
             Rows=ColorTray.VisibleRows;
-            seatHeight=(level?.Seats ?? ColorTray.SlotCount)<=3?56f:52f;
+            baseSeatCount=level?.Seats ?? ColorTray.SlotCount;
+            seatCount=baseSeatCount+bonusSeatCount;
+            seatHeight=baseSeatCount<=3?56f:52f;
             RowHeight=52f;
             float panelHeight=seatHeight+GapHeight+SupplyWindowHeight+ToolGap+ToolHeight;
             Header=top+52f;
             float left=(Width-col)/2f;
             Panel=new Rect(left,top+total-panelHeight,col,panelHeight);
             Stage=new Rect(left,Header,col,Panel.y-Header);
+            bool expanded=bonusSeatCount>0;
+            seatWidth=Mathf.Min(expanded?46f:50f,(col-(expanded?44f:58f))/seatCount);
+            float faceHeight=expanded?seatWidth:seatHeight;
+            float rowWidth=seatCount*seatWidth;
+            SeatRow=new Rect((Width-rowWidth)*.5f,Panel.y+(seatHeight-faceHeight)*.5f,rowWidth,faceHeight);
         }
 
-        internal Rect Seat(int index,int count)
+        internal Rect Seat(int index)
         {
-            float w=Mathf.Min(50,(Panel.width-58)/count);
-            return new Rect(Panel.center.x+(index-count*.5f)*w,Panel.y,w,seatHeight);
+            int column=index;
+            // Keep the saved seat indices and put the bonus seats at the two ends of the row.
+            if(seatCount>baseSeatCount)
+                column=index<baseSeatCount ? index+1 : index==baseSeatCount ? 0 : seatCount-1;
+            return new Rect(SeatRow.x+column*seatWidth,SeatRow.y,seatWidth,SeatRow.height);
         }
+
         internal Rect Guidance=>new Rect(Panel.x+3,Panel.y+seatHeight,Panel.width-6,GapHeight);
         private float ColumnWidth(int count)=>
             count<=3?Mathf.Min(68f,(Panel.width-38f)/count):Mathf.Min(62f,(Panel.width-16f)/count);

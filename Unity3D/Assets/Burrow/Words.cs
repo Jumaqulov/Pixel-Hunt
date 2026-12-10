@@ -92,6 +92,16 @@ namespace MosaicBurrow
                 "Cozy Red Fox"=>Pick("Ziyrak tulkicha",name,"Рыжий лисёнок"),
                 "Ice Cream Bunny"=>Pick("Muzqaymoqli quyon",name,"Зайка с мороженым"),
                 "Tropical Parrot"=>Pick("Tropik to‘tiqush",name,"Тропический попугай"),
+                "Lantern Hedgehog"=>Pick("Chiroqchi tipratikan",name,"Ёжик с фонарём"),
+                "Lily Bridge"=>Pick("Nilufar ko‘prigi",name,"Мост у кувшинок"),
+                "Mushroom Village"=>Pick("Qo‘ziqorin qishlog‘i",name,"Грибная деревня"),
+                "Sunset Windmill"=>Pick("Shamol tegirmoni",name,"Мельница на закате"),
+                "Seahorse Grotto"=>Pick("Suvosti g‘ori",name,"Грот морского конька"),
+                "Crystal Mine"=>Pick("Billur koni",name,"Кристальная шахта"),
+                "Cloudship"=>Pick("Bulut kemasi",name,"Корабль в облаках"),
+                "Clock Garden"=>Pick("Soat bog‘i",name,"Часовой сад"),
+                "Star Observatory"=>Pick("Yulduz rasadxonasi",name,"Звёздная обсерватория"),
+                "Dragon Tower"=>Pick("Ajdar minorasi",name,"Башня дракона"),
                 _=>name
             };
         }
@@ -172,6 +182,8 @@ namespace MosaicBurrow
         internal static string FreeRetryPrompt => Pick("Bepul qayta urinish mumkin.", "A free retry is available.", "Доступна бесплатная попытка.");
         internal static string FreeRetry => Pick("Bepul urinish · +1", "Free Retry · +1", "Бесплатно · +1");
         internal static string WatchAdBtn => Pick("Reklama · +2", "Watch Ad · +2", "Реклама · +2");
+        internal static string UnlockSlot => Pick("Ochish", "Unlock", "Открыть");
+        internal static string BonusSlot => Pick("Qo‘shimcha slot", "Bonus slot", "Доп. ячейка");
         internal static string AdWaiting => Pick("Reklama kutilmoqda…", "Waiting for an ad…", "Ожидание рекламы…");
         internal static string AdPlaying => Pick("Reklama ko‘rsatilmoqda…", "Watching ad…", "Идёт реклама…");
         internal static string AdFailed => Pick("Reklama ochilmadi.", "Ad unavailable.", "Реклама недоступна.");

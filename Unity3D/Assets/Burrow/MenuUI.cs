@@ -447,6 +447,7 @@ namespace MosaicBurrow
                     Rect reward=new(card.x+24,card.y+156,card.width-48,38);
                     if(g.HintAdReward)StrokedText(reward,Words.Hint+" +"+BurrowGame.AdHintGrant,20,Gold,Navy);
                     else if(g.SpeedAdReward)StrokedText(reward,Words.SpeedBoost+" +"+BurrowGame.AdSpeedGrant,20,Gold,Navy);
+                    else if(g.BonusSeatAdReward)StrokedText(reward,Words.BonusSlot+" +1",20,Gold,Navy);
                     else DrawBoltLabel(reward,"+2",20,24f,5f,Gold,Navy);
                 }
             }

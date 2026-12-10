@@ -21,7 +21,7 @@ internal static class Verify
 
     private static (ColorTray Tray, MosaicRoutes Routes) Fresh(LevelInfo level = null)
     {
-        level ??= LevelCatalog.All[^1];
+        level ??= LevelCatalog.All[9];
         int height = level.Rows.Length, width = level.Rows[0].Length;
         var board = new int[height, width];
         for (int r = 0; r < height; r++)
@@ -35,12 +35,26 @@ internal static class Verify
     private static void ValidateCatalog()
     {
         var all = LevelCatalog.All;
-        Check(all.Length == 10, "Expected 10 new mosaic levels.");
+        Check(all.Length == 20, "Expected 20 mosaic levels.");
         Check(BerryPicture.Symbols.Length == 16 && BerryPicture.Names.Length == 16 && BerryPicture.Hex.Length == 16,
             "Expected unified 16-color palette.");
         Check(all[0].ActiveCount == 322 && all[1].ActiveCount == 316, "Unexpected shaped silhouette active pixel count.");
         for (int i = 2; i < 10; i++)
             Check(all[i].ActiveCount is >= 784 and <= 1024, $"Unexpected pixel count on level {i + 1}.");
+
+        (string Name, int Width, int Height)[] newLevels = {
+            ("Lantern Hedgehog", 34, 36), ("Lily Bridge", 34, 38), ("Mushroom Village", 36, 38),
+            ("Sunset Windmill", 36, 40), ("Seahorse Grotto", 36, 42), ("Crystal Mine", 38, 42),
+            ("Cloudship", 38, 44), ("Clock Garden", 40, 44), ("Star Observatory", 40, 46),
+            ("Dragon Tower", 42, 46)
+        };
+        for (int i = 0; i < newLevels.Length; i++)
+        {
+            var (name, width, height) = newLevels[i];
+            var level = all[i + 10];
+            Check(level.Name == name && level.Rows[0].Length == width && level.Rows.Length == height &&
+                level.ActiveCount == width * height, $"Unexpected picture on level {i + 11}.");
+        }
 
         for (int idx = 0; idx < all.Length; idx++)
         {
@@ -259,6 +273,23 @@ internal static class Verify
         {
             (Tray, Routes) = Fresh(level);
             this.capacity = capacity;
+        }
+
+        internal SettledRun(LevelInfo level, SettledRun source) : this(level, source.capacity)
+        {
+            Routes.Reset(source.CopyBoard(level));
+            Tray.Restore(level, source.Tray.Capture(), source.Tray.Preferred);
+            Delivered = source.Delivered;
+            PeakSlots = source.PeakSlots;
+        }
+
+        internal int[,] CopyBoard(LevelInfo level)
+        {
+            var board = new int[level.Rows.Length, level.Rows[0].Length];
+            for (int row = 0; row < board.GetLength(0); row++)
+                for (int col = 0; col < board.GetLength(1); col++)
+                    board[row, col] = Routes.Occupied(row, col) ? Pig(level.Rows[row][col]) : -1;
+            return board;
         }
 
         internal int Occupied
@@ -542,7 +573,7 @@ internal static class Verify
         Check(l2First.PeakSlots >= 3, $"Sweet Strawberry first-ready peak was {l2First.PeakSlots}, expected >= 3.");
 
         // Levels 3..10: TrySolve(cap: 5) succeeds, all 3 greedy policies deadlock, report random fail rates.
-        for (int idx = 2; idx < LevelCatalog.All.Length; idx++)
+        for (int idx = 2; idx < 10; idx++)
         {
             var lvl = LevelCatalog.All[idx];
             Check(PuzzleSolver.TrySolve(lvl, out int[] winOrders, out int peakSlots, 5, 3000),
@@ -566,9 +597,104 @@ internal static class Verify
         }
 
         // All 10 levels must be 100% clearable step-by-step using PuzzleSolver.ChooseHintLane.
-        for (int idx = 0; idx < LevelCatalog.All.Length; idx++)
+        for (int idx = 0; idx < 10; idx++)
             VerifySmartHintSolves(LevelCatalog.All[idx]);
-        Console.WriteLine("ChooseHintLane full-clear verified on all 10/10 levels.");
+        Console.WriteLine("ChooseHintLane full-clear verified on levels 1–10.");
+    }
+
+    private static (int Traps, int ReadyTraps) VerifyFiveSlotRoute(LevelInfo level, int[] moves, bool useOrders = false)
+    {
+        Check(moves.Length == level.Deal.Length, $"{level.Name}: route must send every box.");
+        var run = new SettledRun(level, ColorTray.SlotCount);
+        var traps = new HashSet<int>();
+        var readyTraps = new HashSet<int>();
+        bool checkedOpening = false, checkedFifthSlot = false;
+        foreach (int move in moves)
+        {
+            int lane = useOrders ? 0 : move;
+            if (useOrders)
+                while (lane < level.Columns && run.Tray.Peek(lane, 0)?.Order != move) lane++;
+            bool fifthSlot = run.Occupied == ColorTray.SlotCount - 1;
+            if (!useOrders && (!checkedOpening || (fifthSlot && !checkedFifthSlot)))
+            {
+                int hinted = PuzzleSolver.ChooseHintLane(level, run.CopyBoard(level), run.Tray.Capture(), run.Routes,
+                    tryOrderedContinuation: true);
+                Check(hinted == lane, $"{level.Name}: hint must certify lane {lane} with {run.Occupied} occupied slots.");
+                checkedOpening = true;
+                checkedFifthSlot |= fifthSlot;
+            }
+            if (fifthSlot)
+            {
+                for (int other = 0; other < level.Columns; other++)
+                {
+                    var card = run.Tray.Peek(other, 0);
+                    if (other == lane || card == null) continue;
+                    var attempt = new SettledRun(level, run);
+                    bool ready = attempt.Tray.OpenCount(other, 0, attempt.Routes) > 0;
+                    Check(attempt.TrySend(other), $"{level.Name}: illegal alternative at lane {other}.");
+                    if (attempt.Tray.FreeSlot >= 0 || attempt.Delivered == level.ActiveCount) continue;
+                    traps.Add(card.Order);
+                    if (ready) readyTraps.Add(card.Order);
+                }
+            }
+            Check(run.TrySend(lane), $"{level.Name}: route stalled at move {move}.");
+        }
+        CheckClear(level, run, level.Name + " five-slot route");
+        Check(run.PeakSlots == ColorTray.SlotCount, $"{level.Name}: expected to use all five slots.");
+        return (traps.Count, readyTraps.Count);
+    }
+
+    private static void VerifyNewDifficulty()
+    {
+        int[][] wins = { BerryDeck.Win11, BerryDeck.Win12, BerryDeck.Win13, BerryDeck.Win14, BerryDeck.Win15,
+            BerryDeck.Win16, BerryDeck.Win17, BerryDeck.Win18, BerryDeck.Win19, BerryDeck.Win20 };
+        var tropical = new List<int>(TropicalFork);
+        tropical.AddRange(TropicalWin);
+        int previous = VerifyFiveSlotRoute(LevelCatalog.All[9], tropical.ToArray(), useOrders: true).Traps;
+        Console.WriteLine($"L10 baseline: {previous} losing cards at the fifth slot.");
+        for (int i = 0; i < wins.Length; i++)
+        {
+            var level = LevelCatalog.All[i + 10];
+            var (traps, readyTraps) = VerifyFiveSlotRoute(level, wins[i]);
+            Check(traps > previous, $"{level.Name}: expected more losing choices than the previous level ({traps} vs {previous}).");
+            var first = SimulatePolicy(level, 0);
+            var most = SimulatePolicy(level, 1);
+            var largest = SimulatePolicy(level, 2);
+            int greedyWins = (first.Solved ? 1 : 0) + (most.Solved ? 1 : 0) + (largest.Solved ? 1 : 0);
+            previous = traps;
+            Console.WriteLine($"L{i + 11}: {traps} losing cards at the fifth slot ({readyTraps} with exposed targets). Greedy wins: {greedyWins}/3.");
+        }
+    }
+
+    private static void VerifyBonusSeats()
+    {
+        const int left = ColorTray.SlotCount, right = left + 1;
+        var level = LevelCatalog.All[10];
+        var (_, routes) = Fresh(level);
+        var tray = new ColorTray(level, ColorTray.BonusSeatCount);
+        Check(tray.Slots.Length == 7 && tray.BonusSeatMask == 0, "New round must start with both bonus seats locked.");
+        tray.TapSlot(right);
+        Check(tray.Preferred == -1, "Locked bonus seat cannot receive preference.");
+        for (int i = 0; i < ColorTray.SlotCount; i++)
+            Check(tray.TryPlace(i, 0, routes, out int seat, out _) && seat == i, "Base slots must fill first.");
+        Check(tray.FreeSlot == -1 && !tray.TryPlace(0, 0, routes, out _, out _), "Locked bonus seats must not accept boxes.");
+        Check(tray.UnlockBonusSeat(right) && !tray.UnlockBonusSeat(right) && tray.BonusSeatMask == 2 &&
+            !tray.IsSeatOpen(left) && tray.FreeSlot == right, "Right reward must unlock only the right seat.");
+        Check(tray.TryPlace(0, 0, routes, out int sixth, out _) && sixth == right, "Sixth box must go to the open right seat.");
+        var saved = tray.Capture();
+        var restored = new ColorTray(level, ColorTray.BonusSeatCount);
+        try
+        {
+            restored.Restore(level, saved, -1);
+            throw new Exception("Restore accepted a box in a locked bonus seat.");
+        }
+        catch (ArgumentException) { }
+        restored.RestoreBonusSeats(tray.BonusSeatMask);
+        restored.Restore(level, saved, -1);
+        Check(restored.Slots[right]?.Order == tray.Slots[right].Order && restored.FreeSlot < 0 &&
+            restored.UnlockBonusSeat(left) && restored.BonusSeatMask == 3, "Restored right seat and independent left reward must work.");
+        Check(restored.TryPlace(0, 0, routes, out int seventh, out _) && seventh == left, "Seventh box must go to the newly unlocked left seat.");
+        Check(new ColorTray(LevelCatalog.All[9]).Slots.Length == 5, "Original levels must use only five seats.");
     }
 
     private static void VerifyBerryKitty()
@@ -814,20 +940,23 @@ internal static class Verify
         Check(StarLedger.ComputeEarned(true, false) == 2, "Win after energy loss without hint must earn 2 stars.");
         Check(StarLedger.ComputeEarned(true, true) == 1, "Win with both energy loss and hint must earn 1 star.");
 
-        int collected = (1 << 0) | (1 << 2);
+        int collected = (1 << 0) | (1 << 2) | (1 << 15) | (1 << 19);
         Check(StarLedger.Get(0, collected, 0) == 1 && StarLedger.Get(0, collected, 1) == 0 && StarLedger.Get(0, collected, 2) == 1,
             "Collected legacy bits without star data must default to 1 star, uncollected to 0.");
 
-        int stars = StarLedger.RecordClear(0, 0, 2);
+        long stars = StarLedger.RecordClear(0, 0, 2);
         Check(StarLedger.Get(stars, collected, 0) == 2, "2-star clear should record 2 stars.");
         stars = StarLedger.RecordClear(stars, 0, 1);
         Check(StarLedger.Get(stars, collected, 0) == 2, "Lower star replay must never overwrite higher best stars.");
         stars = StarLedger.RecordClear(stars, 0, 3);
         stars = StarLedger.RecordClear(stars, 2, 2);
-        int dirty = stars | (3 << (1 * 2)); // Bit for uncollected level 1 must be stripped.
-        int clean = StarLedger.Sanitize(dirty, collected, LevelCatalog.All.Length);
-        Check(StarLedger.Get(clean, collected, 1) == 0 && StarLedger.Total(clean, collected, LevelCatalog.All.Length) == 5,
-            "Sanitize and Total must only sum collected levels (3+2=5).");
+        stars = StarLedger.RecordClear(stars, 15, 2);
+        stars = StarLedger.RecordClear(stars, 19, 3);
+        long dirty = stars | (3L << 2) | (3L << 36);
+        long clean = StarLedger.Sanitize(dirty, collected, LevelCatalog.All.Length);
+        Check(clean == stars && StarLedger.Get(clean, collected, 15) == 2 && StarLedger.Get(clean, collected, 19) == 3 &&
+            StarLedger.Total(clean, collected, LevelCatalog.All.Length) == 10,
+            "High level stars must survive sanitization without changing the original entries.");
     }
 
     public static void Main()
@@ -846,5 +975,7 @@ internal static class Verify
         VerifyBerryKitty();
         VerifyTropicalParrot();
         VerifyProgressiveDifficultyAndHints();
+        VerifyNewDifficulty();
+        VerifyBonusSeats();
     }
 }

@@ -18,8 +18,15 @@ namespace MosaicBurrow
         private static float[] beadAlphaStamp;
         private static float[] beadShadowStamp;
         private static int beadShadowSize;
-        private static int selected = -1;
+        private const int PicturesPerPage = 10;
+        private static int selected = -1, albumPage;
         internal static bool DetailOpen => selected>=0;
+        internal static void Open(int levelIndex)
+        {
+            selected = -1;
+            albumPage = levelIndex / PicturesPerPage;
+        }
+
         internal static void Back(BurrowGame game)
         {
             if(DetailOpen)selected=-1;
@@ -150,10 +157,13 @@ namespace MosaicBurrow
         {
             DrawRoyalCabinet(new Rect(10f, 62f, 340f, 606f), new Rect(58f, 46f, 244f, 43f), Words.Collection);
             Text(new Rect(18f, 91f, 324f, 19f), count == 0 ? Words.EmptyAlbum : Words.ViewCard, 13, Hex("#CFE2FF"), TextAnchor.MiddleCenter, true);
-            for (int i=0; i<LevelCatalog.All.Length; i++)
+            int start = albumPage * PicturesPerPage;
+            int end = Mathf.Min(start + PicturesPerPage, LevelCatalog.All.Length);
+            for (int i=start; i<end; i++)
             {
-                bool single = i==LevelCatalog.All.Length-1 && i%2==0;
-                Rect r = new Rect(single ? 107 : 26+(i%2)*162, 115+(i/2)*97, 146, 89);
+                int tile = i - start;
+                bool single = i==end-1 && tile%2==0;
+                Rect r = new Rect(single ? 107 : 26+(tile%2)*162, 115+(tile/2)*97, 146, 89);
                 if (game.Collected(i))
                 {
                     bool held = r.Contains(Event.current.mousePosition) && Input.GetMouseButton(0);
@@ -192,7 +202,11 @@ namespace MosaicBurrow
                     Text(new Rect(r.x,r.center.y+10,r.width,22), Words.Picture(i+1), 16, Hex("#CFE2FF"));
                 }
             }
-            if (Button(new Rect(47,606,266,50), Words.Back, EnamelKey.Sapphire, 21)) { selected=-1; game.CloseCollection(); }
+            int pageCount = (LevelCatalog.All.Length + PicturesPerPage - 1) / PicturesPerPage;
+            Text(new Rect(140,595,80,15), (albumPage+1)+" / "+pageCount, 12, Light, plain:true);
+            if (albumPage > 0 && Button(new Rect(26,607,60,47), "<", EnamelKey.Sapphire, 22)) albumPage--;
+            if (albumPage + 1 < pageCount && Button(new Rect(274,607,60,47), ">", EnamelKey.Sapphire, 22)) albumPage++;
+            if (Button(new Rect(98,607,164,47), Words.Back, EnamelKey.Sapphire, 21)) game.CloseCollection();
         }
 
         private static void Detail(BurrowGame game, int index)

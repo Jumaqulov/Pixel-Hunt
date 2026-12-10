@@ -10,7 +10,7 @@ namespace MosaicBurrow
         private GUIStyle display, small;
         private readonly Texture2D[] paints=new Texture2D[BerryPicture.Hex.Length];
         private Texture2D numbers, states, speed2x, speed1x, hint, restart, album,
-            vignette, medallion, pauseBars, hudPlaque, bolt, modalCabinet, modalRibbon;
+            vignette, medallion, pauseBars, hudPlaque, bolt, modalCabinet, modalRibbon, playTriangle, padlock;
         private static Texture2D marks;
         private readonly Color[] pigments=new Color[BerryPicture.Hex.Length];
         private int rejected=-1, progressLevel=-1;
@@ -37,6 +37,7 @@ namespace MosaicBurrow
             vignette=Art("vignette"); medallion=Art("medallion"); pauseBars=Art("pause_bars");
             hudPlaque=Art("hud_plaque"); bolt=Art("bolt");
             modalCabinet=Art("modal_cabinet"); modalRibbon=Art("modal_ribbon");
+            playTriangle=Art("play_triangle"); padlock=Art("lock");
             for(int i=0;i<pigments.Length;i++)pigments[i]=Hex(BerryPicture.Hex[i]);
         }
         private static Texture2D Art(string name)=>Resources.Load<Texture2D>("TrayArt/"+name);
@@ -165,15 +166,16 @@ namespace MosaicBurrow
                 Supply(l,true);
                 Seats(l,true);
                 Tools(l,true);
-                if(game.CardHintText is string hintText)
+                string noticeText=game.BonusSeatAdError?Words.AdFailed:game.CardHintText;
+                if(noticeText!=null)
                 {
                     float maxW=Mathf.Max(160f,l.Stage.width-48f);
-                    float fitW=Words.Fit(display,hintText,13,maxW-24f);
+                    float fitW=Words.Fit(display,noticeText,13,maxW-24f);
                     float pillW=Mathf.Clamp(fitW+26f,168f,maxW);
                     Rect notice=new(l.Stage.center.x-pillW*.5f,l.Stage.yMax-36f,pillW,24f);
                     Box(notice,DockRim,12f);
                     Box(Inset(notice,1.4f,1.4f),Deep,10.6f);
-                    StrokedLabel(Inset(notice,8f,0f),hintText,13,Color.white,Navy);
+                    StrokedLabel(Inset(notice,8f,0f),noticeText,13,Color.white,Navy);
                 }
             }
             finally {MenuKeys.End();GUI.matrix=original;}
@@ -198,6 +200,14 @@ namespace MosaicBurrow
 
             if(game.Tray!=null && game.Level!=null)
             {
+                int seats=game.Level.Seats;
+                for(int i=seats;i<game.Tray.Slots.Length;i++)
+                {
+                    if(!game.Tray.IsBonusSeatLocked(i))continue;
+                    Rect seat=Inset(l.Seat(i),2.5f,2.5f);
+                    MenuUI.DrawBlurredBox(seat,Deep,9f,3.4f);
+                    MenuUI.DrawBlurredSprite(BonusPlayIcon(seat),playTriangle,2.8f,.82f);
+                }
                 int cols=game.Level.Columns;
                 Rect well=l.SupplyWell(cols);
                 MenuUI.DrawBlurredBox(well,new Color(.08f,.16f,.30f,.82f),12f,3.6f);
@@ -321,11 +331,19 @@ namespace MosaicBurrow
         private void Seats(BurrowLayout l,bool interactive)
         {
             int seats=game.Level.Seats;
-            for(int i=0;i<seats;i++)
+            for(int i=0;i<game.Tray.Slots.Length;i++)
             {
-                Rect hit=l.Seat(i,seats),dst=Inset(hit,2.5f,2.5f);
+                Rect hit=l.Seat(i),dst=Inset(hit,2.5f,2.5f);
                 var slot=game.Tray.Slots[i];
-                if(slot==null)continue;
+                if(slot==null)
+                {
+                    if(i>=seats)
+                    {
+                        if(game.Tray.IsBonusSeatLocked(i))DrawLockedSeat(hit,dst);
+                        if(interactive && Tap(hit))game.TapWorkSlot(i);
+                    }
+                    continue;
+                }
                 if(!game.SeatSettled(i))
                 {
                     Rect r=dst;
@@ -346,6 +364,20 @@ namespace MosaicBurrow
                     DrawCrateNumber(Inset(dst,1f,1f),slot.Left);
                 }
             }
+        }
+
+        private static Rect BonusPlayIcon(Rect r) => new(r.center.x-10.5f,r.y+2f,21f,21f);
+
+        private void DrawLockedSeat(Rect hit,Rect face)
+        {
+            if(Event.current.type!=EventType.Repaint)return;
+            if(hit.Contains(Event.current.mousePosition) && Input.GetMouseButton(0)) face.y+=1f;
+            Box(new Rect(face.x,face.y+2f,face.width,face.height),Deep,9f);
+            Box(face,Glow,9f);
+            Box(Inset(face,1.4f,1.4f),SlotWell,7.6f);
+            if(playTriangle!=null)GUI.DrawTexture(BonusPlayIcon(face),playTriangle);
+            if(padlock!=null)GUI.DrawTexture(new Rect(face.xMax-15f,face.y+3f,13f,13f),padlock);
+            StrokedLabel(new Rect(face.x+1f,face.yMax-17f,face.width-2f,15f),Words.UnlockSlot,10,Color.white,Deep);
         }
 
         private void Highlight(Rect hit)

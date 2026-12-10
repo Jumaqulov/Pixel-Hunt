@@ -13,7 +13,7 @@ const levels=Array.from(src('LevelCatalog').matchAll(/new LevelInfo\("([^"]+)", 
   assert.equal(+seats,5);assert.equal(cards.reduce((n,c)=>n+c.size,0),ids.length);
   return {name,cols:+cols,width:picture[0].length,cells,ids,cards};
  });
-assert.equal(levels.length,10);assert.equal(palette.length,16);
+assert.equal(levels.length,20);assert.equal(palette.length,16);
 const K={game:'pixelhunt.progress.v3',old:'pixelhunt.progress.v1',prefs:'pixelhunt.settings.v1',lang:'pixelhunt.language.v1',energy:'pixelhunt.energy.v1'};
 const prefs={version:2,fast:true,reducedMotion:false,music:2,effects:3};
 const {levels:oldDeals,boardHashes}=require('./v3-2.2.4-deals.json');
@@ -48,6 +48,9 @@ function inspect(s,previous=false){
  assert.equal(s.version,3);
  const l=levels[s.level],seen=new Set(),occupied=new Map(),balance=Array(palette.length).fill(0);
  assert.ok(s.level<=s.unlocked&&s.unlocked<levels.length);
+ const bonus=s.bonusSeatMask??0;
+ assert.ok(Number.isInteger(bonus)&&bonus>=0&&bonus<=(s.level>=10?3:0));
+ const openSeat=seat=>seat>=0&&(seat<5||(seat<7&&!!(bonus&(1<<(seat-5)))));
  for(const i of l.ids)balance[l.cells[i]]++;
  for(const i of s.delivered){assert.ok(l.cells[i]>=0&&!seen.has(i));seen.add(i);balance[l.cells[i]]--}
  const originals=new Map(l.cards.map(card=>[card.order,card])),cards=new Map(),dispatched=new Map();
@@ -56,11 +59,11 @@ function inspect(s,previous=false){
   const lane=previous?oldDeals[s.level].find(box=>box[3]===c.order)?.[0]:original?.lane;
   assert.ok(original&&!cards.has(c.order)&&c.lane===lane&&c.pigment===original.pigment&&c.size>0&&c.size<=original.size);
   cards.set(c.order,c);balance[c.pigment]-=c.size;
-  if(c.seat>=0){assert.ok(c.seat<5&&!occupied.has(c.seat));occupied.set(c.seat,{...c})}
+  if(c.seat>=0){assert.ok(openSeat(c.seat)&&!occupied.has(c.seat));occupied.set(c.seat,{...c})}
  }
  for(const t of s.trips){
   const pigment=l.cells[t.target];
-  assert.ok(t.seat>=0&&t.seat<5&&pigment>=0&&!seen.has(t.target)&&!(t.queued&&t.carrying));
+  assert.ok(openSeat(t.seat)&&pigment>=0&&!seen.has(t.target)&&!(t.queued&&t.carrying));
   if(s.countAtDeparture&&!t.queued){
    const original=originals.get(t.order),remaining=cards.get(t.order),prior=dispatched.get(t.order);
    const launched=(prior?.launched??0)+1;
@@ -84,6 +87,7 @@ function geometry(w,h){
  return {home,play:home(180,506),gear:home(330,32),panel:(x,y)=>fit(360,500,x,y),album:(x,y)=>fit(360,680,x,y),
   restart:yes=>[w/2,h/2+s*(yes?68:4)],loss:[w/2,h/2+18*s],pause:[w/2+(30-col/2)*s,28*s],
   tool:i=>[w/2+(i-1.5)*col*s/4,h-36*s],seat:i=>[w/2+(i-2)*50*s,h-257*s],
+  bonusSeat:side=>[w/2+(side===0?-3:3)*Math.min(46,(col-44)/7)*s,h-257*s],
   card:(level,i,row=0)=>{const n=levels[level].cols,dx=n===3?Math.min(68,(col-38)/n):Math.min(62,(col-16)/n);
    return [w/2+(i+.5-n/2)*dx*s,h-(193-52*row)*s]}};
 }

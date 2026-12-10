@@ -1,5 +1,5 @@
 'use strict';
-const {entry,play,K,prefs,fresh,last,assert}=require('./player.cjs');
+const {entry,play,K,prefs,fresh,last,inspect,levels,assert}=require('./player.cjs');
 
 const energy=(amount,penalized=false)=>({version:1,energy:amount,penalized});
 const settings={...prefs,reducedMotion:true};
@@ -68,6 +68,69 @@ function installAds(){
 
 const requests=p=>p.evaluate(()=>window.adRequests.map(r=>r.kind));
 const signalAd=(p,index,method)=>p.evaluate(([i,m])=>window.adRequests[i].callbacks[m](),[index,method]);
+
+async function bonusSeats(browser,w){
+ const index=10,level=levels[index];
+ await play(browser,'bonus-seats',w,{seed:{[K.game]:{...fresh(index),fast:false},[K.prefs]:settings},
+  init:p=>p.addInitScript(installAds)},async t=>{
+  const {p,g,tap,read,wait,until,reload,shot}=t;
+  await tap(g.play);
+  const initial=inspect(await read());
+  assert.equal(initial.bonusSeatMask,0);
+  await shot('both-locked');
+  await tap(g.bonusSeat(1));
+  assert.deepEqual(await requests(p),['rewarded']);
+  await signalAd(p,0,'adStarted');
+  await signalAd(p,0,'adError');
+  await wait(400);
+  assert.equal((await read()).bonusSeatMask,0);
+
+  await tap(g.bonusSeat(1));
+  assert.deepEqual(await requests(p),['rewarded','rewarded']);
+  await signalAd(p,0,'adFinished');
+  assert.equal((await read()).bonusSeatMask,0);
+  await signalAd(p,1,'adStarted');
+  await signalAd(p,1,'adFinished');
+  await until(s=>s.bonusSeatMask===2);
+  await signalAd(p,1,'adFinished');
+  await shot('right-only');
+  await tap(g.bonusSeat(1));
+  assert.equal((await until(s=>s.preferred===6)).bonusSeatMask,2);
+  assert.deepEqual(await requests(p),['rewarded','rewarded']);
+
+  const edge=new Set(level.ids.filter(id=>id<level.width||id>=level.cells.length-level.width||
+   id%level.width===0||id%level.width===level.width-1).map(id=>level.cells[id]));
+  const heads=Array.from({length:level.cols},(_,lane)=>initial.cards.find(c=>c.lane===lane));
+  const front=heads.find(c=>c&&edge.has(c.pigment));
+  assert.ok(front,`No exposed opening box for ${level.name}`);
+  await tap(g.card(index,front.lane));
+  const launched=inspect(await until(s=>s.trips.some(trip=>trip.seat===6&&!trip.queued)));
+  assert.equal(launched.bonusSeatMask,2);
+  await tap(g.pause);
+  const saved=inspect(await read());
+  assert.ok(saved.cards.some(c=>c.seat===6)||saved.trips.some(trip=>trip.seat===6));
+  await shot('right-in-use');
+  await reload();
+  assert.deepEqual(await read(),saved);
+  await tap(g.play);
+  await until(s=>s.delivered.length>saved.delivered.length);
+  await tap(g.bonusSeat(0));
+  assert.deepEqual(await requests(p),['rewarded']);
+  await signalAd(p,0,'adStarted');
+  await signalAd(p,0,'adFinished');
+  const both=inspect(await until(s=>s.bonusSeatMask===3));
+  await tap(g.bonusSeat(0));
+  assert.equal((await until(s=>s.preferred===5)).bonusSeatMask,3);
+  await shot('both-open');
+  await tap(g.tool(3));
+  await tap(g.restart(true));
+  const restarted=inspect(await until(s=>s.bonusSeatMask===0));
+  assert.deepEqual(restarted.cards,initial.cards);
+  assert.equal(restarted.delivered.length,0);
+  assert.equal(restarted.energyState.energy,both.energyState.energy);
+  await shot('reset-locked');
+ });
+}
 
 async function hintPersistence(browser){
  await play(browser,'hint-persistence',390,{seed:{
@@ -344,4 +407,4 @@ async function started(browser){
 entry(module,async b=>{
  for(const suite of [atomic,hint,hintPersistence,hintNoAd,speedBoost,speedAutoFinale,ads,regenDuringAd,midgame,started])await suite(b);
 });
-Object.assign(module.exports,{atomic,hint,hintPersistence,hintNoAd,speedBoost,speedAutoFinale,ads,regenDuringAd,midgame,started});
+Object.assign(module.exports,{atomic,hint,hintPersistence,hintNoAd,speedBoost,speedAutoFinale,ads,regenDuringAd,midgame,started,bonusSeats});

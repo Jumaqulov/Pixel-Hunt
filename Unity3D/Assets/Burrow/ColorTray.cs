@@ -6,11 +6,21 @@ namespace MosaicBurrow
     internal sealed class ColorTray
     {
         internal const int Columns=5, SlotCount=5, VisibleRows=4;
+        internal const int BonusSeatCount=2, MaxSlotCount=SlotCount+BonusSeatCount;
         internal readonly Slot[] Slots;
         private readonly bool frontOnly;
+        private readonly int baseSeatCount;
         private readonly List<Card>[] lanes=new List<Card>[Columns];
         internal int Preferred { get; private set; }=-1;
-        internal int FreeSlot => Array.IndexOf(Slots,null);
+        internal int BonusSeatMask { get; private set; }
+        internal int FreeSlot
+        {
+            get
+            {
+                for(int i=0;i<Slots.Length;i++)if(Slots[i]==null && IsSeatOpen(i))return i;
+                return -1;
+            }
+        }
         internal bool SupplyEmpty
         {
             get
@@ -33,13 +43,35 @@ namespace MosaicBurrow
             internal Slot(Card c,int lane) => (Pigment,Left,Lane,Order)=(c.Pigment,c.Size,lane,c.Order);
         }
         internal ColorTray() : this(LevelCatalog.All[^1]) {}
-        internal ColorTray(LevelInfo level)
+        internal ColorTray(LevelInfo level, int bonusSeatCount=0)
         {
+            if(bonusSeatCount<0 || bonusSeatCount>BonusSeatCount)
+                throw new ArgumentOutOfRangeException(nameof(bonusSeatCount));
             frontOnly=level.FrontOnly;
-            Slots=new Slot[level.Seats];
+            baseSeatCount=level.Seats;
+            Slots=new Slot[baseSeatCount+bonusSeatCount];
             for(int i=0;i<Columns;i++) lanes[i]=new List<Card>();
             foreach(var box in level.Deal)
                 lanes[box.Lane].Add(new Card(BerryPicture.Symbols.IndexOf(box.Symbol),box.Size,box.Order));
+        }
+        internal bool IsSeatOpen(int seat) => seat>=0 && seat<Slots.Length &&
+            (seat<baseSeatCount || (BonusSeatMask & (1<<(seat-baseSeatCount)))!=0);
+
+        internal bool IsBonusSeatLocked(int seat) => seat>=baseSeatCount && seat<Slots.Length && !IsSeatOpen(seat);
+
+        internal bool UnlockBonusSeat(int seat)
+        {
+            if(!IsBonusSeatLocked(seat))return false;
+            BonusSeatMask |= 1<<(seat-baseSeatCount);
+            return true;
+        }
+
+        // Campaign restoration applies the mask before loading the saved cards.
+        internal void RestoreBonusSeats(int mask)
+        {
+            int validMask=(1<<(Slots.Length-baseSeatCount))-1;
+            if((mask & ~validMask)!=0)throw new ArgumentException("Bonus seats");
+            BonusSeatMask=mask;
         }
         [Serializable]
         internal sealed class SavedCard
@@ -63,14 +95,14 @@ namespace MosaicBurrow
         }
         internal void Restore(LevelInfo level,SavedCard[] saved,int preferred)
         {
-            if(preferred < -1 || preferred>=Slots.Length)throw new ArgumentException("Seat");
+            if(preferred < -1 || (preferred>=0 && !IsSeatOpen(preferred)))throw new ArgumentException("Seat");
             foreach(var lane in lanes)lane.Clear();
             Array.Clear(Slots,0,Slots.Length);
             var budget=new Dictionary<int,int>();
             var colors=new Dictionary<int,int>();
             foreach(var box in level.Deal){budget.Add(box.Order,box.Size);colors.Add(box.Order,BerryPicture.Symbols.IndexOf(box.Symbol));}
             foreach(var item in saved){
-                if(item.lane<0 || item.lane>=level.Columns || item.seat < -1 || item.seat>=Slots.Length ||
+                if(item.lane<0 || item.lane>=level.Columns || item.seat < -1 || (item.seat>=0 && !IsSeatOpen(item.seat)) ||
                     !budget.TryGetValue(item.order,out int available) || item.pigment!=colors[item.order] ||
                     item.size<=0 || item.size>available)throw new ArgumentException("Card");
                 budget[item.order]-=item.size;
@@ -133,16 +165,17 @@ namespace MosaicBurrow
         {
             seat=-1;first=default;
             var card=Peek(column,depth);
-            if(card==null || !SelectableDepth(depth) || FreeSlot<0)return false;
+            int free=FreeSlot;
+            if(card==null || !SelectableDepth(depth) || free<0)return false;
             bool hasTarget=routes.TryReserve(card.Pigment,out first);
-            seat=Preferred>=0 && Slots[Preferred]==null ? Preferred : FreeSlot;
+            seat=Preferred>=0 && Slots[Preferred]==null ? Preferred : free;
             Preferred=-1; Slots[seat]=new Slot(card,column){Reserved=hasTarget?1:0};
             lanes[column].RemoveAt(depth);
             return true;
         }
         internal void TapSlot(int seat)
         {
-            if(Slots[seat]!=null)return;
+            if(!IsSeatOpen(seat) || Slots[seat]!=null)return;
             Preferred=Preferred==seat?-1:seat;
         }
         internal void Depart(int seat,bool reserved=false)

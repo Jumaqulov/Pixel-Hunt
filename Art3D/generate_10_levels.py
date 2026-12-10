@@ -1,13 +1,15 @@
-"""Generate BerryPicture.cs, BerryDeck.cs, and LevelCatalog.cs from Art3D/levels_10_data.json."""
+"""Generate BerryPicture.cs, BerryDeck.cs, and LevelCatalog.cs from the level data."""
 from __future__ import annotations
 
 import json
 import random
-from collections import deque
+from collections import Counter, deque
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_PATH = ROOT / "Art3D" / "levels_10_data.json"
+LATER_DATA_PATH = ROOT / "Art3D" / "levels_11_20_data.json"
+LATER_DEALS_PATH = ROOT / "Art3D" / "levels_11_20_deals.json"
 BURROW = ROOT / "Unity3D" / "Assets" / "Burrow"
 
 PALETTE = [
@@ -265,14 +267,37 @@ def q(s: str) -> str:
     return f'"{s}"'
 
 
-def main() -> None:
-    data = json.loads(DATA_PATH.read_text(encoding="utf-8"))
-    levels = data["levels"]
-    assert len(levels) == 10, f"Expected 10 levels, got {len(levels)}"
+def build_later_deck(level: dict, authored: dict) -> list[tuple[int, str, int, int]]:
+    lanes = authored["lanes"]
+    assert len(lanes) == 5 and all(lanes), f"Level {level['id']} must have five nonempty lanes"
+    deal = [(lane, symbol, size, order) for lane, cards in enumerate(lanes) for symbol, size, order in cards]
+    assert all(1 <= size <= 39 for _, _, size, _ in deal), f"Invalid card size in level {level['id']}"
+    assert sorted(order for _, _, _, order in deal) == list(range(len(deal))), f"Invalid card IDs in level {level['id']}"
+    inventory = Counter()
+    for _, symbol, size, _ in deal:
+        inventory[symbol] += size
+    pixels = Counter(ch for row in level["rows"] for ch in row if ch != ".")
+    assert inventory == pixels, f"Inventory mismatch in level {level['id']}"
+    assert all(
+        [card[2] for card in lane] == sorted(card[2] for card in lane)
+        for lane in lanes
+    ), f"Replay card is behind a later move in level {level['id']}"
+    return deal
 
-    # Verify all row symbols exist in PALETTE
+
+def main() -> None:
+    original_levels = json.loads(DATA_PATH.read_text(encoding="utf-8"))["levels"]
+    later_levels = json.loads(LATER_DATA_PATH.read_text(encoding="utf-8"))["levels"]
+    later_deals = json.loads(LATER_DEALS_PATH.read_text(encoding="utf-8"))["levels"]
+    levels = original_levels + later_levels
+    assert [level["id"] for level in levels] == list(range(1, 21))
+    assert [deal["id"] for deal in later_deals] == list(range(11, 21))
+    authored = {deal["id"]: deal for deal in later_deals}
+
+    # Verify each board is rectangular and uses the game palette.
     for lvl in levels:
         for row in lvl["rows"]:
+            assert len(row) == len(lvl["rows"][0]), f"Uneven row in level {lvl['id']}"
             for ch in row:
                 assert ch == "." or ch in VALID_SYMBOLS, f"Unknown symbol {ch!r} in level {lvl['id']}"
 
@@ -298,7 +323,12 @@ def main() -> None:
     cat_entries = []
 
     for lvl in levels:
-        seats, columns, deal = build_deck(lvl)
+        later_deal = authored.get(lvl["id"])
+        if later_deal is None:
+            seats, columns, deal = build_deck(lvl)
+        else:
+            seats = columns = 5
+            deal = build_later_deck(lvl, later_deal)
         idx_tag = f"{lvl['id']:02d}"
         rows = lvl["rows"]
         active = sum(1 for row in rows for ch in row if ch != ".")
@@ -315,6 +345,15 @@ def main() -> None:
             comma = "," if c_i < len(deal) - 1 else ""
             deck_lines.append(f"            ({lane}, '{sym}', {size}, {ord_i}){comma}")
         deck_lines.append("        };")
+
+        if later_deal is not None:
+            # New card IDs record the winning order. Replay still exercises lane-front selection.
+            win = [lane for lane, _, _, _ in sorted(deal, key=lambda card: card[3])]
+            deck_lines.append(f"        internal static readonly int[] Win{idx_tag} =")
+            deck_lines.append("        {")
+            for start in range(0, len(win), 20):
+                deck_lines.append("            " + ", ".join(map(str, win[start : start + 20])) + ",")
+            deck_lines.append("        };")
 
         cat_entries.append(
             f'            new LevelInfo("{lvl["name"]}", BerryDeck.Rows{idx_tag}, {seats}, {columns}, BerryDeck.Deal{idx_tag}),'

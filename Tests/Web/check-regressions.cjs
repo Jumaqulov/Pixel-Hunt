@@ -25,11 +25,14 @@ function cases(){
  add('speed-boost','energy',[],'speedBoost');
  add('speed-auto-finale','energy',[],'speedAutoFinale');
  add('energy-regen-during-ad','energy',[],'regenDuringAd');
+ for(const w of [320,390,907])add('bonus-slots'+w,'energy',[w],'bonusSeats');
  for(const mode of require('./check-sdk.cjs').modes)add('sdk-'+mode,'sdk',[mode]);
  for(const w of [320,390,907])for(const name of ['menus','buttons'])add(name+w,name,[w]);
  add('languages','languages');
  for(const w of [390,907]){add('rules'+w,'rules',[w]);add('sheen'+w,'postcard-sheen',[w])}
  add('campaign','campaign',[3],'full');add('endings','campaign',[3],'endings');
+ add('album-expansion','campaign',[],'albumExpansion');add('campaign-finale','campaign',[],'campaignFinale');
+ add('expansion-five-slot-clear','campaign',[],'expansionClear');
  add('tropical-trap','campaign',[false],'tropical');add('tropical-win','campaign',[true],'tropical');
  add('energy-started','energy',[],'started');
  return list;

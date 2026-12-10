@@ -140,13 +140,20 @@ namespace MosaicBurrow
                     var card=Tray.PeekAll(c,d);
                     snapshot.Add(new ColorTray.SavedCard(c,card.Pigment,card.Size,card.Order,-1));
                 }
+            int openSeats=0;
             for(int i=0;i<Tray.Slots.Length;i++){
+                if(!Tray.IsSeatOpen(i))continue;
                 var s=Tray.Slots[i];
                 // The future board already excludes queued targets. Live workers have used their stock.
                 if(s!=null && s.Left>s.Reserved)
-                    snapshot.Add(new ColorTray.SavedCard(s.Lane,s.Pigment,s.Left-s.Reserved,s.Order,i));
+                    snapshot.Add(new ColorTray.SavedCard(s.Lane,s.Pigment,s.Left-s.Reserved,s.Order,openSeats));
+                openSeats++;
             }
-            int solvedLane=PuzzleSolver.ChooseHintLane(Level,futureBoard,snapshot.ToArray(),navigation);
+            var level=Level;
+            if(openSeats!=level.Seats)
+                level=new LevelInfo(level.Name,level.Rows,openSeats,level.Columns,level.Deal,level.FrontOnly);
+            int solvedLane=PuzzleSolver.ChooseHintLane(level,futureBoard,snapshot.ToArray(),navigation,
+                tryOrderedContinuation:SupportsBonusSeats);
             if(solvedLane>=0 && Usable(solvedLane,0)){
                 ApplyHint(solvedLane,0);
                 return true;

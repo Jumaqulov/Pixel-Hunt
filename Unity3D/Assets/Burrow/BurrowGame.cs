@@ -7,6 +7,7 @@ namespace MosaicBurrow
     {
         internal int LevelIndex { get; private set; }
         internal LevelInfo Level => LevelCatalog.All[LevelIndex];
+        private bool SupportsBonusSeats => LevelIndex >= OriginalAlbumSize;
         private int Width => Level.Rows[0].Length;
         private int Height => Level.Rows.Length;
         private float Cell => Mathf.Min(8.46f/Width,10.34f/Height);
@@ -30,8 +31,8 @@ namespace MosaicBurrow
         internal readonly int[] ToSeat=new int[ColorTray.Columns];
         internal readonly ColorTray.Card[] MovedCard=new ColorTray.Card[ColorTray.Columns];
         internal readonly int[] FromDepth=new int[ColorTray.Columns];
-        internal readonly float[] SeatPlacedAt=new float[ColorTray.SlotCount];
-        internal readonly int[] SeatFromLane=new int[ColorTray.SlotCount];
+        internal readonly float[] SeatPlacedAt=new float[ColorTray.MaxSlotCount];
+        internal readonly int[] SeatFromLane=new int[ColorTray.MaxSlotCount];
         private MeshFilter arenaPlateFilter, arenaUndercutFilter, arenaBezelFilter;
         private Mesh arenaPlateMesh, arenaUndercutMesh, arenaBezelMesh;
         private Transform burrowNest, dockRoot;
@@ -42,16 +43,16 @@ namespace MosaicBurrow
         private readonly Texture2D[] crateTextures = new Texture2D[BerryPicture.Hex.Length];
         private Transform dockOuterQuad, dockRimQuad, dockBevelQuad, dockBodyQuad;
         private Material dockOuterMat, dockRimMat, dockBevelMat, dockBodyMat;
-        private readonly Transform[] slotRimQuads = new Transform[ColorTray.SlotCount];
-        private readonly Transform[] slotWellQuads = new Transform[ColorTray.SlotCount];
-        private readonly Transform[] slotGlowQuads = new Transform[ColorTray.SlotCount];
-        private readonly Transform[] slotTunnelQuads = new Transform[ColorTray.SlotCount];
-        private readonly Transform[] slotCrateQuads = new Transform[ColorTray.SlotCount];
-        private readonly Material[] slotRimMats = new Material[ColorTray.SlotCount];
-        private readonly Material[] slotWellMats = new Material[ColorTray.SlotCount];
-        private readonly Material[] slotGlowMats = new Material[ColorTray.SlotCount];
-        private readonly Material[] slotTunnelMats = new Material[ColorTray.SlotCount];
-        private readonly Material[] slotCrateMats = new Material[ColorTray.SlotCount];
+        private readonly Transform[] slotRimQuads = new Transform[ColorTray.MaxSlotCount];
+        private readonly Transform[] slotWellQuads = new Transform[ColorTray.MaxSlotCount];
+        private readonly Transform[] slotGlowQuads = new Transform[ColorTray.MaxSlotCount];
+        private readonly Transform[] slotTunnelQuads = new Transform[ColorTray.MaxSlotCount];
+        private readonly Transform[] slotCrateQuads = new Transform[ColorTray.MaxSlotCount];
+        private readonly Material[] slotRimMats = new Material[ColorTray.MaxSlotCount];
+        private readonly Material[] slotWellMats = new Material[ColorTray.MaxSlotCount];
+        private readonly Material[] slotGlowMats = new Material[ColorTray.MaxSlotCount];
+        private readonly Material[] slotTunnelMats = new Material[ColorTray.MaxSlotCount];
+        private readonly Material[] slotCrateMats = new Material[ColorTray.MaxSlotCount];
 
         private static Color HexCol(string s) { ColorUtility.TryParseHtmlString(s, out var c); return c; }
 
@@ -92,7 +93,7 @@ namespace MosaicBurrow
             (dockRimQuad, dockRimMat) = MakeQuad("Dock rim", HexCol("#5E86BC"));
             (dockBevelQuad, dockBevelMat) = MakeQuad("Dock bevel", HexCol("#173059"));
             (dockBodyQuad, dockBodyMat) = MakeQuad("Dock body", HexCol("#24487C"));
-            for (int i = 0; i < ColorTray.SlotCount; i++)
+            for (int i = 0; i < ColorTray.MaxSlotCount; i++)
             {
                 (slotRimQuads[i], slotRimMats[i]) = MakeQuad("Slot rim " + i, HexCol("#36598E"));
                 (slotWellQuads[i], slotWellMats[i]) = MakeQuad("Slot well " + i, HexCol("#142747"));
@@ -107,17 +108,16 @@ namespace MosaicBurrow
 
         private void LayoutDock3D()
         {
-            if (dockRoot == null || Level == null || Layout.Width <= 0f) return;
-            int seats = Level.Seats;
-            Rect first = Layout.Seat(0, seats), last = Layout.Seat(seats - 1, seats);
-            Rect rail = Rect.MinMaxRect(first.x - 6f, first.y - 5f, last.xMax + 6f, last.yMax + 5f);
+            if (dockRoot == null || Tray == null || Layout.Width <= 0f) return;
+            Rect row = Layout.SeatRow;
+            Rect rail = new(row.x - 6f, row.y - 5f, row.width + 12f, row.height + 10f);
             PositionHudQuad(dockOuterQuad, dockOuterMat, new(rail.x - 1f, rail.y - .5f, rail.width + 2f, rail.height + 2f), 0.222f, 14.5f);
             PositionHudQuad(dockRimQuad, dockRimMat, rail, 0.225f, 14f);
             PositionHudQuad(dockBevelQuad, dockBevelMat, new(rail.x + 1.5f, rail.y + 2.5f, rail.width - 3f, rail.height - 2.5f), 0.228f, 12.5f);
             PositionHudQuad(dockBodyQuad, dockBodyMat, new(rail.x + 1.8f, rail.y + 2f, rail.width - 3.6f, rail.height - 4f), 0.231f, 12f);
-            for (int i = 0; i < seats; i++)
+            for (int i = 0; i < Tray.Slots.Length; i++)
             {
-                Rect hit = Layout.Seat(i, seats);
+                Rect hit = Layout.Seat(i);
                 Rect r = new(hit.x + 2.5f, hit.y + 2.5f, hit.width - 5f, hit.height - 5f);
                 Rect crateR = new(r.x + 1f, r.y + 1f, r.width - 2f, r.height - 2f);
                 PositionHudQuad(slotRimQuads[i], slotRimMats[i], r, 0.234f, 10f);
@@ -134,24 +134,31 @@ namespace MosaicBurrow
             bool show = initialized && !HomeOpen;
             if (dockRoot.gameObject.activeSelf != show) dockRoot.gameObject.SetActive(show);
             if (!show) return;
-            int occupied = 0, waiting = 0;
+            int openSeats = 0, occupied = 0, waiting = 0;
             for (int i = 0; i < Tray.Slots.Length; i++)
             {
+                if (!Tray.IsSeatOpen(i)) continue;
+                openSeats++;
                 var slot = Tray.Slots[i];
                 if (slot == null) continue;
                 occupied++;
                 if (!ColorTray.IsWorking(slot, navigation)) waiting++;
             }
-            bool critical = !GameplayModalOpen && Tray.Slots.Length > 1 && occupied == Tray.Slots.Length - 1 && waiting > 0;
+            bool critical = !GameplayModalOpen && openSeats > 1 && occupied == openSeats - 1 && waiting > 0;
             float warn = critical ? (ReducedMotion ? 0.72f : 0.40f + 0.60f * (0.5f + 0.5f * Mathf.Sin(HudTime * 6.0f))) : 0f;
             Color rimIdle = HexCol("#5E86BC"), wellRimIdle = HexCol("#36598E"), danger = HexCol("#FF5A4E");
             dockRimMat.color = critical ? Color.Lerp(rimIdle, danger, warn) : rimIdle;
 
             Color aqua = HexCol("#3BE6FF"), gold = HexCol("#FFC92E");
-            for (int i = 0; i < Tray.Slots.Length; i++)
+            for (int i = 0; i < ColorTray.MaxSlotCount; i++)
             {
-                var slot = Tray.Slots[i];
-                slotRimMats[i].color = (critical && slot == null) ? Color.Lerp(wellRimIdle, danger, warn) : wellRimIdle;
+                bool open = Tray.IsSeatOpen(i);
+                slotRimQuads[i].gameObject.SetActive(open);
+                slotWellQuads[i].gameObject.SetActive(open);
+                var slot = open ? Tray.Slots[i] : null;
+                Color rim = i >= Level.Seats ? gold : wellRimIdle;
+                if (Tray.Preferred == i) rim = aqua;
+                slotRimMats[i].color = (critical && slot == null) ? Color.Lerp(rim, danger, warn) : rim;
                 bool active = slot != null && SeatSettled(i);
                 slotGlowQuads[i].gameObject.SetActive(active);
                 slotTunnelQuads[i].gameObject.SetActive(active);
@@ -165,6 +172,7 @@ namespace MosaicBurrow
         private float SlotColumnFloat(int slot)
         {
             int seats = Level != null ? Level.Seats : ColorTray.SlotCount;
+            if (slot >= seats) slot = slot == seats ? 0 : seats - 1;
             float u = seats > 1 ? (float)slot / (seats - 1) : 0.5f;
             return Mathf.Lerp(0.5f, Width - 1.5f, u);
         }
@@ -367,7 +375,7 @@ namespace MosaicBurrow
         {
             viewportWidth = Screen.width;
             viewportHeight = Screen.height;
-            Layout = new BurrowLayout(viewportWidth, viewportHeight, Level);
+            Layout = new BurrowLayout(viewportWidth, viewportHeight, Level, Tray.Slots.Length - Level.Seats);
             ground.localPosition = Vector3.zero;
             if (burrowNest != null) burrowNest.localPosition = new Vector3(0f, 0.015f, NestZ);
             Rect stage = Layout.Stage;
@@ -415,10 +423,11 @@ namespace MosaicBurrow
                 LevelIndex=index;CreateTray(art);initialized=true;
             }
             else foreach(var batch in batches)batch?.Reset();
-            Tray=new ColorTray(Level);
+            Tray=new ColorTray(Level,bonusSeatCount:SupportsBonusSeats?ColorTray.BonusSeatCount:0);
             for(int i=0;i<ColorTray.Columns;i++){RaisedAt[i]=-100;ToSeat[i]=-1;MovedCard[i]=null;}
-            for(int i=0;i<ColorTray.SlotCount;i++){SeatPlacedAt[i]=-100;SeatFromLane[i]=-1;}
+            for(int i=0;i<SeatPlacedAt.Length;i++){SeatPlacedAt[i]=-100;SeatFromLane[i]=-1;}
             HintLane=-1;messageUntil=0;slotHintUntil=0;tutorialDone=false;hintUsed=false;
+            bonusSeatAdErrorUntil=-10f;
             Fast=false;autoFast=false;
             dirty=false;saveImmediate=false;deliveriesSinceSave=0;savedProgress=0;savedCarrying=false;
             Progress=0;waveTime=0;nextDispatch=0;turn=0;
@@ -452,7 +461,13 @@ namespace MosaicBurrow
         }
         internal void TapWorkSlot(int index)
         {
-            if(Tray.Slots[index]!=null)return;
+            if(OverlayOpen || NoMoves)return;
+            if(Tray.IsBonusSeatLocked(index))
+            {
+                RequestBonusSeatAd(index);
+                return;
+            }
+            if(!Tray.IsSeatOpen(index) || Tray.Slots[index]!=null)return;
             Tray.TapSlot(index);
             Save();
         }
@@ -491,7 +506,7 @@ namespace MosaicBurrow
             Vector3 p0, p1, p2, p2b, p3;
             if (Layout.Width > 0f && gladeCamera != null)
             {
-                Rect seat = Layout.Seat(slot, Level.Seats);
+                Rect seat = Layout.Seat(slot);
                 Rect crateRect = new(seat.x + 3.5f, seat.y + 3.5f, seat.width - 7f, seat.height - 7f);
                 p0 = HudPointToWorld(crateRect.center.x, crateRect.y + crateRect.height * 0.27f, 0.260f);
                 p1 = HudPointToWorld(crateRect.center.x, crateRect.y + crateRect.height * 0.15f, 0.440f);
