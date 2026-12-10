@@ -1,17 +1,17 @@
-# PixelHunt 2.6.0
+# PixelHunt 2.7.0
 
-2.6.0 versiyada WebGL/mobil unumdorligi hamda **To‘lqin hissi (Wave Surge)** UX yangilandi: `Save()` chastotasi (`2.5 s`, ~20 yetkazish, quti qo‘yilishi, kutuvchi quti uyg‘onishi va pauza/fokus) bilan cheklandi; `BurrowHints` piksel yoritishi har kadrdagi 1024-hujayra siklidan `MosaicRoutes.Revision` bo‘yicha keshlangan 2 ta `Texture2D` maskaga (`2` draw call) o‘tkazildi; `MosaicRoutes.pathScratch` va `BurrowGame` `outPtsScratch`/`inPtsScratch` buferlari hamda `BurrowHud`/`MenuUI` satr/offsetlari qayta ishlatildi; `Route.Sample` binar qidiruvga va WebGL/mobil kamera `allowMSAA = false` ga o‘tkazildi; kutuvchi slot yo‘li ochilganda yalpiz (`#52FFB8`) chaqnash + tovush signali va uya yonida `+N` to‘lqin nishoni qo‘shildi. Barcha 10 ta darajada piksel mozaikalari (`Rows01..Rows10`) va quti tarkibi (`Order`, `Symbol`, `Size`) 100% saqlangan.
+2.7.0 versiyada **3 Yulduz (★★★) ustalik tizimi** hamda **5 ta ko‘zga qulay daraja muhiti (mood)** qo‘shildi: har bir daraja uchun `1..3` yulduz (`1★` — tugatish, `+1★` — energiya yo‘qotmasdan yutish, `+1★` — yordamsiz yutish) `StarLedger` (`EnergyWallet.cs`) va `pixelhunt.progress.v3` (`stars`, `failedMask`, `hintUsed`) orqali saqlanadi; Unicode glif muammolarisiz protsedural `64×64` SDF `starGold`/`starEmpty` teksturalari bilan G‘alaba otkritkasi, Detal ko‘rinishi va Albom kartalari hamda yuqori o‘ng `TotalStars/30` hisoblagichi bezaldi; shuningdek `GladeArt.ApplyMood` va `BurrowSound` orqali daraja juftliklari uchun 5 ta sokin yorug‘lik/ohang muhiti qo‘shildi. Barcha 10 ta darajada piksel mozaikalari (`Rows01..Rows10`) va quti tarkibi (`Order`, `Symbol`, `Size`) 100% saqlangan.
 
-[Bosh sahifa](../README.md) · [O‘yin arxivi](PixelHunt-Web.zip) · [Manifest](PixelHunt-manifest.json) · [2.5.1 QA arxivi](PixelHunt-2.5.1-QA.md)
+[Bosh sahifa](../README.md) · [O‘yin arxivi](PixelHunt-Web.zip) · [Manifest](PixelHunt-manifest.json) · [2.6.0 QA arxivi](PixelHunt-2.6.0-QA.md)
 
-## Keng qamrovli tekshiruvlar (2.6.0)
+## Keng qamrovli tekshiruvlar (2.7.0)
 
 | Tekshiruv | Natija | Qamrov va dalillar |
 | :--- | :--- | :--- |
-| **Saqlash (Save) chastotasini optimallashtirish** | **O‘tdi** | `BurrowCampaign.cs`, `BurrowGame.cs`, `BurrowAnts.cs`: `Snapshot` sxemasi o‘zgarmadi (`version: 3`); `Save()` faqat `saveImmediate`, bo‘sh ishchi navbat, `deliveriesSinceSave >= 20` yoki `2.5 s` oraliqda ishlaydi |
-| **Keshlangan Hint maskasi va GC/MSAA tozalovi** | **O‘tdi** | `MosaicRoutes.Revision` + `pathScratch`; `BurrowHints.RebuildHighlightStamps` (`2` draw call); `GladeArt`/`BurrowGame` WebGL `allowMSAA = false`; `Route.Sample` binar qidiruv; `BurrowHud` keshi & `OnGUI` yon ta’sirini tozalash |
-| **To‘lqin hissi (`Wave Surge`) & `SyncPause`** | **O‘tdi** | `BurrowAnts.ActiveWaveCount` (`>= 4`), `BurrowHud` uya yonidagi `+N` nishoni, `SyncDock3D` yalpiz (`#52FFB8`) chaqnashi, `BurrowSound.SoundWaveUnlock`, `BurrowRestart.SyncPause` |
-| **Qoida, solver va moslik testlari** | **100% O‘tdi** | `Tools/test_rules.ps1` (`MosaicRoutes.Revision`, non-aliasing `Delivery.Path`, `ChooseHintLane` 10/10), `V3_DEALS_OK` (`1..9`), `check-browser-config.cjs` (`PASS`) |
+| **`StarLedger` va `pixelhunt.progress.v3` saqlovi** | **O‘tdi** | `EnergyWallet.StarLedger`, `BurrowCampaign.cs` (`BoardUntouched` replay himoyasi, `Restore` -> `LastEarnedStars`), `BurrowEnergy.cs`, `BurrowHints.cs` (`hintUsed`), `BurrowAnts.cs` |
+| **Protsedural yulduz UI & 3 tilli matnlar** | **O‘tdi** | `PostcardUI.cs` (`MakeStarTexture`, `TotalStars/30` pill, `LargeCard` pastki qatori `y=459`, `Album` kartasi nishoni), `Words.cs` (`StarNote` `uz`/`en`/`ru`, nol Unicode `★`) |
+| **5 ta daraja muhiti (mood) & tovush bo‘yog‘i** | **O‘tdi** | `GladeArt.ApplyMood` (Orchard Dusk, Cobalt Glade, Jade Mist, Amber Twilight, Starlight Lagoon), `BurrowSound` (`ThemeSfx`, `ThemeFinale`) |
+| **Qoida, solver va moslik testlari** | **100% O‘tdi** | `Tools/test_rules.ps1` (`VerifyStarLedger` + `MosaicRoutes.Revision` + `ChooseHintLane` 10/10), `V3_DEALS_OK` (`1..9`), `check-browser-config.cjs` (`PASS`) |
 | **WebGL build & paketlash (`BurrowBuild.Web` + `--check`)** | **O‘tdi** | Unity `6000.3.10f1` (`UNITY_EXIT=0`), `package_pixelhunt.py --check --url http://127.0.0.1:8523` (`CHECK_EXIT=0`): **209** manba va **7** WebGL fayli mos |
 
 ## 10 ta daraja bo‘yicha boshqotirma va Hint natijalari (`Verify.cs`)
@@ -31,4 +31,4 @@
 
 ## Paket va manifest
 
-`productVersion: "2.6.0"`, `AndroidBundleVersionCode: 17`. Lokal qayta yig‘ilgan WebGL 2.6.0 paketi hajmi **8 042 528 bayt**, SHA-256 `008f2c5350cc0cb3d171742d5e4899dd8d870b99d2a44e3c995c8096c6c02953`. `package_pixelhunt.py --check --url http://127.0.0.1:8523` orqali **209** manba fayli va **7** WebGL fayli tekshirildi — lokal HTTP, diskdagi eksport va ZIP tarkibi mos. [2.5.1 QA arxivi](PixelHunt-2.5.1-QA.md)
+`productVersion: "2.7.0"`, `AndroidBundleVersionCode: 18`. Lokal qayta yig‘ilgan WebGL 2.7.0 paketi hajmi **8 037 704 bayt**, SHA-256 `df00baed5602d69c4756f53455d19daa5049d1a688f9b201ffcc33fb7d6a3caa`. `package_pixelhunt.py --check --url http://127.0.0.1:8523` orqali **209** manba fayli va **7** WebGL fayli tekshirildi — lokal HTTP, diskdagi eksport va ZIP tarkibi mos. [2.6.0 QA arxivi](PixelHunt-2.6.0-QA.md)
