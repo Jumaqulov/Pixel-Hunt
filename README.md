@@ -1,8 +1,19 @@
-# PixelHunt 2.9.6
+# PixelHunt 2.10.0
 
 Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yo‘l ochib, o‘nta mozaika otkritkasini yig‘ing.
 
 [O‘ynash](http://127.0.0.1:8523/) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
+
+## 2.10.0
+
+- **Yordam** va **2× tezlik** nishonlari qolgan miqdorni ko‘rsatadi. `+` bosilganda mukofotli reklama ochiladi. Muvaffaqiyatli reklama keyin ishlatish uchun bittadan yordam yoki tezlik zaryadi beradi.
+- Kampaniya bitta `2×` tezlik zaryadi bilan boshlanadi. Ishlatilganda tezlik raund oxirigacha saqlanadi. Keyingi raund `1×` dan boshlanadi va zaxiradagi zaryad o‘tadi. Oxirgi qutidan keyingi `AUTO` tezlik zaryad sarflamaydi.
+
+## 2.9.7
+
+- Oq piksellarni tashiydigan chumolilarning boshi va tanasi oq rangda ko‘rinadi.
+- Chumoli qutidan chiqqanda uning soni bittaga kamayadi. Oxirgi chumoli chiqishi bilan uyacha bo‘shaydi va keyingi tanlangan quti shu joyga qo‘yilishi mumkin.
+- Chumolilar `1×` va `2×` rejimlarida 12 foiz tezroq yuradi.
 
 ## 2.9.6
 
