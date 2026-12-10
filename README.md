@@ -1,8 +1,13 @@
-# PixelHunt 2.9.5
+# PixelHunt 2.9.6
 
 Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yo‘l ochib, o‘nta mozaika otkritkasini yig‘ing.
 
 [O‘ynash](http://127.0.0.1:8523/) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
+
+## 2.9.6
+
+- Daraja qayta ochilganda **Yordam** qoldig‘i, jumladan 0 ta qolgan holat ham saqlanadi. Qoldiq yozilmagan eski saqlovlar darajaning standart miqdoridan davom etadi.
+- Mukofotli reklama paytida energiya avtomatik tiklansa, reklama tugagach **+2 ⚡** joriy balansga qo‘shiladi. Balansning yuqori chegarasi **5 ⚡**.
 
 ## 2.9.5
 

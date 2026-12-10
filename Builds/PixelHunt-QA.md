@@ -1,41 +1,36 @@
-# PixelHunt 2.9.5 QA & Build Manifest
+# PixelHunt 2.9.6 QA & Build Manifest
 
-- **productVersion**: `"2.9.5"`
-- **AndroidBundleVersionCode**: `25`
-- **Build Target**: `WebGL` (`MosaicBurrow.Editor.BurrowBuild.Web`)
-- **Archive**: `Builds/PixelHunt-Web.zip` (`8069487` bytes)
-- **Archive SHA-256**: `17db2a40c7d0c0d526b11662bbc206706bd73b08fe2a0c0c5177d9cfd7fcc992`
-- **Source Inventory**: `211` Unity source files, `7` WebGL build files
+- `productVersion: "2.9.6"`
+- `AndroidBundleVersionCode: 26`
+- **Build Target** — WebGL (`MosaicBurrow.Editor.BurrowBuild.Web`)
+- **Archive** — `Builds/PixelHunt-Web.zip` (`8069753` bayt)
+- **Archive SHA-256** — `4d54524de295f8418c1522abab9527c4170edbdf805d07d904647940e3969609`
+- **Source Inventory** — `211` ta Unity manba fayli va `7` ta WebGL fayli
 
-## 2.9.5 Change Summary
+## 2.9.6 Change Summary
 
-- **Barcha ekran o‘lchamlarida modallarni vertikal markazlash (`BurrowHud.cs`, `MenuUI.cs`, `PostcardUI.cs`, `Tests/Web/player.cjs`)**:
-  - «No moves left» (`Retry`) va «Restart?» (`RestartDialog`) modallari `l.Stage.center.y` o‘rniga butun ekran markazi `l.Height * 0.5f` bo‘yicha (yuqori lenta uchi va kabinet pasti simmetrik joylashgan holda) markazlashtirildi.
-  - `MenuUI.Panel` (Pauza, Energiya, Sozlamalar), `DrawAdOverlay` va `PostcardUI` (`Complete`, `Album`, `Detail`) kabinet hamda lenta koordinatalari `y = 250` (`360×500`) va `y = 340` (`360×680`) o‘qlari atrofida to‘liq vertikal simmetriyaga keltirildi.
-- **Oldingi jamlanma yangilanishlar (`2.8.0` – `2.9.4`)**:
-  - `2.9.4`: `ModalBlur.shader` 4 bosqichli Gaussian blur + yarim shaffof quyuq ko‘k parda + qirollik kabineti modallari.
-  - `2.9.3`: Oltin hoshiyali 3D stadium-kapsula tugmalar (`EnamelKey.shader`, `EnamelKey.cs`).
-  - `2.9.2`: `PostcardUI.MakePicture` Albom/Detal/G‘alaba otkritkalarida `18×18` 3D emalli piksellar (`FilterMode.Trilinear`).
-  - `2.9.1`: `TrayArt/star.png` (`256×128`) bo‘rtma 3D oltin yulduz va uyalari.
-  - `2.9.0`: Pastki ta’minot bo‘shaganda avtomatik `2×` (`AUTO`) yakuniy tezlik.
-  - `2.8.0`: Har 10 daqiqada `+1 ⚡` avtomatik energiya tiklanishi va `+N` nishonini olib tashlash.
+- Yordam ishlatilganda yoki reklama orqali to‘ldirilganda qoldiq darhol saqlanadi. Daraja davom ettirilganda `0` ham tiklanadi. `hintsLeft` maydoni yo‘q eski v3 saqlovi standart 3 ta yordam bilan ochiladi.
+- Muvaffaqiyatli reklama joriy energiyaga `+2` qo‘shadi. Reklama davomida taymerdan olingan energiya va keyingi tiklanishgacha o‘tgan vaqt saqlanadi. Balans `5/5` bilan chegaralanadi.
 
-## Verification Log (`2.9.5`)
+## Verification Log (`2.9.6`)
 
-1. `Tools/test_rules.ps1`: **PASS** — 10/10 levels validated (`ChooseHintLane` full-clear verified across L01–L10, `16` pigments).
-2. `Tests/Web/check-browser-config.cjs`: **PASS** — `chrome` & `msedge` Playwright defaults, profile restrictions, log gate, and entry point scan PASS.
-3. `Tests/Web/player.cjs` (`validatePreviousDeals()`): **PASS** (`V3_DEALS_OK`).
-4. `MosaicBurrow.Editor.BurrowBuild.Web`: **PASS** (`UNITY_EXIT=0`, 1m27s).
-5. `Tools/package_pixelhunt.py`: **PASS** (`8069487` bytes, `211` source + `7` WebGL files).
+1. `Tools/test_rules.ps1` **PASS** — 10/10 daraja. Mukofot va taymerning bir vaqtdagi ishlashi, energiya chegarasi va tiklanish vaqti ham tekshirildi.
+2. `Tests/Web/check-browser-config.cjs` **PASS** — Chrome va Edge parametrlari hamda vaqtinchalik profillar tekshirildi.
+3. 2.9.5 WebGL’da `hint-persistence` yo‘qolgan yordam qoldig‘ini, `energy-regen-during-ad` esa taymer +1 bergach reklama mukofoti qo‘shilmaganini qayta ko‘rsatdi.
+4. Unity `6000.3.10f1` orqali `MosaicBurrow.Editor.BurrowBuild.Web` **PASS** (`exit 0`).
+5. `Tools/package_pixelhunt.py --check --url http://127.0.0.1:8523/` **PASS** — lokal server, eksport fayllari, ZIP va manifest o‘zaro mos.
+6. `node Tests/Web/check-regressions.cjs` **PASS** — Chrome `158.0.8127.108` da tanlangan 18/18 ssenariy. Eski va buzilgan saqlovlar, SDK javoblari, bepul qayta urinish va Berry Kitty ochilishi ham tekshirildi.
+   - `hint-persistence` — qoldiq `3 → 2 → 1 → 0` bo‘yicha kamaydi va har safar sahifa qayta yuklanganda tiklandi. Reklamadan qolgan yordam ham saqlandi.
+   - `energy-regen-during-ad` — sinov reklamasi paytida balans `0 → 1 → 3` bo‘ldi. Taymerning boshlanish vaqti saqlandi va takroriy reklama javobida balans `3/5` bo‘lib qoldi.
 
 ## WebGL File Hashes (`Builds/PixelHunt-manifest.json`)
 
 | File | SHA-256 |
 |---|---|
-| `Build/PixelHunt-Web.data.gz` | `5b23219946df1b5a11253de9f249c8815dc342161a4c1d3c19ffc95ec752eed2` |
-| `Build/PixelHunt-Web.framework.js.gz` | `b624f7907bc75e4852845a7a90dcf8f95a8d0c62cec59c80b3a966d49e293278` |
-| `Build/PixelHunt-Web.loader.js` | `0a68e23e9cdccf9263b587be9d9c1b1e4ae1dc6566add3e7ffc14a1e8a6c9220` |
-| `Build/PixelHunt-Web.wasm.gz` | `71fe493c0dc1ca5e807e9f2fb5ce95c4b98308073908ca172ad5f99577bf731c` |
-| `index.html` | `48ffc53ac8edc2208ed79d2ced4ae77f5a84b98b338f98992bdc68d0cbfdfa8e` |
+| `Build/PixelHunt-Web.data.gz` | `94aa709c39c558cf39a76dce3a7c29d55db5b4bae621e9d3686d60cfb46ad487` |
+| `Build/PixelHunt-Web.framework.js.gz` | `61c45ba3c015451568eae9af6087a1e96503ed158012ca3e07a925bc767c5525` |
+| `Build/PixelHunt-Web.loader.js` | `633771a6cda8fe7d809eef178f37adb3a31afba7e45618fb3a6cbd88031aa8b2` |
+| `Build/PixelHunt-Web.wasm.gz` | `f6d21c477ef1fc790b7dbaea568c546f4b9ba6f7c0cf943ec348e4215536a71e` |
+| `index.html` | `4b962cdeea04e419fba81f4a9c19977bf6e6b17f7926ad39838dc4aa134ce868` |
 | `Licenses/LilitaOne-OFL.txt` | `255d5debbb80eb2ea762644311f266a279e8778f00156655a516e2b7781a63e1` |
 | `Licenses/Nunito-OFL.txt` | `580df76c95a1ec5ab878ceb25bb3d85c6a076804e9c970c8c6972aea775fdf65` |
