@@ -1,18 +1,18 @@
-# PixelHunt 2.4.2
+# PixelHunt 2.5.1
 
-2.4.2 versiyada `Out of energy` oynasidagi matn kartasi va shrift o‘lchami modalning ichki oq maydoniga (`x = 40..320`, `wordWrap`) moslashtirildi. Shuningdek `2.4.0–2.4.1` dan `No moves left` lupa tuzatishi, 2–9-darajalardagi progressiv ko‘p slotli navbatlar, `PuzzleSolver` aqlli `Hint` tizimi hamda barcha 10 ta darajada piksel mozaikalari (`Rows01..Rows10`) va quti tarkibi (`Order`, `Symbol`, `Size`) 100% saqlangan.
+2.5.1 versiyada `2.5.0` dagi Object Pool chumolilarining qayta ishlanganda yurish animatsiyasi faollashishi (`SetActive(true)` dan keyin `Animation.Play` + `Sample()` va 0-kadr burilish/o‘lcham), dock ustidagi bildirishnoma kapsulasining (`No free hints left.` / `Wait for a free slot`) markazlashgan hoshiyasi hamda pauza taymerlari sinxronligi tuzatildi. Shuningdek 2–10-darajalarda **3 ta bepul Hint** (`+2` Rewarded Ad), **4/5 slot** qizil xavf pulsi, **10/10** g‘alaba otkritkasi jilosi hamda barcha 10 ta darajada piksel mozaikalari (`Rows01..Rows10`) va quti tarkibi (`Order`, `Symbol`, `Size`) 100% saqlangan.
 
-[Bosh sahifa](../README.md) · [O‘yin arxivi](PixelHunt-Web.zip) · [Manifest](PixelHunt-manifest.json) · [2.3.0 QA arxivi](PixelHunt-2.3.0-QA.md)
+[Bosh sahifa](../README.md) · [O‘yin arxivi](PixelHunt-Web.zip) · [Manifest](PixelHunt-manifest.json) · [2.4.2 QA arxivi](PixelHunt-2.4.2-QA.md)
 
-## Keng qamrovli tekshiruvlar (2.4.2)
+## Keng qamrovli tekshiruvlar (2.5.1)
 
 | Tekshiruv | Natija | Qamrov va dalillar |
 | :--- | :--- | :--- |
-| **`Out of energy` modal matn kartasi** | **O‘tdi** | `MenuUI.cs` da karta eni `280` (`x = 40..320`) ga moslandi, `15/13` shrift va `NoteText` (`wordWrap`) bilan barcha tillarda modal chetidan chiqmasligi ta’minlandi |
-| **`No moves left` lupa tuzatishi (`InspectBeads`)** | **O‘tdi** | `BurrowHints.DrawHighlights()` da `!NoMoves` va `Layout.Stage` ichida bosish tekshiruvi qo‘shildi; `Free Retry` / `Restart` / `Main menu` tugmalarini bosib ushlab turganda lupa ochilmaydi |
-| **Piksel va quti invarianti** | **10 / 10 (O‘tdi)** | `BerryDeck.cs` `HEAD` bilan solishtirildi: `Rows01..Rows10`, `Deal01`, `Deal10` va barcha tartiblangan `(Order, Symbol, Size)` to‘plamlari 100% bir xil; `BerryPicture.cs` va `LevelCatalog.cs` o‘zgarmagan |
-| **Qoida va solver testlari (`Tools/test_rules.ps1`)** | **100% O‘tdi** | `Catalog validated` (10 daraja, 16 rang), L2–L4/L6–L10 da 1-slot yechilmasligi, L3–L10 da `TrySolve(cap=5)` 100% yutuq va barcha 3 greedy strategiyaning (`first-ready`, `most-open`, `largest-ready`) tiqilib qolishi, 10/10 bosqichda `ChooseHintLane` to‘liq yechim berishi tasdiqlandi |
-| **V3 deal & browser config check** | **O‘tdi** | `validatePreviousDeals()` barcha 9 ta puzzle daraja (`1..9`, `V3_ALL_9_DEALS_OK`), `check-browser-config.cjs` (`PASS`), `check-launch-lock.cjs` (`PASS`) va 29 ta `.cjs` sintaksisi o‘tdi |
+| **Pool chumoli animatsiyasi & kapsula jilosi** | **O‘tdi** | `BurrowAnts.CreateAnt`: `SetActive(true)` -> `Play("Walk")` -> `Sample()`; `BurrowGame.Spawn`: 0-kadr chiqish burchagi/o‘lchami; `BurrowHud`: `stage.width - 48f` ichida markazlashgan `DockRim` + `Deep` kapsula; `BurrowRestart.SyncPause`: `slotHintUntil`/`noHintsUntil` siljishi |
+| **3-Hint limiti va Rewarded Ad (`+2`)** | **O‘tdi** | `BurrowHints.cs`, `BurrowEnergy.cs`, `BurrowHud.cs`, `MenuUI.cs`, `Words.cs`: L2–L10 da `HintsLeft=3`, `Tool` badge (`3..0`/`AD`), tugaganda `No free hints left.` yoki `StartHintRewardedAd()` -> `GrantAdHints()` (`+2`) |
+| **4/5 slot xavf ogohlantirishi** | **O‘tdi** | `BurrowGame.SyncDock3D`: `!NoMoves && occupied == 4 && waiting > 0` holatida `dockRimMat` va qolgan bo‘sh `slotRimMats[i]` `#FF5A4E` rangida puls beradi |
+| **10/10 g‘alaba otkritkasi & Object Pool** | **O‘tdi** | `BurrowAnts.cs`: `PostcardSweep` barcha darajalarda yoqildi; `antPool` (`MeshRenderer[]` + `CargoRoot` + `Rim`), `particlePool` (`MaxActiveParticles=60`) va `ClearParticles()` qo‘shildi |
+| **Qoida, solver va moslik testlari** | **100% O‘tdi** | `Tools/test_rules.ps1` (`ChooseHintLane` 10/10, `L05 peak=4`), `V3_ALL_9_DEALS_OK` (`1..9`), `check-browser-config.cjs` (`PASS`) muvaffaqiyatli o‘tdi |
 | **WebGL build & paketlash (`BurrowBuild.Web` + `--check`)** | **O‘tdi** | Unity `6000.3.10f1` (`UNITY_EXIT=0`), `package_pixelhunt.py --check --url http://127.0.0.1:8523` (`CHECK_EXIT=0`): **209** manba va **7** WebGL fayli mos |
 
 ## 10 ta daraja bo‘yicha boshqotirma va Hint natijalari (`Verify.cs`)
@@ -32,4 +32,4 @@
 
 ## Paket va manifest
 
-`productVersion: "2.4.2"`, `AndroidBundleVersionCode: 14`. Lokal qayta yig‘ilgan WebGL 2.4.2 paketi hajmi **8 031 040 bayt**, SHA-256 `319f96721f530e74021b860dc1b125cf048a038b313a1e21aef3ba0af6f7d3df`. `package_pixelhunt.py --check --url http://127.0.0.1:8523` orqali **209** manba fayli va **7** WebGL fayli tekshirildi — lokal HTTP, diskdagi eksport va ZIP tarkibi mos. [2.3.0 QA arxivi](PixelHunt-2.3.0-QA.md)
+`productVersion: "2.5.1"`, `AndroidBundleVersionCode: 16`. Lokal qayta yig‘ilgan WebGL 2.5.1 paketi hajmi **8 034 158 bayt**, SHA-256 `b0e21b578ddb8535d8d812156da374860b97952b60d30b9e14fcdcaa7d6c14ee`. `package_pixelhunt.py --check --url http://127.0.0.1:8523` orqali **209** manba fayli va **7** WebGL fayli tekshirildi — lokal HTTP, diskdagi eksport va ZIP tarkibi mos. [2.4.2 QA arxivi](PixelHunt-2.4.2-QA.md)
