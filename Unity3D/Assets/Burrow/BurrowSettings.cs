@@ -88,11 +88,7 @@ namespace MosaicBurrow
         internal void ToggleMotion()
         {
             ReducedMotion = !ReducedMotion;
-            if (ReducedMotion)
-            {
-                foreach (var p in particles) Destroy(p.Object);
-                particles.Clear();
-            }
+            if (ReducedMotion) ClearParticles();
             SaveSettings();
         }
     }

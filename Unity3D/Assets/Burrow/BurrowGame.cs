@@ -133,10 +133,24 @@ namespace MosaicBurrow
             bool show = initialized && (!OverlayOpen || RestartOpen) && !AdWatching;
             if (dockRoot.gameObject.activeSelf != show) dockRoot.gameObject.SetActive(show);
             if (!show) return;
+            int occupied = 0, waiting = 0;
+            for (int i = 0; i < Tray.Slots.Length; i++)
+            {
+                var slot = Tray.Slots[i];
+                if (slot == null) continue;
+                occupied++;
+                if (!ColorTray.IsWorking(slot, navigation)) waiting++;
+            }
+            bool critical = !NoMoves && Tray.Slots.Length > 1 && occupied == Tray.Slots.Length - 1 && waiting > 0;
+            float warn = critical ? (ReducedMotion ? 0.72f : 0.40f + 0.60f * (0.5f + 0.5f * Mathf.Sin(HudTime * 6.0f))) : 0f;
+            Color rimIdle = HexCol("#5E86BC"), wellRimIdle = HexCol("#36598E"), danger = HexCol("#FF5A4E");
+            dockRimMat.color = critical ? Color.Lerp(rimIdle, danger, warn) : rimIdle;
+
             Color aqua = HexCol("#3BE6FF"), gold = HexCol("#FFC92E");
             for (int i = 0; i < Tray.Slots.Length; i++)
             {
                 var slot = Tray.Slots[i];
+                slotRimMats[i].color = (critical && slot == null) ? Color.Lerp(wellRimIdle, danger, warn) : wellRimIdle;
                 bool active = slot != null && SeatSettled(i);
                 slotGlowQuads[i].gameObject.SetActive(active);
                 slotTunnelQuads[i].gameObject.SetActive(active);
@@ -369,8 +383,7 @@ namespace MosaicBurrow
         {
             foreach(Worker worker in workers)Retire(worker.Actor);
             workers.Clear();pending.Clear();delivered.Clear();
-            foreach(Particle p in particles){p.Object.SetActive(false);Destroy(p.Object);}
-            particles.Clear();
+            ClearParticles();
             if(!initialized || index!=LevelIndex)
             {
                 if(board!=null)
@@ -494,6 +507,14 @@ namespace MosaicBurrow
 
             Actor actor = CreateAnt(AntScale, pigment);
             actor.Object.transform.position = p0;
+            if (elapsed <= 0f)
+            {
+                Vector3 exitDir = Vector3.ProjectOnPlane(p3 - p0, Vector3.up);
+                actor.Object.transform.rotation = exitDir.sqrMagnitude > .000001f
+                    ? Quaternion.LookRotation(exitDir.normalized)
+                    : Quaternion.LookRotation(Vector3.back);
+                actor.Object.transform.localScale = Vector3.one * (AntScale * .76f);
+            }
             var worker = new Worker(slot, delivery, pigment, waveTime - elapsed, new Route(outPts.ToArray()), new Route(inPts.ToArray()), actor);
             workers.Add(worker);
             return worker;
