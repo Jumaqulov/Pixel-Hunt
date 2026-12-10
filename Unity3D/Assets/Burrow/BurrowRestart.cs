@@ -51,6 +51,8 @@ namespace MosaicBurrow
             messageUntil += pause;
             slotHintUntil += pause;
             noHintsUntil += pause;
+            waveUntil += pause;
+            for (int i = 0; i < slotSurgeUntil.Length; i++) slotSurgeUntil[i] += pause;
             for (int i = 0; i < RaisedAt.Length; i++) RaisedAt[i] += pause;
         }
 

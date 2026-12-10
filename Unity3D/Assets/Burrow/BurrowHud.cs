@@ -17,6 +17,9 @@ namespace MosaicBurrow
         private float rejectedAt=-1, shownProgress;
         private ColorTray.Card pressedCard;
         private int pressedColumn,pressedRow;
+        private int lastProg=-1, lastTot=-1, lastEnergy=-1, lastMaxEnergy=-1, lastLvl=-1, lastWave=-1;
+        private string lastLang, cachedProgress="", cachedEnergy="", cachedLevel="", cachedWave="";
+        private static readonly Vector2[] StrokeOffsets={new(-1,0),new(1,0),new(0,-1),new(0,1),new(0,1.5f)};
 
         private static Color Hex(string s){ColorUtility.TryParseHtmlString(s,out var c);return c;}
         private static readonly Color Ink=Hex("#102961"), Cream=Hex("#F3F8FF"), SubText=Hex("#DCEAFF"),
@@ -121,7 +124,6 @@ namespace MosaicBurrow
             MenuKeys.Begin(view,game.ReducedMotion);
             try
             {
-                game.CheckLossEnergy();
                 if(game.AdWatching)
                 {
                     MenuUI.DrawAdOverlay(game,l);
@@ -158,6 +160,21 @@ namespace MosaicBurrow
                     Box(Inset(notice,1.4f,1.4f),Deep,10.6f);
                     StrokedLabel(Inset(notice,8f,0f),hintText,13,Color.white,Navy);
                 }
+                else if(!confirming && !stuck && game.ActiveWaveCount>0)
+                {
+                    int wCount=game.ActiveWaveCount;
+                    if(lastWave!=wCount){lastWave=wCount;cachedWave="+"+wCount;}
+                    Vector2 nest=game.ProjectNest();
+                    float pulse=game.ReducedMotion?0f:Mathf.Clamp01(game.DeliveryPulse);
+                    float alpha=game.ActiveWaveAlpha;
+                    float bw=cachedWave.Length>=3?46f:40f;
+                    Rect waveRect=new(
+                        Mathf.Clamp(nest.x+26f,l.Stage.x+8f,l.Stage.xMax-bw-8f),
+                        Mathf.Min(nest.y-10f-pulse*2.5f,l.Stage.yMax-30f),bw,19f);
+                    Box(waveRect,new Color(Gold.r,Gold.g,Gold.b,alpha),9.5f);
+                    Box(Inset(waveRect,1.4f,1.4f),new Color(Deep.r,Deep.g,Deep.b,.92f*alpha),8.1f);
+                    StrokedLabel(waveRect,cachedWave,12,new Color(1f,.95f,.68f,alpha),new Color(Navy.r,Navy.g,Navy.b,alpha));
+                }
                 if(stuck && !confirming)Retry(l.Stage);
                 if(confirming)RestartDialog(l);
             }
@@ -183,7 +200,12 @@ namespace MosaicBurrow
             bool empty=game.OutOfEnergy;
             Box(ep,empty?Hex("#FF647C"):DockRim,14);
             Box(Inset(ep,1.5f,1.5f),empty?Hex("#5A1428"):Hex("#102754"),12.5f);
-            DrawBoltLabel(ep,game.Energy+"/"+game.MaxEnergy,15,19f,4f);
+            if(lastEnergy!=game.Energy || lastMaxEnergy!=game.MaxEnergy)
+            {
+                lastEnergy=game.Energy;lastMaxEnergy=game.MaxEnergy;
+                cachedEnergy=lastEnergy+"/"+lastMaxEnergy;
+            }
+            DrawBoltLabel(ep,cachedEnergy,15,19f,4f);
             if(Tap(ep))game.OpenEnergy();
 
             // Compact 2-tier Metallic-Gold & Slate-Navy Level + Progress Badge optically centered between Pause & Energy.
@@ -201,7 +223,12 @@ namespace MosaicBurrow
             }
             else
             {
-                StrokedLabel(tag,Words.Level(game.LevelIndex+1),12,Color.white,Deep);
+                if(lastLvl!=game.LevelIndex || lastLang!=Words.Language)
+                {
+                    lastLvl=game.LevelIndex;lastLang=Words.Language;
+                    cachedLevel=Words.Level(lastLvl+1);
+                }
+                StrokedLabel(tag,cachedLevel,12,Color.white,Deep);
             }
 
             Rect track=new(plaque.x+8.5f,plaque.y+27f,131f,13f);
@@ -220,7 +247,12 @@ namespace MosaicBurrow
                 }
                 finally { GUI.EndGroup(); }
             }
-            StrokedLabel(new(plaque.x+12f,plaque.y+24.5f-pulse*.5f,124f,18f),game.Progress+"/"+game.Total,13,Color.white,Hex("#061539"));
+            if(lastProg!=game.Progress || lastTot!=game.Total)
+            {
+                lastProg=game.Progress;lastTot=game.Total;
+                cachedProgress=lastProg+"/"+lastTot;
+            }
+            StrokedLabel(new(plaque.x+12f,plaque.y+24.5f-pulse*.5f,124f,18f),cachedProgress,13,Color.white,Hex("#061539"));
         }
 
         private void Seats(BurrowLayout l,bool interactive)
@@ -494,7 +526,7 @@ namespace MosaicBurrow
             if(Event.current.type!=EventType.Repaint)return;
             if(text.Length>3)Words.Fit(display,text,size,r.width-2);else display.fontSize=size;
             display.alignment=TextAnchor.MiddleCenter;
-            foreach(var d in new[]{new Vector2(-1,0),new Vector2(1,0),new Vector2(0,-1),new Vector2(0,1),new Vector2(0,1.5f)})
+            foreach(var d in StrokeOffsets)
             {
                 display.normal.textColor=stroke;
                 GUI.Label(new Rect(r.x+d.x,r.y+d.y,r.width,r.height),text,display);

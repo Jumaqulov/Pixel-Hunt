@@ -31,6 +31,7 @@ namespace MosaicBurrow
         internal readonly int[] FromDepth=new int[ColorTray.Columns];
         internal readonly float[] SeatPlacedAt=new float[ColorTray.SlotCount];
         internal readonly int[] SeatFromLane=new int[ColorTray.SlotCount];
+        internal readonly float[] slotSurgeUntil = new float[ColorTray.SlotCount];
         private MeshFilter arenaPlateFilter, arenaUndercutFilter, arenaBezelFilter;
         private Mesh arenaPlateMesh, arenaUndercutMesh, arenaBezelMesh;
         private Transform burrowNest, dockRoot;
@@ -146,7 +147,7 @@ namespace MosaicBurrow
             Color rimIdle = HexCol("#5E86BC"), wellRimIdle = HexCol("#36598E"), danger = HexCol("#FF5A4E");
             dockRimMat.color = critical ? Color.Lerp(rimIdle, danger, warn) : rimIdle;
 
-            Color aqua = HexCol("#3BE6FF"), gold = HexCol("#FFC92E");
+            Color aqua = HexCol("#3BE6FF"), gold = HexCol("#FFC92E"), mint = HexCol("#52FFB8");
             for (int i = 0; i < Tray.Slots.Length; i++)
             {
                 var slot = Tray.Slots[i];
@@ -157,8 +158,23 @@ namespace MosaicBurrow
                 slotCrateQuads[i].gameObject.SetActive(active);
                 if (!active) continue;
                 slotCrateMats[i].mainTexture = crateTextures[slot.Pigment];
-                slotGlowMats[i].color = ColorTray.IsWorking(slot, navigation) ? aqua : gold;
+                bool working = ColorTray.IsWorking(slot, navigation);
+                Color baseGlow = working ? aqua : gold;
+                if (working && HudTime < slotSurgeUntil[i])
+                {
+                    float surge = Mathf.Clamp01((slotSurgeUntil[i] - HudTime) / 0.55f);
+                    slotGlowMats[i].color = Color.Lerp(baseGlow, mint, surge * 0.85f);
+                }
+                else slotGlowMats[i].color = baseGlow;
             }
+        }
+
+        internal Vector2 ProjectNest()
+        {
+            if (gladeCamera == null || Layout.Scale <= 0f)
+                return new Vector2(Layout.Stage.center.x, Layout.Stage.yMax - 36f);
+            var v = gladeCamera.WorldToScreenPoint(new Vector3(0f, 0.06f, NestZ));
+            return new Vector2(v.x, Screen.height - v.y) / Layout.Scale;
         }
 
         private float SlotColumnFloat(int slot)
@@ -192,6 +208,7 @@ namespace MosaicBurrow
         private readonly List<Worker> workers = new();
         private readonly Queue<(int Seat,MosaicRoutes.Delivery Trip)> pending=new();
         private readonly List<Particle> particles = new();
+        private readonly List<Vector3> outPtsScratch = new(96), inPtsScratch = new(96);
         private MosaicRoutes navigation;
         private int[,] beadIds;
         private readonly BeadBatch[] batches = new BeadBatch[BerryPicture.Names.Length];
@@ -329,7 +346,11 @@ namespace MosaicBurrow
             gladeCamera.backgroundColor = new Color(0.18f, 0.26f, 0.38f);
             gladeCamera.clearFlags = CameraClearFlags.SolidColor;
             gladeCamera.allowHDR = false;
+#if UNITY_WEBGL || UNITY_ANDROID || UNITY_IOS
+            gladeCamera.allowMSAA = false;
+#else
             gladeCamera.allowMSAA = true;
+#endif
             gladeCamera.nearClipPlane = 0.1f;
             gladeCamera.farClipPlane = 80;
         }
@@ -377,6 +398,7 @@ namespace MosaicBurrow
             cam.position = center - cam.forward * 28f + cam.right * ((Layout.Width * .5f - stage.center.x) / pxPerUnit)
                 + cam.up * ((stage.center.y - Layout.Height * .5f) / pxPerUnit);
             LayoutDock3D();
+            InvalidateHighlights();
         }
 
         private void PrepareLevel(int index)
@@ -401,10 +423,11 @@ namespace MosaicBurrow
             else foreach(var batch in batches)batch?.Reset();
             Tray=new ColorTray(Level);
             for(int i=0;i<ColorTray.Columns;i++){RaisedAt[i]=-100;ToSeat[i]=-1;MovedCard[i]=null;}
-            for(int i=0;i<ColorTray.SlotCount;i++){SeatPlacedAt[i]=-100;SeatFromLane[i]=-1;}
+            for(int i=0;i<ColorTray.SlotCount;i++){SeatPlacedAt[i]=-100;SeatFromLane[i]=-1;slotSurgeUntil[i]=0f;}
             HintLane=-1;messageUntil=0;slotHintUntil=0;tutorialDone=false;
+            dirty=false;saveImmediate=false;deliveriesSinceSave=0;savedProgress=0;savedCarrying=false;
             Progress=0;waveTime=0;nextDispatch=0;turn=0;
-            ResetDeliveryPulse();lossPenalized=false;
+            ResetDeliveryPulse();InvalidateHighlights();lossPenalized=false;
             navigation.Reset(tileColors);UpdateViewport();ApplyOpeningHint();
         }
         public void ResetBoard(){PrepareLevel(LevelIndex);Save();}
@@ -442,10 +465,21 @@ namespace MosaicBurrow
 
         private void Dispatch(int slot, MosaicRoutes.Delivery delivery,bool first=false)
         {
+            var slotObj = Tray.Slots[slot];
+            bool wokeWaitingSlot = !first && slotObj != null && slotObj.Flying == 0;
             Spawn(slot,delivery,0);
-            if(!first)Tray.Slots[slot].Flying++;
+            if(!first && slotObj!=null)slotObj.Flying++;
             nextDispatch=waveTime+DispatchInterval;
             dirty=true;
+            if (wokeWaitingSlot)
+            {
+                saveImmediate = true;
+                if (slotObj.Left >= 2)
+                {
+                    slotSurgeUntil[slot] = HudTime + 0.55f;
+                    SoundWaveUnlock();
+                }
+            }
         }
 
         private Worker Spawn(int slot, MosaicRoutes.Delivery delivery, float elapsed)
@@ -486,24 +520,25 @@ namespace MosaicBurrow
                 p3 = apron + new Vector3(0f, 0f, 0.65f);
             }
 
-            var outPts = new List<Vector3> { p0, p1, p2, p2b, p3 };
+            outPtsScratch.Clear();
+            outPtsScratch.Add(p0); outPtsScratch.Add(p1); outPtsScratch.Add(p2); outPtsScratch.Add(p2b); outPtsScratch.Add(p3);
             if (Mathf.Abs(p3.x) < 0.85f && p3.z > NestZ - 0.25f)
-                outPts.Add(new Vector3(p3.x >= 0f ? 0.88f : -0.88f, floorY, NestZ));
-            outPts.Add(SlotCanonicalApron(slot));
+                outPtsScratch.Add(new Vector3(p3.x >= 0f ? 0.88f : -0.88f, floorY, NestZ));
+            outPtsScratch.Add(SlotCanonicalApron(slot));
             for (int i = 0; i < tailLen; i++)
             {
                 var cell = delivery.Path[bestIdx + i];
-                outPts.Add(board.TransformPoint(BoardCell(cell.Row, cell.Column, TraySurface)));
+                outPtsScratch.Add(board.TransformPoint(BoardCell(cell.Row, cell.Column, TraySurface)));
             }
 
-            var inPts = new List<Vector3>(delivery.Path.Length + 2);
+            inPtsScratch.Clear();
             for (int i = delivery.Path.Length - 1; i >= 0; i--)
             {
                 var cell = delivery.Path[i];
-                inPts.Add(board.TransformPoint(BoardCell(cell.Row, cell.Column, TraySurface)));
+                inPtsScratch.Add(board.TransformPoint(BoardCell(cell.Row, cell.Column, TraySurface)));
             }
-            inPts.Add(new Vector3(0f, floorY, NestZ - 0.36f));
-            inPts.Add(new Vector3(0f, -0.20f, NestZ + 0.04f));
+            inPtsScratch.Add(new Vector3(0f, floorY, NestZ - 0.36f));
+            inPtsScratch.Add(new Vector3(0f, -0.20f, NestZ + 0.04f));
 
             Actor actor = CreateAnt(AntScale, pigment);
             actor.Object.transform.position = p0;
@@ -515,7 +550,7 @@ namespace MosaicBurrow
                     : Quaternion.LookRotation(Vector3.back);
                 actor.Object.transform.localScale = Vector3.one * (AntScale * .76f);
             }
-            var worker = new Worker(slot, delivery, pigment, waveTime - elapsed, new Route(outPts.ToArray()), new Route(inPts.ToArray()), actor);
+            var worker = new Worker(slot, delivery, pigment, waveTime - elapsed, new Route(outPtsScratch.ToArray()), new Route(inPtsScratch.ToArray()), actor);
             workers.Add(worker);
             return worker;
         }
@@ -552,10 +587,19 @@ namespace MosaicBurrow
             }
             TickParticles(delta);
             foreach(var batch in batches)batch?.Flush();
-            if(dirty || (workers.Count>0 && Time.unscaledTime>=nextCheckpoint))Save();
+            if(dirty && (saveImmediate || (workers.Count==0 && pending.Count==0) ||
+                deliveriesSinceSave>=20 || Time.unscaledTime>=nextCheckpoint))Save();
         }
-        private void OnDestroy() => CrazyPortal.SyncGameplay(false);
-        private void OnApplicationQuit() => CrazyPortal.SyncGameplay(false);
+        private void OnDestroy()
+        {
+            ReleaseHighlights();
+            CrazyPortal.SyncGameplay(false);
+        }
+        private void OnApplicationQuit()
+        {
+            if (HasStarted) Save();
+            CrazyPortal.SyncGameplay(false);
+        }
 
         private void PollShortcuts()
         {
@@ -578,13 +622,17 @@ namespace MosaicBurrow
 
             internal Vector3 Sample(float t)
             {
-                for (int index = 1; index < points.Length; index++)
+                if (t <= 0f) return points[0];
+                if (t >= distance[^1]) return points[^1];
+                int lo = 0, hi = points.Length - 1;
+                while (hi - lo > 1)
                 {
-                    if (t > distance[index]) continue;
-                    float fraction = Mathf.InverseLerp(distance[index - 1], distance[index], t);
-                    return Vector3.Lerp(points[index - 1], points[index], fraction);
+                    int mid = (lo + hi) >> 1;
+                    if (distance[mid] < t) lo = mid;
+                    else hi = mid;
                 }
-                return points[^1];
+                float fraction = Mathf.InverseLerp(distance[lo], distance[hi], t);
+                return Vector3.Lerp(points[lo], points[hi], fraction);
             }
         }
     }

@@ -17,10 +17,21 @@ namespace MosaicBurrow
         // short presentation timer, which is deliberately absent from saves.
         private double postcardStart = double.NegativeInfinity;
         internal float PostcardSweep => (float)((Time.unscaledTimeAsDouble - postcardStart) / .32);
+        private int waveStreak;
+        private float waveUntil = -10f;
+        internal int ActiveWaveCount => !Cleared && !NoMoves && waveStreak >= 4 && HudTime < waveUntil ? waveStreak : 0;
+        internal float ActiveWaveAlpha => Mathf.Clamp01((waveUntil - HudTime) / 0.25f);
+        private void RecordWaveDelivery()
+        {
+            waveStreak = HudTime <= waveUntil + 0.35f ? waveStreak + 1 : 1;
+            waveUntil = HudTime + 0.90f;
+        }
         private void ResetDeliveryPulse()
         {
             lastDelivery = -10f;
             postcardStart = double.NegativeInfinity;
+            waveStreak = 0;
+            waveUntil = -10f;
         }
 
         private void AttachCargo(Worker worker)
@@ -54,6 +65,7 @@ namespace MosaicBurrow
             {
                 navigation.Collect(worker.Delivery);
                 AttachCargo(worker);dirty=true;
+                if(!restoring && (!savedCarrying || Progress+2>=Total))saveImmediate=true;
                 if(!restoring)SoundBead(false);
             }
 
@@ -62,6 +74,12 @@ namespace MosaicBurrow
                 Tray.Arrive(worker.Slot);
                 delivered.Add(worker.Delivery.Row*Width+worker.Delivery.Column);
                 Progress=delivered.Count;dirty=true;
+                if(!restoring)
+                {
+                    deliveriesSinceSave++;
+                    RecordWaveDelivery();
+                    if(Cleared || savedProgress==0 || (workers.Count<=1 && pending.Count==0))saveImmediate=true;
+                }
                 if(Cleared)
                 {
                     collectedMask|=1<<LevelIndex;
@@ -312,7 +330,8 @@ namespace MosaicBurrow
         {
             if (particles.Count >= MaxActiveParticles) return;
             Vector3 origin = new(0f, 0.16f, NestZ);
-            for (int index = 0; index < 6; index++)
+            int burst = (Fast && Total >= 900) ? 2 : 6;
+            for (int index = 0; index < burst; index++)
             {
                 if (particles.Count >= MaxActiveParticles) break;
                 float angle = (index+.5f)*Mathf.PI/3f;
