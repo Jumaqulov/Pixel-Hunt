@@ -4,7 +4,7 @@
 
 [O‘ynash](http://127.0.0.1:8523/?play=2.3.0) · [2.3.0 WebGL ZIP](PixelHunt-Web.zip) · [2.3.0 manifesti](PixelHunt-manifest.json) · [2.2.4 hisoboti](PixelHunt-2.2.4-QA.md)
 
-**Regressiya to‘liq yakunlanmagan.** Yakuniy build’da 37 ta brauzer ssenariysidan 32 tasi o‘tdi. Sinov topshirish uchun Berry Kitty 549/784 pikseldaligida to‘xtatildi. [Qolgan beshta sinov va buyruq](PixelHunt-2.3.0-Handoff.md) · [Yakuniy build natijalari](QA-2.3.0/final/live/results.jsonl)
+**Regressiya yakunlandi (37/37).** Avvalgi 32 ta brauzer ssenariysi (`QA-2.3.0/final/live/results.jsonl`) ustiga qolgan beshta ssenariy (`campaign`, `endings`, `tropical-trap`, `tropical-win`, `energy-started`), C# qoidalari, karta identifikatorlari va paket tekshiruvi lokal yig‘ilgan 2.3.0 buildda to‘liq o‘tdi. [Davom ettirish natijalari](QA-2.3.0/continuation/live/results.jsonl) · [Yakuniy hisobot qaydlari](PixelHunt-2.3.0-Handoff.md)
 
 ## Berry Kitty
 
@@ -12,7 +12,7 @@ Yashil qatlam to‘liq yig‘ilgach, sariq quti 12 pikselning 10 tasini olib kut
 
 Dastlabki build’da brauzer chumolilari bir vaqtda bir nechta pikselni band qilgani uchun kichik sariq quti uch pikselning hammasini yig‘ib yubordi. Yakuniy tartibda yashil qatlam to‘liq ochiladi va o‘sha hududdan sariqqa boradigan yo‘l piksel tashish ketma-ketligiga bog‘liq bo‘lmaydi. [Dastlabki urinish](QA-2.3.0/resumed/live/results.jsonl)
 
-390 × 740 sensorli emulyatsiya va 907 × 510 oynada 137 piksel yetkazilgach sariq quti yuborildi. U 147 pikseldagi kutish holatida 2 pikselni qoldirdi. **Yordam** shu ustundagi qizil qutini ko‘rsatdi. Uni ikkinchi slotga yuborgach sariq chumolilar yana yo‘lga chiqdi va ikkala quti 181 pikselda bo‘shadi. [Kutish](QA-2.3.0/final/live/berry-opening-390/berry-yellow-waiting.png) · [Qizil quti yuborildi](QA-2.3.0/final/live/berry-opening-390/berry-red-selected.png) · [390 × 740 holatlar](QA-2.3.0/final/live/berry-opening-390/berry-dependency.json) · [907 × 510 holatlar](QA-2.3.0/final/live/campaign-907/berry-dependency.json)
+390 × 740 sensorli emulyatsiya va 907 × 510 oynada 137 piksel yetkazilgach sariq quti yuborildi. U 147 pikseldagi kutish holatida 2 pikselni qoldirdi. **Yordam** shu ustundagi qizil qutini ko‘rsatdi. Uni ikkinchi slotga yuborgach sariq chumolilar yana yo‘lga chiqdi va ikkala quti 181 pikselda bo‘shadi. Yakuniy davom ettirishda (`campaign`) Juicy Watermelon (322/322), Sweet Strawberry (316/316) va Berry Kitty (784/784, ko‘pi bilan 2 slot band holda) hamda `endings` (4–10-daraja yakunlari va 10/10 albom) to‘liq o‘tdi. [Kutish](QA-2.3.0/final/live/berry-opening-390/berry-yellow-waiting.png) · [Berry Kitty yakuni](QA-2.3.0/continuation/live/campaign-907/complete-2.png) · [10/10 albom](QA-2.3.0/continuation/live/last-9-390/album.png)
 
 ## Tropical Parrot
 
@@ -26,7 +26,7 @@ Bir holatda birinchi va uchinchi ustunda ishlay oladigan ikkita qizil quti turad
 
 Har bir qarordan oldin ochiq yo‘ldagi barcha yetkazishlar tugatilgan. Tayyor quti qolmasa, simulyatsiya chapdagi birinchi ruxsatli qutini sinaydi. Teng qiymatda chapdagi quti tanlanadi. Tasodifiy sinovlarda `System.Random` 1 dan 24 gacha boshlang‘ich qiymatlar bilan ishlatildi. [Sinov kodi](../Tests/BerryTray/Verify.cs)
 
-Oldingi 2.3.0 build’ida birinchi yo‘l 180/1 024 pikselda tiqildi, ikkinchi yo‘l esa 1 024/1 024 ga yetdi. Yakuniy paketda ikkala brauzer ssenariysi davom ettirish ro‘yxatida. [Tiqilish holati](QA-2.3.0/resumed/live/repeat-1/parrot-trap-390/loss.json) · [To‘liq yechim](QA-2.3.0/resumed/live/repeat-1/parrot-escape-390/trace.json)
+Yakuniy 2.3.0 build’ida `tropical-trap` 180/1 024 pikselda beshta slotni band qilib energiyani 5 dan 4 ga tushirdi, `tropical-win` esa 1 024/1 024 piksel bilan 10/10 albomni yakunladi (`parrot-escape 390 740 PASS`). Shu bilan birga `energy-started` sinovi reklama boshlanganidan keyingi 121 soniyalik taymer, bepul `+1` urinish va kechikkan `adFinished` javobini rad etishni tasdiqladi (`started-ad-watchdog 390 740 PASS`). [Tiqilish holati](QA-2.3.0/continuation/live/parrot-trap-390/no-moves.png) · [To‘liq yechim](QA-2.3.0/continuation/live/parrot-escape-390/trace-complete.png)
 
 ## Saqlov
 
@@ -34,8 +34,8 @@ Rasmlar, qutilarning rang va hajmlari hamda quti identifikatorlari tasdiqlandi. 
 
 ## Windows Security
 
-Yakuniy sinov 07:50:07 dan 08:04:44 gacha kuzatildi. Toshkent vaqti. Yangi 4625 va 4740 qaydlari **0/0**. Sinov to‘xtatilgach, kuzatuvchi barcha sinov jarayonlari yopilganini qayd etdi. Windows sozlamalariga tegilmadi. [Kuzatuv natijasi](QA-2.3.0/final/live/result.json)
+Dastlabki 32 ssenariy 07:50:07 dan 08:04:44 gacha, qolgan 5 ssenariy esa **09:59:17 dan 10:24:58 gacha** (Toshkent vaqti, `3 232` o‘qish, yozuv chegarasi `2721213 → 2721610`) kuzatildi. Har ikkala bosqichda ham yangi `4625` va `4740` qaydlari **0/0**, sun’iy `synthetic-event` va `synthetic-loss` nazoratlari `verified: true` hamda yakunda faol sinov jarayonlari `activeAfter: 0` bo‘ldi. Windows sozlamalariga tegilmadi. [Davom ettirish kuzatuvi](QA-2.3.0/continuation/live/result.json) · [Dastlabki kuzatuv](QA-2.3.0/final/live/result.json)
 
 ## Paket
 
-ZIP hajmi **8 011 584 bayt**. SHA-256 `8f9a960490202a480b7bf1e5ab5b1e9f3e27a67157db270750802227d9758dd5`. 207 manba fayli va 7 WebGL fayli tekshirildi. Lokal HTTP, diskdagi eksport va ZIP tarkibi mos. [Unity build jurnali](QA-2.3.0/unity-final.log) · [2.2.4 ZIP arxivi](Release-2.2.4/PixelHunt-Web.zip)
+Lokal qayta yig‘ilgan WebGL 2.3.0 paketi hajmi **8 012 315 bayt**, SHA-256 `ba5cffc92cc6791195ee74ab041ee13d84670db6041d0f5d198eacd44d3b2952`. `package_pixelhunt.py --check --url http://127.0.0.1:8523` orqali **207** manba fayli va **7** WebGL fayli tekshirildi — lokal HTTP, diskdagi eksport va ZIP tarkibi mos. [2.2.4 ZIP arxivi](Release-2.2.4/PixelHunt-Web.zip)

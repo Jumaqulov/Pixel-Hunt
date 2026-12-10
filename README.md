@@ -8,7 +8,7 @@ Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi pi
 
 Berry Kitty’da bir quti yig‘ishni boshlab kutib qoladi. Boshqa qutini ikkinchi slotga yuborish unga yo‘l ochadi. Tropical Parrot’da ustunlardagi qutilarni jo‘natish tartibi keyingi yurishlar uchun nechta slot qolishini belgilaydi.
 
-[Qolgan regressiya tekshiruvlarini davom ettirish](Builds/PixelHunt-2.3.0-Handoff.md)
+[Yakuniy regressiya va topshirish qaydlari (37/37 o‘tdi)](Builds/PixelHunt-2.3.0-Handoff.md)
 
 ## Saqlov
 
