@@ -3,9 +3,15 @@ param([string]$EditorData, [switch]$Pace)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 if (!$EditorData) {
+    $EditorData = $env:PIXELHUNT_EDITOR_DATA
+}
+if (!$EditorData) {
     $line=Get-Content (Join-Path $root 'Unity3D/ProjectSettings/ProjectVersion.txt') -First 1
     $version=($line -split ': ')[1]
     $EditorData=Join-Path $env:ProgramFiles "Unity/Hub/Editor/$version/Editor/Data"
+    if (!(Test-Path $EditorData) -and (Test-Path "D:/Unity/Editors/$version/Editor/Data")) {
+        $EditorData="D:/Unity/Editors/$version/Editor/Data"
+    }
 }
 $runtime=Join-Path $EditorData 'NetCoreRuntime'
 $dotnet=Join-Path $runtime 'dotnet.exe'
