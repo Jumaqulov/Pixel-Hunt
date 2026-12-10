@@ -74,6 +74,9 @@ namespace MosaicBurrow
             }
             Preferred=preferred;
         }
+        internal int LaneCount(int column) => column>=0 && column<Columns ? lanes[column].Count : 0;
+        internal Card PeekAll(int column,int depth) =>
+            column>=0 && column<Columns && depth>=0 && depth<lanes[column].Count ? lanes[column][depth] : null;
         internal Card Peek(int column,int depth)
         {
             if(column<0 || column>=Columns || depth<0 || depth>=VisibleRows)return null;
