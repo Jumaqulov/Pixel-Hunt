@@ -1,14 +1,17 @@
-# PixelHunt 2.7.0
+# PixelHunt 2.9.5
 
 Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yo‘l ochib, o‘nta mozaika otkritkasini yig‘ing.
 
 [O‘ynash](http://127.0.0.1:8523/) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
 
-## 2.7.0
+## 2.9.5
 
-**3 Yulduz (★★★) ustalik tizimi** va **5 ta ko‘zga qulay daraja muhiti (mood)**: har bir darajada 1–3 yulduz (tugatish + energiya yo‘qotmaslik + yordamsiz yutish) `pixelhunt.progress.v3` ichida saqlanadi, protsedural `64×64` SDF yulduz nishonlari G‘alaba otkritkasi va Albom kartalarida ko‘rsatiladi (`0..30` umumiy yulduz hisoblagichi bilan); shuningdek `GladeArt.ApplyMood` va `BurrowSound` orqali daraja juftliklari uchun 5 ta sokin yorug‘lik/ohang muhiti qo‘shildi.
+**Barcha ekran o‘lchamlarida modallarni vertikal markazlash (Vertical Center)** va **2.9.4 – 2.8.0** yaxshilanishlari:
+- «No moves left», «Restart?», «Pause», «Settings», «Energy», «Ad overlay», «Picture complete!», «Album» va «Detail» modallarining geometriyasi barcha ekran kengligi va balandligiga (`l.Height * 0.5f`) nisbatan matematik jihatdan aniq vertikal markazga (`Vertical Center`) keltirildi (`BurrowHud`, `MenuUI`, `PostcardUI`, `Tests/Web/player.cjs`);
+- Har qanday modal ortida `ModalBlur.shader` 4 bosqichli Gaussian blur hamda yarim shaffof quyuq ko‘k shisha parda va qirollik kabineti dizayni;
+- Oltin hoshiyali 3D kapsula tugmalar (`EnamelKey.shader`), otkritkalardagi `18×18` 3D emalli piksellar, `TrayArt/star.png` 3D yulduzlar, avtomatik `2×` (`AUTO`) yakuniy tezlik va 10 daqiqada `+1 ⚡` tiklanish.
 
-[Yakuniy regressiya va topshirish qaydlari (2.3.0, 37/37 o‘tdi)](Builds/PixelHunt-2.3.0-Handoff.md) · [2.6.0 QA arxivi](Builds/PixelHunt-2.6.0-QA.md)
+[Yakuniy regressiya va topshirish qaydlari (2.3.0, 37/37 o‘tdi)](Builds/PixelHunt-2.3.0-Handoff.md) · [2.7.0 QA arxivi](Builds/PixelHunt-2.7.0-QA.md)
 
 ## Saqlov
 
@@ -90,6 +93,7 @@ Git’da manba, sinovlar, hisobotlar va avval qo‘shilgan media saqlanadi. Yang
 | [2.4.2 hisoboti](Builds/PixelHunt-2.4.2-QA.md) | 2–9-daraja boshqotirma navbatlari, `PuzzleSolver` Hint, `No moves left` va `Out of energy` tuzatishlari. |
 | [2.5.1 hisoboti](Builds/PixelHunt-2.5.1-QA.md) | 3-Hint limiti (+2 Ad), 4/5 xavf pulsi, 10/10 otkritka jilosi va chumoli/yuk/zarra Object Pool. |
 | [2.6.0 hisoboti](Builds/PixelHunt-2.6.0-QA.md) | `Save()` chastotasi, keshlangan Hint maskalari, bufer/GC tozalovi va `+N` to‘lqin nishoni. |
+| [2.7.0 hisoboti](Builds/PixelHunt-2.7.0-QA.md) | 3 Yulduz (`★★★`) ustalik tizimi, Albom nishonlari va 5 ta sokin daraja muhiti. |
 | [2.3.0 hisoboti](Builds/PixelHunt-2.3.0-QA.md) | 2.3.0 WebGL relizi va 37/37 Playwright regressiya natijalari. |
 | [2.2.4 hisoboti](Builds/PixelHunt-2.2.4-QA.md) | Quti belgisi olib tashlangan versiya. Eksport `Builds/Release-2.2.4/` ichida. |
 | Lokal `progress.md` va loyiha tashqarisidagi arxiv | Canvas va ilk Unity prototiplari, eski loglar, tiklash tartibi va fayllar ro‘yxati. |

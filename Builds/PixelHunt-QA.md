@@ -1,34 +1,41 @@
-# PixelHunt 2.7.0
+# PixelHunt 2.9.5 QA & Build Manifest
 
-2.7.0 versiyada **3 Yulduz (★★★) ustalik tizimi** hamda **5 ta ko‘zga qulay daraja muhiti (mood)** qo‘shildi: har bir daraja uchun `1..3` yulduz (`1★` — tugatish, `+1★` — energiya yo‘qotmasdan yutish, `+1★` — yordamsiz yutish) `StarLedger` (`EnergyWallet.cs`) va `pixelhunt.progress.v3` (`stars`, `failedMask`, `hintUsed`) orqali saqlanadi; Unicode glif muammolarisiz protsedural `64×64` SDF `starGold`/`starEmpty` teksturalari bilan G‘alaba otkritkasi, Detal ko‘rinishi va Albom kartalari hamda yuqori o‘ng `TotalStars/30` hisoblagichi bezaldi; shuningdek `GladeArt.ApplyMood` va `BurrowSound` orqali daraja juftliklari uchun 5 ta sokin yorug‘lik/ohang muhiti qo‘shildi. Barcha 10 ta darajada piksel mozaikalari (`Rows01..Rows10`) va quti tarkibi (`Order`, `Symbol`, `Size`) 100% saqlangan.
+- **productVersion**: `"2.9.5"`
+- **AndroidBundleVersionCode**: `25`
+- **Build Target**: `WebGL` (`MosaicBurrow.Editor.BurrowBuild.Web`)
+- **Archive**: `Builds/PixelHunt-Web.zip` (`8069487` bytes)
+- **Archive SHA-256**: `17db2a40c7d0c0d526b11662bbc206706bd73b08fe2a0c0c5177d9cfd7fcc992`
+- **Source Inventory**: `211` Unity source files, `7` WebGL build files
 
-[Bosh sahifa](../README.md) · [O‘yin arxivi](PixelHunt-Web.zip) · [Manifest](PixelHunt-manifest.json) · [2.6.0 QA arxivi](PixelHunt-2.6.0-QA.md)
+## 2.9.5 Change Summary
 
-## Keng qamrovli tekshiruvlar (2.7.0)
+- **Barcha ekran o‘lchamlarida modallarni vertikal markazlash (`BurrowHud.cs`, `MenuUI.cs`, `PostcardUI.cs`, `Tests/Web/player.cjs`)**:
+  - «No moves left» (`Retry`) va «Restart?» (`RestartDialog`) modallari `l.Stage.center.y` o‘rniga butun ekran markazi `l.Height * 0.5f` bo‘yicha (yuqori lenta uchi va kabinet pasti simmetrik joylashgan holda) markazlashtirildi.
+  - `MenuUI.Panel` (Pauza, Energiya, Sozlamalar), `DrawAdOverlay` va `PostcardUI` (`Complete`, `Album`, `Detail`) kabinet hamda lenta koordinatalari `y = 250` (`360×500`) va `y = 340` (`360×680`) o‘qlari atrofida to‘liq vertikal simmetriyaga keltirildi.
+- **Oldingi jamlanma yangilanishlar (`2.8.0` – `2.9.4`)**:
+  - `2.9.4`: `ModalBlur.shader` 4 bosqichli Gaussian blur + yarim shaffof quyuq ko‘k parda + qirollik kabineti modallari.
+  - `2.9.3`: Oltin hoshiyali 3D stadium-kapsula tugmalar (`EnamelKey.shader`, `EnamelKey.cs`).
+  - `2.9.2`: `PostcardUI.MakePicture` Albom/Detal/G‘alaba otkritkalarida `18×18` 3D emalli piksellar (`FilterMode.Trilinear`).
+  - `2.9.1`: `TrayArt/star.png` (`256×128`) bo‘rtma 3D oltin yulduz va uyalari.
+  - `2.9.0`: Pastki ta’minot bo‘shaganda avtomatik `2×` (`AUTO`) yakuniy tezlik.
+  - `2.8.0`: Har 10 daqiqada `+1 ⚡` avtomatik energiya tiklanishi va `+N` nishonini olib tashlash.
 
-| Tekshiruv | Natija | Qamrov va dalillar |
-| :--- | :--- | :--- |
-| **`StarLedger` va `pixelhunt.progress.v3` saqlovi** | **O‘tdi** | `EnergyWallet.StarLedger`, `BurrowCampaign.cs` (`BoardUntouched` replay himoyasi, `Restore` -> `LastEarnedStars`), `BurrowEnergy.cs`, `BurrowHints.cs` (`hintUsed`), `BurrowAnts.cs` |
-| **Protsedural yulduz UI & 3 tilli matnlar** | **O‘tdi** | `PostcardUI.cs` (`MakeStarTexture`, `TotalStars/30` pill, `LargeCard` pastki qatori `y=459`, `Album` kartasi nishoni), `Words.cs` (`StarNote` `uz`/`en`/`ru`, nol Unicode `★`) |
-| **5 ta daraja muhiti (mood) & tovush bo‘yog‘i** | **O‘tdi** | `GladeArt.ApplyMood` (Orchard Dusk, Cobalt Glade, Jade Mist, Amber Twilight, Starlight Lagoon), `BurrowSound` (`ThemeSfx`, `ThemeFinale`) |
-| **Qoida, solver va moslik testlari** | **100% O‘tdi** | `Tools/test_rules.ps1` (`VerifyStarLedger` + `MosaicRoutes.Revision` + `ChooseHintLane` 10/10), `V3_DEALS_OK` (`1..9`), `check-browser-config.cjs` (`PASS`) |
-| **WebGL build & paketlash (`BurrowBuild.Web` + `--check`)** | **O‘tdi** | Unity `6000.3.10f1` (`UNITY_EXIT=0`), `package_pixelhunt.py --check --url http://127.0.0.1:8523` (`CHECK_EXIT=0`): **209** manba va **7** WebGL fayli mos |
+## Verification Log (`2.9.5`)
 
-## 10 ta daraja bo‘yicha boshqotirma va Hint natijalari (`Verify.cs`)
+1. `Tools/test_rules.ps1`: **PASS** — 10/10 levels validated (`ChooseHintLane` full-clear verified across L01–L10, `16` pigments).
+2. `Tests/Web/check-browser-config.cjs`: **PASS** — `chrome` & `msedge` Playwright defaults, profile restrictions, log gate, and entry point scan PASS.
+3. `Tests/Web/player.cjs` (`validatePreviousDeals()`): **PASS** (`V3_DEALS_OK`).
+4. `MosaicBurrow.Editor.BurrowBuild.Web`: **PASS** (`UNITY_EXIT=0`, 1m27s).
+5. `Tools/package_pixelhunt.py`: **PASS** (`8069487` bytes, `211` source + `7` WebGL files).
 
-| Daraja | O‘lcham | Aktiv piksellar | Qutilar | Minimal/Solver natijasi (`TrySolve`) | Greedy (`first/most/largest`) | Tasodifiy mag‘lubiyat (`ready` / `blind`) | `ChooseHintLane` |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1. Juicy Watermelon | 26×26 | 322 | 15 | 1-slot o‘quv bosqichi | O‘tadi (o‘quv) | — | 100% to‘liq yechim |
-| 2. Sweet Strawberry | 24×26 | 316 | 14 | `!1-slot`; `StrawberryTrace` 4 slotda | `first-ready` ≥3 slot ishlatadi | — | 100% to‘liq yechim |
-| 3. Berry Kitty | 28×28 | 784 | 34 | `!1-slot`; 5 slotda to‘liq yechiladi | 3/3 deadlock @ 281 | 24/24 · 22/24 | 100% to‘liq yechim |
-| 4. Happy Corgi | 28×28 | 784 | 31 | `!1-slot`; 3 slotda to‘liq yechiladi | 3/3 deadlock @ 81 | 10/24 · 18/24 | 100% to‘liq yechim |
-| 5. Rainbow Husky | 28×28 | 784 | 32 | 4 slotda to‘liq yechiladi | 3/3 deadlock @ 124 | 12/24 · 12/24 | 100% to‘liq yechim |
-| 6. Bamboo Panda | 28×28 | 784 | 34 | `!1-slot`; 3 slotda to‘liq yechiladi | 3/3 deadlock @ 98 | 7/24 · 17/24 | 100% to‘liq yechim |
-| 7. Sunny Duckling | 28×28 | 784 | 34 | `!1-slot`; 2 slotda to‘liq yechiladi | 3/3 deadlock @ 43 | 14/24 · 10/24 | 100% to‘liq yechim |
-| 8. Cozy Red Fox | 30×30 | 900 | 40 | `!1-slot`; 2 slotda to‘liq yechiladi | 3/3 deadlock @ 56 | 24/24 · 13/24 | 100% to‘liq yechim |
-| 9. Ice Cream Bunny | 30×30 | 900 | 38 | `!1-slot`; 4 slotda to‘liq yechiladi | 3/3 deadlock @ 64 | 24/24 · 23/24 | 100% to‘liq yechim |
-| 10. Tropical Parrot | 32×32 | 1024 | 39 | `!1-slot`; 3 slotda to‘liq yechiladi | 3/3 deadlock @ 180 | 16/24 · 6/24 | 100% to‘liq yechim |
+## WebGL File Hashes (`Builds/PixelHunt-manifest.json`)
 
-## Paket va manifest
-
-`productVersion: "2.7.0"`, `AndroidBundleVersionCode: 18`. Lokal qayta yig‘ilgan WebGL 2.7.0 paketi hajmi **8 037 704 bayt**, SHA-256 `df00baed5602d69c4756f53455d19daa5049d1a688f9b201ffcc33fb7d6a3caa`. `package_pixelhunt.py --check --url http://127.0.0.1:8523` orqali **209** manba fayli va **7** WebGL fayli tekshirildi — lokal HTTP, diskdagi eksport va ZIP tarkibi mos. [2.6.0 QA arxivi](PixelHunt-2.6.0-QA.md)
+| File | SHA-256 |
+|---|---|
+| `Build/PixelHunt-Web.data.gz` | `5b23219946df1b5a11253de9f249c8815dc342161a4c1d3c19ffc95ec752eed2` |
+| `Build/PixelHunt-Web.framework.js.gz` | `b624f7907bc75e4852845a7a90dcf8f95a8d0c62cec59c80b3a966d49e293278` |
+| `Build/PixelHunt-Web.loader.js` | `0a68e23e9cdccf9263b587be9d9c1b1e4ae1dc6566add3e7ffc14a1e8a6c9220` |
+| `Build/PixelHunt-Web.wasm.gz` | `71fe493c0dc1ca5e807e9f2fb5ce95c4b98308073908ca172ad5f99577bf731c` |
+| `index.html` | `48ffc53ac8edc2208ed79d2ced4ae77f5a84b98b338f98992bdc68d0cbfdfa8e` |
+| `Licenses/LilitaOne-OFL.txt` | `255d5debbb80eb2ea762644311f266a279e8778f00156655a516e2b7781a63e1` |
+| `Licenses/Nunito-OFL.txt` | `580df76c95a1ec5ab878ceb25bb3d85c6a076804e9c970c8c6972aea775fdf65` |
