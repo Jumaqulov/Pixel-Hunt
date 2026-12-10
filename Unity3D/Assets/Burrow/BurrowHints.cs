@@ -4,22 +4,13 @@ namespace MosaicBurrow
 {
     public sealed partial class BurrowGame
     {
-        internal const int FreeHintsPerLevel = 3, AdHintGrant = 2;
+        internal const int FreeHintsPerLevel = 3, AdHintGrant = 1;
         private bool Tutorial => LevelIndex==0 && !tutorialDone;
         private int recallSeat=-1;
-        private float slotHintUntil, noHintsUntil;
+        private float slotHintUntil;
         internal int HintsLeft { get; private set; } = FreeHintsPerLevel;
         internal bool UnlimitedHints => LevelIndex == 0;
-        internal bool CanWatchHintAd => !UnlimitedHints && HintsLeft <= 0 && CrazyPortal.CanRequestRewardedAd();
-        internal string CardHintText
-        {
-            get {
-                if(Tray.FreeSlot<0 && HudTime<slotHintUntil)return Words.WaitForFreeSlot;
-                if(!UnlimitedHints && HintsLeft<=0 && HudTime<noHintsUntil)
-                    return AdErrorNotice ? Words.AdFailed : Words.NoHintsLeft;
-                return null;
-            }
-        }
+        internal string CardHintText => Tray.FreeSlot<0 && HudTime<slotHintUntil ? Words.WaitForFreeSlot : null;
         private ColorTray.Card nextAfterRecall;
         private int recallLane;
         private bool inspectingBoard;
@@ -42,7 +33,6 @@ namespace MosaicBurrow
             nextAfterRecall=null;
             inspectingBoard=false;
             HintsLeft=FreeHintsPerLevel;
-            noHintsUntil=0f;
             if(Tutorial){HintLane=0;HintDepth=0;hintUntil=float.PositiveInfinity;}
         }
         private int HighlightPigment
@@ -100,16 +90,22 @@ namespace MosaicBurrow
                 return Words.FrontOnly;
             }
         }
-        internal void GrantAdHints()
+        private void GrantAdHints()
         {
             HintsLeft += AdHintGrant;
-            noHintsUntil = 0f;
-            TryShowHint();
+            HintLane = -1;
+            recallSeat = -1;
             Save();
         }
 
         internal void ShowHint()
         {
+            if(!HasStarted || OverlayOpen || NoMoves)return;
+            if(!UnlimitedHints && HintsLeft==0){
+                slotHintUntil=0;
+                if(CrazyPortal.CanRequestRewardedAd())BeginAd(AdPurpose.Hint);
+                return;
+            }
             if(TryShowHint())Save();
         }
 
@@ -117,7 +113,6 @@ namespace MosaicBurrow
         {
             if(!UnlimitedHints)HintsLeft--;
             hintUsed=true;
-            noHintsUntil=0f;
             HintLane=lane;HintDepth=depth;hintUntil=Tutorial?float.PositiveInfinity:Time.unscaledTime+6;
             messageUntil=0;
         }
@@ -135,11 +130,6 @@ namespace MosaicBurrow
                 messageUntil=0;
                 return false;
             }
-            if(!UnlimitedHints && HintsLeft<=0){
-                if(CrazyPortal.CanRequestRewardedAd()) StartHintRewardedAd();
-                else noHintsUntil=HudTime+3.5f;
-                return false;
-            }
             int[,] futureBoard=(int[,])tileColors.Clone();
             foreach(int id in delivered)futureBoard[id/Width,id%Width]=-1;
             foreach(var w in workers)futureBoard[w.Delivery.Row,w.Delivery.Column]=-1;
@@ -152,8 +142,9 @@ namespace MosaicBurrow
                 }
             for(int i=0;i<Tray.Slots.Length;i++){
                 var s=Tray.Slots[i];
-                if(s!=null && s.Left-s.Flying>0)
-                    snapshot.Add(new ColorTray.SavedCard(s.Lane,s.Pigment,s.Left-s.Flying,s.Order,i));
+                // The future board already excludes queued targets. Live workers have used their stock.
+                if(s!=null && s.Left>s.Reserved)
+                    snapshot.Add(new ColorTray.SavedCard(s.Lane,s.Pigment,s.Left-s.Reserved,s.Order,i));
             }
             int solvedLane=PuzzleSolver.ChooseHintLane(Level,futureBoard,snapshot.ToArray(),navigation);
             if(solvedLane>=0 && Usable(solvedLane,0)){

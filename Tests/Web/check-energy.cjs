@@ -66,11 +66,14 @@ function installAds(){
  }};
 }
 
+const requests=p=>p.evaluate(()=>window.adRequests.map(r=>r.kind));
+const signalAd=(p,index,method)=>p.evaluate(([i,m])=>window.adRequests[i].callbacks[m](),[index,method]);
+
 async function hintPersistence(browser){
  await play(browser,'hint-persistence',390,{seed:{
   [K.game]:fresh(1),[K.prefs]:settings
  },init:p=>p.addInitScript(installAds)},async t=>{
-  const {g,tap,read,reload,p,shot}=t;
+  const {g,tap,read,reload,p,shot,until}=t;
   await tap(g.play);
   assert.equal((await read()).hintsLeft,3,'a v3 checkpoint without a Hint count starts at three');
   for(const remaining of [2,1,0]){
@@ -85,18 +88,159 @@ async function hintPersistence(browser){
    assert.equal(resumed.hintsLeft,remaining);
    assert.equal(resumed.hintUsed,true);
   }
-  await shot('exhausted-after-reload');
+  await shot('plus-after-reload');
   await tap(g.tool(0));
-  assert.deepEqual(await p.evaluate(()=>window.adRequests.map(r=>r.kind)),['rewarded']);
-  await p.evaluate(()=>{
-   window.adRequests[0].callbacks.adStarted();
-   window.adRequests[0].callbacks.adFinished();
-  });
-  await t.until(s=>s.hintsLeft===1);
+  assert.deepEqual(await requests(p),['rewarded']);
+  await signalAd(p,0,'adStarted');
+  await signalAd(p,0,'adError');
+  await signalAd(p,0,'adFinished');
+  assert.equal((await read()).hintsLeft,0,'a failed request cannot grant a Hint');
+  await tap(g.tool(0));
+  assert.deepEqual(await requests(p),['rewarded','rewarded']);
+  await signalAd(p,1,'adStarted');
+  await t.wait(90);
+  await shot('hint-reward-overlay');
+  await signalAd(p,1,'adFinished');
+  await until(s=>s.hintsLeft===1);
+  await signalAd(p,1,'adFinished');
+  assert.equal((await read()).hintsLeft,1,'a duplicate callback cannot grant another Hint');
+  await shot('one-rewarded-hint');
+  await tap(g.tool(0));
+  assert.equal((await read()).hintsLeft,0,'the first press after the ad uses the banked Hint');
+  await shot('plus-after-using-rewarded-hint');
+
+  // The last highlight is still on screen, but pressing + opens a new request.
+  await tap(g.tool(0));
+  assert.deepEqual(await requests(p),['rewarded','rewarded','rewarded']);
+  await signalAd(p,2,'adStarted');
+  await signalAd(p,2,'adFinished');
+  await until(s=>s.hintsLeft===1);
   await reload();
   await tap(g.play);
   assert.equal((await read()).hintsLeft,1,'the remaining rewarded Hint survives reload');
   await shot('rewarded-hint-after-reload');
+ });
+}
+
+async function hintNoAd(browser){
+ await play(browser,'hint-no-ad',390,{locale:'ru-RU',seed:{
+  [K.game]:{...fresh(1),fast:false,hintsLeft:0,speedBoostsLeft:0},[K.prefs]:settings
+ }},async t=>{
+  const {g,tap,read,p,shot,w,h}=t;
+  await tap(g.play);
+  assert.equal(await p.evaluate(()=>window.PixelHuntCG.canRequestAd('rewarded')),false);
+  // Compare the position of the former notice, with a stationary board and reduced motion.
+  const scale=Math.min(w/358,h/692);
+  const clip={x:Math.round(w*.16),y:Math.round(h-(283+36)*scale),
+   width:Math.round(w*.68),height:Math.round(24*scale)};
+  const notice=()=>p.screenshot({clip});
+  const before=await notice(),state=await read();
+  assert.equal(state.hintsLeft+state.speedBoostsLeft,0);
+  for(const tool of [0,1]){
+   await tap(g.tool(tool));
+   assert.ok(before.equals(await notice()),'a zero-stock tap must leave the notice area quiet');
+   assert.deepEqual(await read(),state);
+  }
+  await shot('zero-stock-plus-without-notice');
+ });
+}
+
+async function speedBoost(browser){
+ const level=0,readyToFinish={...last(level),fast:false};
+ await play(browser,'speed-boost',390,{seed:{
+  [K.game]:readyToFinish,[K.prefs]:settings
+ },init:p=>p.addInitScript(installAds)},async t=>{
+  const {g,tap,read,reload,p,shot,until}=t;
+  const state=async(fast,count)=>{
+   const saved=await read();
+   assert.equal(saved.fast,fast,'current round speed');
+   assert.equal(saved.speedBoostsLeft,count,'campaign boost stock');
+   return saved;
+  };
+  await tap(g.play);
+  await state(false,1); // The legacy global fast setting is true in this fixture.
+  await shot('normal-with-one-boost');
+  await tap(g.tool(1));
+  await state(true,0);
+  await shot('fast-with-plus');
+  await tap(g.tool(1));
+  assert.deepEqual(await requests(p),['rewarded']);
+  await signalAd(p,0,'adStarted');
+  await t.wait(90);
+  await shot('speed-reward-overlay');
+  await signalAd(p,0,'adFinished');
+  await until(s=>s.speedBoostsLeft===1);
+  await signalAd(p,0,'adFinished');
+  await state(true,1);
+  await tap(g.tool(1));
+  await state(true,1);
+  assert.deepEqual(await requests(p),['rewarded']);
+
+  // A stale global 1× preference must not cancel a live boost on reload.
+  await p.evaluate(([k,v])=>localStorage.setItem(k,JSON.stringify(v)),[K.prefs,{...settings,fast:false}]);
+  await reload();await tap(g.play);
+  await state(true,1);
+  await tap(g.card(level,readyToFinish.cards[0].lane));
+  await until(s=>s.collection===1);
+  await tap(g.album(180,539));
+  // The reload starts a new SDK session, so the normal midgame ad can run.
+  if((await read()).level===level){
+   assert.deepEqual(await requests(p),['midgame']);
+   await signalAd(p,0,'adStarted');
+   await signalAd(p,0,'adFinished');
+  }
+  await until(s=>s.level===1);
+  await state(false,1);
+  await shot('next-round-normal-with-stock');
+
+  await tap(g.tool(1));await state(true,0);
+  await tap(g.tool(3));await state(false,0);
+  const ad=(await requests(p)).length;
+  await tap(g.tool(1));
+  assert.equal((await requests(p))[ad],'rewarded');
+  await signalAd(p,ad,'adStarted');
+  await signalAd(p,ad,'adError');
+  await signalAd(p,ad,'adFinished');
+  await state(false,0);
+  await tap(g.tool(1));
+  assert.equal((await requests(p))[ad+1],'rewarded');
+  await signalAd(p,ad+1,'adStarted');
+  await signalAd(p,ad+1,'adFinished');
+  await until(s=>s.speedBoostsLeft===1);
+  await state(false,1);
+  await tap(g.tool(1));await state(true,0);
+ });
+}
+
+async function speedAutoFinale(browser){
+ const level=5,finish={...last(level),fast:false,speedBoostsLeft:1};
+ await play(browser,'speed-auto-finale',390,{seed:{[K.game]:finish,[K.prefs]:settings},init:p=>p.addInitScript(key=>{
+  const set=Storage.prototype.setItem;
+  window.finaleSamples=[];
+  Storage.prototype.setItem=function(k,v){
+   const result=set.call(this,k,v);
+   if(this===localStorage&&k===key){
+    const trip=JSON.parse(v).trips.find(t=>!t.queued);
+    if(trip)window.finaleSamples.push({at:performance.now(),elapsed:trip.elapsed,carrying:trip.carrying});
+   }
+   return result;
+  };
+ },K.game)},async t=>{
+  const {g,tap,read,p,shot,until,write}=t;
+  await tap(g.play);
+  assert.equal((await read()).fast,false);
+  await tap(g.card(level,finish.cards[0].lane));
+  await until(s=>s.trips.some(k=>!k.queued));
+  await shot('free-auto-finale-with-stock');
+  await tap(g.tool(1));
+  await until(s=>s.trips.some(k=>k.carrying));
+  const {spawned,picked}=await p.evaluate(()=>({spawned:window.finaleSamples[0],picked:window.finaleSamples.find(s=>s.carrying)}));
+  const pace=(picked.elapsed-spawned.elapsed)*1000/(picked.at-spawned.at);
+  assert.ok(pace>1.64&&pace<2.36,'automatic finale pace: '+pace);
+  const cleared=await until(s=>s.collection===2**(level+1)-1);
+  assert.equal(cleared.fast,false);
+  assert.equal(cleared.speedBoostsLeft,1,'automatic speed must not consume stock');
+  write('auto-speed',{spawned,picked,pace,fast:cleared.fast,speedBoostsLeft:cleared.speedBoostsLeft});
  });
 }
 
@@ -198,6 +342,6 @@ async function started(browser){
 }
 
 entry(module,async b=>{
- for(const suite of [atomic,hint,hintPersistence,ads,regenDuringAd,midgame,started])await suite(b);
+ for(const suite of [atomic,hint,hintPersistence,hintNoAd,speedBoost,speedAutoFinale,ads,regenDuringAd,midgame,started])await suite(b);
 });
-Object.assign(module.exports,{atomic,hint,hintPersistence,ads,regenDuringAd,midgame,started});
+Object.assign(module.exports,{atomic,hint,hintPersistence,hintNoAd,speedBoost,speedAutoFinale,ads,regenDuringAd,midgame,started});

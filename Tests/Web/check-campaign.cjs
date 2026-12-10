@@ -28,6 +28,9 @@ function settled(state){
  const open=exposed(state);
  return state.cards.every(c=>c.seat<0||!open.has(c.pigment));
 }
+function delivered(state,order){
+ return !state.cards.some(c=>c.order===order)&&!state.trips.some(t=>t.order===order);
+}
 async function playTrace(t,i,orders,{finish=false,captureAt=[]}={}){
  const {read,tap,g,shot,write,until}=t,steps=[];
  let state=inspect(await read());
@@ -69,7 +72,7 @@ async function berryOpening(t){
  }
  for(const order of [1,8,2,3,13,30]){
   await send(order);
-  lime.push(inspect(await until(s=>!s.cards.some(c=>c.order===order),45000)));
+  lime.push(inspect(await until(s=>delivered(s,order),45000)));
   write('berry-opening-trace',{lime});
  }
  const before=inspect(await read());
@@ -98,7 +101,7 @@ async function berryOpening(t){
  await shot('berry-red-selected');
  const resumed=inspect(await until(s=>s.trips.some(trip=>trip.seat===yellow.seat),45000));
  await shot('berry-yellow-resumed');
- const redSettled=inspect(await until(s=>!s.cards.some(c=>c.order===yellowOrder||c.order===redOrder),45000));
+ const redSettled=inspect(await until(s=>delivered(s,yellowOrder)&&delivered(s,redOrder),45000));
  assert.equal(redSettled.delivered.length,before.delivered.length+44);
  write('berry-dependency',{before,working,waiting,redWorking,resumed,settled:redSettled});
  return sent;
@@ -144,9 +147,10 @@ async function full(browser,count=3){
  await play(browser,'campaign',907,{},async t=>{
   const {read,tap,g,until,shot,write}=t;
   assert.equal(await read(),null);await tap(g.play);
-  await tap(g.tool(1));assert.equal((await read()).fast,true);
+  await tap(g.tool(1));
   for(let i=0;i<count;i++){
    const s=inspect(await read());assert.equal(s.level,i);assert.deepEqual(s.cards,levels[i].cards);
+   assert.equal(s.fast,i===0);assert.equal(s.speedBoostsLeft,0);
    assert.equal(s.delivered.length,0);await shot('opening-'+i);
    if(i===2){
     const opened=await berryOpening(t);
@@ -175,7 +179,10 @@ async function endings(browser,start=3){
   await tap(g.play);await tap(g.card(i,last(i).cards[0].lane));
   const s=inspect(await until(v=>v.collection===2**(i+1)-1,35000));
   assert.equal(s.delivered.length,levels[i].ids.length);await shot('postcard');await tap(g.album(180,539));
-  if(i+1<levels.length){const next=await until(v=>v.level===i+1);assert.deepEqual(next.cards,levels[i+1].cards)}
+   if(i+1<levels.length){
+    const next=await until(v=>v.level===i+1);assert.deepEqual(next.cards,levels[i+1].cards);
+    assert.equal(next.fast,false);assert.equal(next.speedBoostsLeft,1);
+   }
   else{await shot('album');await t.reload();assert.equal((await read()).collection,1023)}
   console.log('LAST ONLY',levels[i].name);
  });

@@ -60,7 +60,6 @@ namespace MosaicBurrow
 
             if (t >= totalLen)
             {
-                Tray.Arrive(worker.Slot);
                 delivered.Add(worker.Delivery.Row*Width+worker.Delivery.Column);
                 Progress=delivered.Count;dirty=true;
                 if(!restoring)
@@ -177,9 +176,12 @@ namespace MosaicBurrow
             if (tintedAntPaint.TryGetValue(pigment, out var shell)) return shell;
             shell = (Material[])antPaint.Clone();
             ColorUtility.TryParseHtmlString(CrewColors[BerryPicture.Symbols.IndexOf(pigment)],out Color color);
+            bool white = pigment == 'W';
+            Color shade = white ? new Color(.82f, .82f, .82f) : new Color(.13f, .10f, .18f);
+            // White shells keep a little contrast for seams and limbs without taking on the dark crew shade.
             for (int part = 0; part < 4; part++)
                 shell[part] = new Material(antPaint[part])
-                    { color = Color.Lerp(color, new Color(0.13f, 0.10f, 0.18f), 0.10f + part * 0.27f) };
+                    { color = Color.Lerp(color, shade, white ? part / 3f : .10f + part * .27f) };
             tintedAntPaint.Add(pigment, shell);
             return shell;
         }
@@ -413,7 +415,7 @@ namespace MosaicBurrow
 
         private sealed class Worker
         {
-            internal readonly int Slot;
+            internal readonly int Slot, Order;
             internal readonly MosaicRoutes.Delivery Delivery;
             internal readonly char Pigment;
             internal readonly float Started;
@@ -421,8 +423,8 @@ namespace MosaicBurrow
             internal readonly Actor Actor;
             internal Vector3 PickupPosition;
             internal Quaternion PickupRotation;
-            internal Worker(int slot, MosaicRoutes.Delivery delivery, char pigment, float started, Route outbound, Route inbound, Actor actor) =>
-                (Slot, Delivery, Pigment, Started, Outbound, Inbound, Actor) = (slot, delivery, pigment, started, outbound, inbound, actor);
+            internal Worker(int slot, int order, MosaicRoutes.Delivery delivery, char pigment, float started, Route outbound, Route inbound, Actor actor) =>
+                (Slot, Order, Delivery, Pigment, Started, Outbound, Inbound, Actor) = (slot, order, delivery, pigment, started, outbound, inbound, actor);
         }
 
         private sealed class Particle

@@ -123,14 +123,10 @@ namespace MosaicBurrow
                 if (!branchTray.TryPlace(lane, 0, branchRoutes, out int seat, out var first)) continue;
                 if (first.Path != null)
                 {
+                    branchTray.Depart(seat, reserved: true);
                     branchRoutes.Collect(first);
                     branchBoard[first.Row, first.Column] = -1;
-                    branchTray.Arrive(seat);
                     remaining--;
-                }
-                else
-                {
-                    branchTray.Slots[seat].Flying = 0;
                 }
                 SettleExisting(branchTray, branchRoutes, branchBoard, ref remaining);
                 if (SolveFrom(level, branchBoard, branchTray.Capture(), level.Seats, perBranchBudget, out _, out _))
@@ -233,7 +229,7 @@ namespace MosaicBurrow
                     var changed = new List<(int Row, int Col, int Pig)>();
 
                     var card = lanes[lane][depths[lane]++];
-                    slots[free] = new ColorTray.Slot(card, lane) { Flying = 0 };
+                    slots[free] = new ColorTray.Slot(card, lane);
                     occupied++;
                     if (occupied > bestPeak) bestPeak = occupied;
                     orders.Add(card.Order);
@@ -310,8 +306,6 @@ namespace MosaicBurrow
 
         private static void SettleExisting(ColorTray tray, MosaicRoutes routes, int[,] board, ref int remaining)
         {
-            for (int s = 0; s < tray.Slots.Length; s++)
-                if (tray.Slots[s] != null) tray.Slots[s].Flying = 0;
             bool advanced;
             do
             {
@@ -320,10 +314,9 @@ namespace MosaicBurrow
                 {
                     var sl = tray.Slots[s];
                     if (sl == null || !routes.TryReserve(sl.Pigment, out var trip)) continue;
-                    sl.Flying++;
+                    tray.Depart(s);
                     routes.Collect(trip);
                     board[trip.Row, trip.Column] = -1;
-                    tray.Arrive(s);
                     remaining--;
                     advanced = true;
                 }
@@ -346,7 +339,7 @@ namespace MosaicBurrow
             for (int i = 0; i < slots.Length; i++)
             {
                 var copy = snap[i];
-                slots[i] = copy.Left == 0 ? null : new ColorTray.Slot(new ColorTray.Card(copy.Pigment, copy.Left, copy.Order), copy.Lane) { Flying = 0 };
+                slots[i] = copy.Left == 0 ? null : new ColorTray.Slot(new ColorTray.Card(copy.Pigment, copy.Left, copy.Order), copy.Lane);
             }
         }
 

@@ -48,7 +48,7 @@ internal static class Pace
             {
                 var w = live[i];
                 if (!w.carrying && t >= w.start + w.travel) { nav.Collect(w.d); w.carrying = true; }
-                if (t >= w.start + 2 * w.travel) { tray.Arrive(w.seat); done++; live.RemoveAt(i); }
+                if (t >= w.start + 2 * w.travel) { done++; live.RemoveAt(i); }
             }
             if (done == level.ActiveCount)
             {
@@ -58,18 +58,19 @@ internal static class Pace
             if (live.Count >= cap) { full++; continue; }
             if (t + 1e-8 < next) continue;
             Trip worker = null;
-            if (queued.Count > 0) worker = queued.Dequeue();
+            bool reserved = queued.Count > 0;
+            if (reserved) worker = queued.Dequeue();
             else for (int i = 0; i < level.Seats; i++)
             {
                 int j = (turn + i) % level.Seats;
                 var s = tray.Slots[j];
-                if (s == null || s.Left <= s.Flying || !nav.TryReserve(s.Pigment, out var d)) continue;
+                if (s == null || s.Left <= s.Reserved || !nav.TryReserve(s.Pigment, out var d)) continue;
                 worker = new Trip { seat = j, d = d };
-                s.Flying++;
                 turn = (j + 1) % level.Seats;
                 break;
             }
             if (worker == null) continue;
+            tray.Depart(worker.seat, reserved);
             double approach = Math.Sqrt(.5 * .5 + .13 * .13) + Math.Sqrt(.1175 * .1175 + .2625 * .2625 + .071 * .071);
             worker.travel = (approach + (worker.d.Path.Length - 1) * .235) / speed;
             travel += 2 * worker.travel;

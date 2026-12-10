@@ -13,6 +13,8 @@ namespace MosaicBurrow
             public int music, effects;
         }
 
+        internal const int InitialSpeedBoosts = 1, AdSpeedGrant = 1;
+        internal int SpeedBoostsLeft { get; private set; } = InitialSpeedBoosts;
         internal bool ReducedMotion { get; private set; }
         internal bool SettingsFailed { get; private set; }
         // Four audible steps. A negative value remembers the last level while muted.
@@ -33,8 +35,6 @@ namespace MosaicBurrow
             SaveSettings();
         }
 
-        // Load after the campaign. Its speed is the migration default for older
-        // saves, but a separate preference always wins, even on a fresh board.
         internal void LoadSettings()
         {
             string json = ProgressStore.ReadSettings();
@@ -50,7 +50,6 @@ namespace MosaicBurrow
                     if (prefs == null || (prefs.version != 1 && prefs.version != 2)) SettingsFailed = true;
                     else
                     {
-                        Fast = prefs.fast;
                         ReducedMotion = prefs.reducedMotion;
                         if(prefs.version==2)
                         {
@@ -71,25 +70,32 @@ namespace MosaicBurrow
 
         private void SaveSettings()
         {
-            var prefs = new Preferences { version = 2, fast = Fast, reducedMotion = ReducedMotion,
+            // Keep the version 2 shape for older readers. The round checkpoint owns speed.
+            var prefs = new Preferences { version = 2, fast = false, reducedMotion = ReducedMotion,
                 music = MusicLevel, effects = EffectsLevel };
             SettingsFailed = !ProgressStore.WriteSettings(JsonUtility.ToJson(prefs));
         }
 
-        internal void ToggleSpeed()
+        internal void UseSpeedBoost()
         {
-            if (AutoFast)
+            if (!HasStarted || OverlayOpen || NoMoves) return;
+            if (SpeedBoostsLeft == 0)
             {
-                autoFast = false;
-                SyncGait();
+                if (CrazyPortal.CanRequestRewardedAd()) BeginAd(AdPurpose.Speed);
                 return;
             }
-            Fast = !Fast;
-            autoFast = false;
+            if (EffectiveFast) return;
+
+            SpeedBoostsLeft--;
+            Fast = true;
             SyncGait();
-            SaveSettings();
-            // Keep the legacy speed field useful for existing checkpoint readers.
-            if (HasStarted) Save();
+            Save();
+        }
+
+        private void GrantAdSpeedBoost()
+        {
+            SpeedBoostsLeft += AdSpeedGrant;
+            Save();
         }
 
         internal void ToggleMotion()

@@ -17,10 +17,11 @@ namespace MosaicBurrow
         private Material trim,inset,bed;
         private bool initialized;
         // Long return paths dominate the big pictures (see Tests/Pace.cs).
-        // Grow the crew gradually. Keep the three starter boards at their original pace.
+        // The larger pictures can sustain more simultaneous workers and shorter dispatch gaps.
         private int ConcurrentWorkers => Total >= 1000 ? 24 : Total >= 400 ? 20 : Total >= 200 ? 16 : 12;
         private float DispatchInterval => Total >= 1000 ? .12f : Total >= 400 ? .17f : Total >= 200 ? .23f : .32f;
-        private float WalkSpeed => Total >= 1000 ? 2.10f : Total >= 400 ? 1.90f : Total >= 200 ? 1.72f : 1.55f;
+        private float LegacyWalkSpeed => Total >= 1000 ? 2.10f : Total >= 400 ? 1.90f : Total >= 200 ? 1.72f : 1.55f;
+        private float WalkSpeed => LegacyWalkSpeed * 1.12f;
         private float GaitSpeed => (EffectiveFast ? 1.8f : .9f) * (WalkSpeed / 1.55f);
         private const float TraySurface = 0.081f;
         public static readonly string[] CrewNames = BerryPicture.Names;
@@ -417,7 +418,8 @@ namespace MosaicBurrow
             Tray=new ColorTray(Level);
             for(int i=0;i<ColorTray.Columns;i++){RaisedAt[i]=-100;ToSeat[i]=-1;MovedCard[i]=null;}
             for(int i=0;i<ColorTray.SlotCount;i++){SeatPlacedAt[i]=-100;SeatFromLane[i]=-1;}
-            HintLane=-1;messageUntil=0;slotHintUntil=0;tutorialDone=false;hintUsed=false;autoFast=false;
+            HintLane=-1;messageUntil=0;slotHintUntil=0;tutorialDone=false;hintUsed=false;
+            Fast=false;autoFast=false;
             dirty=false;saveImmediate=false;deliveriesSinceSave=0;savedProgress=0;savedCarrying=false;
             Progress=0;waveTime=0;nextDispatch=0;turn=0;
             art.ApplyMood(LevelIndex,gladeCamera,trim,inset);
@@ -459,18 +461,17 @@ namespace MosaicBurrow
         private Vector3 BoardCell(int row, int column, float height) =>
             new((Width * 0.5f - column - 0.5f) * Cell, height, (row - Height * 0.5f + 0.5f) * Cell);
 
-        private void Dispatch(int slot, MosaicRoutes.Delivery delivery,bool first=false)
+        private void Dispatch(int slot, MosaicRoutes.Delivery delivery,bool reserved=false)
         {
-            var slotObj = Tray.Slots[slot];
-            bool wokeWaitingSlot = !first && slotObj != null && slotObj.Flying == 0;
-            Spawn(slot,delivery,0);
-            if(!first && slotObj!=null)slotObj.Flying++;
+            bool checkpoint = reserved || workers.Count == 0;
+            Spawn(slot,Tray.Slots[slot].Order,delivery,0);
+            Tray.Depart(slot,reserved);
             nextDispatch=waveTime+DispatchInterval;
             dirty=true;
-            if (wokeWaitingSlot) saveImmediate = true;
+            if(checkpoint || Tray.Slots[slot]==null)saveImmediate=true;
         }
 
-        private Worker Spawn(int slot, MosaicRoutes.Delivery delivery, float elapsed)
+        private Worker Spawn(int slot, int order, MosaicRoutes.Delivery delivery, float elapsed)
         {
             char pigment = Level.Rows[delivery.Row][delivery.Column];
             float slotCol = SlotColumnFloat(slot);
@@ -538,7 +539,7 @@ namespace MosaicBurrow
                     : Quaternion.LookRotation(Vector3.back);
                 actor.Object.transform.localScale = Vector3.one * (AntScale * .76f);
             }
-            var worker = new Worker(slot, delivery, pigment, waveTime - elapsed, new Route(outPtsScratch.ToArray()), new Route(inPtsScratch.ToArray()), actor);
+            var worker = new Worker(slot, order, delivery, pigment, waveTime - elapsed, new Route(outPtsScratch.ToArray()), new Route(inPtsScratch.ToArray()), actor);
             workers.Add(worker);
             return worker;
         }
@@ -548,7 +549,6 @@ namespace MosaicBurrow
             if (!Ready) return;
             UpdateSound();
             if (Screen.width != viewportWidth || Screen.height != viewportHeight) UpdateViewport();
-            SyncDock3D();
             TickRewardedAd();
             TickEnergyRegen();
             CheckLossEnergy();
@@ -568,7 +568,7 @@ namespace MosaicBurrow
                 {
                     int index=(turn+i)%Tray.Slots.Length;
                     var slot=Tray.Slots[index];
-                    if(slot==null || slot.Left<=slot.Flying || !navigation.TryReserve(slot.Pigment,out var target)) continue;
+                    if(slot==null || slot.Left<=slot.Reserved || !navigation.TryReserve(slot.Pigment,out var target)) continue;
                     Dispatch(index,target);
                     turn=(index+1)%Tray.Slots.Length;
                     break;
@@ -582,6 +582,7 @@ namespace MosaicBurrow
         private void LateUpdate()
         {
             if (!Ready) return;
+            SyncDock3D();
             if (!GameplayModalOpen)
             {
                 blurCached = false;
@@ -607,7 +608,6 @@ namespace MosaicBurrow
                 var sh = Resources.Load<Shader>("ModalBlur");
                 if (sh != null) modalBlurMat = new Material(sh) { hideFlags = HideFlags.HideAndDontSave };
             }
-            SyncDock3D();
             var prevActive = RenderTexture.active;
             try
             {

@@ -444,8 +444,10 @@ namespace MosaicBurrow
                 Box(new(bar.x+2+xOff,bar.y+2,seg,bar.height-4),PlayGreen,8);
                 if(!g.MidgameBreak)
                 {
-                    if(g.HintAdReward)StrokedText(new Rect(card.x+24,card.y+156,card.width-48,38),Words.Hint+" +"+BurrowGame.AdHintGrant,20,Gold,Navy);
-                    else DrawBoltLabel(new Rect(card.x+24,card.y+156,card.width-48,38),"+2",20,24f,5f,Gold,Navy);
+                    Rect reward=new(card.x+24,card.y+156,card.width-48,38);
+                    if(g.HintAdReward)StrokedText(reward,Words.Hint+" +"+BurrowGame.AdHintGrant,20,Gold,Navy);
+                    else if(g.SpeedAdReward)StrokedText(reward,Words.SpeedBoost+" +"+BurrowGame.AdSpeedGrant,20,Gold,Navy);
+                    else DrawBoltLabel(reward,"+2",20,24f,5f,Gold,Navy);
                 }
             }
             finally {GUI.matrix=prior;}
@@ -461,8 +463,7 @@ namespace MosaicBurrow
 
             Card(new(28,130,304,56));
             Text(new(38,130,96,56),Words.Speed,19,Ink);
-            if(Speed(new(140,135,86,46),"1×",!g.Fast) && g.Fast)g.ToggleSpeed();
-            if(Speed(new(236,135,86,46),"2×",g.Fast) && !g.Fast)g.ToggleSpeed();
+            Text(new(140,130,182,56),g.EffectiveFast?"2×":"1×",23,SubInk);
 
             Volume(g,192,true);
             Volume(g,254,false);
@@ -518,16 +519,6 @@ namespace MosaicBurrow
         {
             Rect cap=EnamelKey.Draw(r,color);
             StrokedText(Inset(cap,8f,0f),caption,size,Color.white,EnamelKey.StrokeFor(color));
-            return MenuKeys.Button(r);
-        }
-
-        private static bool Speed(Rect r,string caption,bool active)
-        {
-            Color face=active?EnamelKey.Emerald:EnamelKey.Slate;
-            Rect cap=EnamelKey.Draw(r,face);
-            if(active)TintedIcon(new(cap.x+11,cap.center.y-8,16,16),Symbol.Check,Color.white);
-            Rect txtRect=new(cap.x+(active?10:0),cap.y,cap.width-(active?10:0),cap.height);
-            StrokedText(txtRect,caption,20,Color.white,EnamelKey.StrokeFor(face));
             return MenuKeys.Button(r);
         }
 

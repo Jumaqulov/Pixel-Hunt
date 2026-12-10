@@ -423,17 +423,12 @@ namespace MosaicBurrow
 
         private void Tools(BurrowLayout l,bool interactive)
         {
-            string hBadge=null;
-            Color hCol=default;
-            if(!game.UnlimitedHints)
-            {
-                hBadge=game.HintsLeft>0?game.HintsLeft.ToString():(game.CanWatchHintAd?"AD":"0");
-                hCol=game.HintsLeft>0?CobaltBtn:(game.CanWatchHintAd?Green:Hex("#5A1428"));
-            }
-            if(Tool(l.Tool(0),hint,Words.Hint,interactive,hBadge,hCol))game.ShowHint();
+            int? hintStock=game.UnlimitedHints?null:game.HintsLeft;
+            if(Tool(l.Tool(0),hint,Words.Hint,interactive,hintStock))game.ShowHint();
             bool fastNow=game.EffectiveFast;
-            if(Tool(l.Tool(1),fastNow?speed2x:speed1x,fastNow?"2x":"1x",interactive,
-                game.AutoFast?"AUTO":null,Green))game.ToggleSpeed();
+            string speedLabel=game.AutoFast?"AUTO":fastNow?"2x":"1x";
+            if(Tool(l.Tool(1),fastNow?speed2x:speed1x,speedLabel,interactive,game.SpeedBoostsLeft))
+                game.UseSpeedBoost();
             if(Tool(l.Tool(2),album,Words.Album,true))game.OpenCollection();
             if(Tool(l.Tool(3),restart,Words.Retry,true))game.RequestRestart();
         }
@@ -565,7 +560,7 @@ namespace MosaicBurrow
             if(Event.current.type==EventType.Repaint)GUI.DrawTextureWithTexCoords(r,states,new Rect(id*.25f,0,.25f,1));
         }
 
-        private bool Tool(Rect hit,Texture2D icon,string text,bool enabled,string badge=null,Color badgeFill=default)
+        private bool Tool(Rect hit,Texture2D icon,string text,bool enabled,int? stock=null)
         {
             const float size=56;
             Rect ring=new(hit.center.x-size/2,hit.y+2,size,size);
@@ -578,17 +573,16 @@ namespace MosaicBurrow
                 if(medallion!=null)GUI.DrawTexture(rDraw,medallion);
                 if(icon!=null)
                 {
-                    float ico=text=="2x" || text=="1x"?34f:30f;
+                    float ico=icon==speed2x || icon==speed1x?34f:30f;
                     GUI.DrawTexture(new Rect(rDraw.center.x-ico*.5f,rDraw.center.y-ico*.54f,ico,ico),icon);
                 }
                 GUI.color=prevCol;
-                if(!string.IsNullOrEmpty(badge))
+                if(stock is int count)
                 {
-                    float bw=badge.Length>2?38f:badge.Length>1?25f:20f;
-                    Rect chip=new(rDraw.xMax-bw+3f,rDraw.y-1f,bw,16.5f);
+                    Rect chip=new(rDraw.xMax-17f,rDraw.y-1f,20f,16.5f);
                     Box(chip,Gold,8.25f);
-                    Box(Inset(chip,1.3f,1.3f),badgeFill,7f);
-                    StrokedLabel(chip,badge,10,Color.white,Deep);
+                    Box(Inset(chip,1.3f,1.3f),count>0?CobaltBtn:Green,7f);
+                    StrokedLabel(chip,count>0?count.ToString():"+",10,Color.white,Deep);
                 }
             }
             StrokedLabel(new(hit.x,rDraw.yMax-13,hit.width,18),text,13,enabled?Color.white:SubText,Deep);

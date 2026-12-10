@@ -111,14 +111,14 @@ internal static class Verify
         Check(tray.QueueBlocked(0, 1) && !tray.CanPlace(0, 1, nav) && !tray.TryPlace(0, 1, nav, out _, out _),
             "Rear box must be blocked behind the front row.");
 
-        // Synthetic test ensuring zero-open front box enters slot waiting with Flying == 0.
+        // A zero-open box has no reserved departure while it waits in the slot.
         var ring = new LevelInfo("Locked Center", new[] { "KKK", "KRK", "KKK" }, 5, 3,
             new[] { (0, 'K', 8, 0), (1, 'R', 1, 1) });
         var (wTray, wNav) = Fresh(ring);
         Check(wTray.OpenCount(1, 0, wNav) == 0 && wTray.CanPlace(1, 0, wNav),
             "Any front-row box must be selectable into a free slot even when 0 targets are open.");
         Check(wTray.TryPlace(1, 0, wNav, out int waitSeat, out var none) && none.Path == null &&
-              wTray.Slots[waitSeat].Flying == 0 && wTray.Slots[waitSeat].Left == 1,
+              wTray.Slots[waitSeat].Reserved == 0 && wTray.Slots[waitSeat].Left == 1,
             "Zero-open front box should enter slot in waiting state.");
         wTray.TapSlot(waitSeat);
         Check(wTray.Slots[waitSeat] != null && !wTray.FindRecall(wNav, out _, out _, out _),
@@ -156,19 +156,52 @@ internal static class Verify
         (restored, routes) = Fresh(level);
         restored.Restore(level, saved, tray.Preferred);
         routes.RestoreReservation(trip);
-        restored.Slots[seat].Flying++;
+        restored.Slots[seat].Reserved++;
         Check(!routes.Open(trip.Row, trip.Column, trip.Crew), "Restored reservation still reported open.");
+        Check(restored.Slots[seat].Left == card.Size, "Restoring a queued ant charged the crate before launch.");
+        restored.Depart(seat, reserved: true);
+        Check(restored.Slots[seat].Left == card.Size - 1 && restored.Slots[seat].Reserved == 0,
+            "Launching the restored trip must consume one ant and clear its reservation.");
         int revBeforeCollect = routes.Revision;
         routes.Collect(trip);
         Check(routes.Revision == revBeforeCollect + 1, "Collect must advance MosaicRoutes.Revision.");
-        restored.Arrive(seat);
-        Check(restored.Slots[seat].Left == card.Size - 1, "Delivery after restore lost or duplicated a bead.");
+        Check(restored.Slots[seat].Left == card.Size - 1, "Collecting a bead charged its crate a second time.");
 
         saved[0].size++;
         bool rejected = false;
         try { new ColorTray(level).Restore(level, saved, -1); }
         catch (ArgumentException) { rejected = true; }
         Check(rejected, "Tampered card quantity survived restore.");
+    }
+
+    private static void DeparturesFreeSlots()
+    {
+        var level = new LevelInfo("Dispatch", new[] { "RRK" }, 5, 3,
+            new[] { (0, 'R', 2, 0), (0, 'K', 1, 1) });
+        var (tray, nav) = Fresh(level);
+        Check(tray.TryPlace(0, 0, nav, out int seat, out var first) && first.Path != null,
+            "The test crate should reserve its first target.");
+        Check(tray.Slots[seat].Left == 2 && tray.Slots[seat].Reserved == 1,
+            "Reserving a target must leave both ants counted in the crate.");
+
+        tray.Depart(seat, reserved: true);
+        Check(tray.Slots[seat].Left == 1 && tray.Slots[seat].Reserved == 0 && nav.Occupied(first.Row, first.Column),
+            "The first departure must consume one ant before its target is collected.");
+        Check(nav.TryReserve(Pig('R'), out var last), "The last ant should have another matching target.");
+        tray.Depart(seat);
+        Check(tray.FreeSlot == seat && tray.Slots[seat] == null && nav.Occupied(last.Row, last.Column),
+            "The final departure must release the crate's slot while its target remains on the board.");
+        Check(tray.TryPlace(0, 0, nav, out int reused, out var replacement) && reused == seat && replacement.Path != null,
+            "The next crate should be able to reuse the released slot before either former ant finishes.");
+        var next = tray.Slots[seat];
+        nav.Collect(first);
+        nav.Collect(last);
+        Check(tray.Slots[seat] == next && next.Left == 1 && next.Reserved == 1,
+            "Collecting former targets must leave the replacement crate and its reservation intact.");
+        tray.Depart(seat, reserved: true);
+        nav.Collect(replacement);
+        Check(tray.SupplyEmpty && tray.Slots[seat] == null && nav.Remaining(Pig('R')) + nav.Remaining(Pig('K')) == 0,
+            "Both departing crates must deliver exactly their original inventory.");
     }
 
     private static void FullSlots()
@@ -198,14 +231,13 @@ internal static class Verify
         var emptyRestored = new ColorTray(lvl);
         emptyRestored.Restore(lvl, emptySupplySnap, -1);
         Check(emptyRestored.SupplyEmpty, "Restoring an all-slotted checkpoint must preserve SupplyEmpty.");
+        tray.Depart(kSeat, reserved: true);
         nav.Collect(first);
-        tray.Arrive(kSeat);
         while (tray.Slots[kSeat] != null)
         {
             Check(nav.TryReserve(Pig('K'), out var next), "Outer frame stalled.");
-            tray.Slots[kSeat].Flying++;
+            tray.Depart(kSeat);
             nav.Collect(next);
-            tray.Arrive(kSeat);
             if (nav.Available(Pig('V')) > 0) break;
         }
         Check(ColorTray.IsWorking(tray.Slots[vSeat], nav) && nav.TryReserve(Pig('V'), out var unlocked) &&
@@ -243,7 +275,7 @@ internal static class Verify
         {
             if (Occupied >= capacity || !Tray.TryPlace(lane, 0, Routes, out int seat, out var first)) return false;
             PeakSlots = Math.Max(PeakSlots, Occupied);
-            if (first.Path != null) Deliver(seat, first);
+            if (first.Path != null) Deliver(seat, first, reserved: true);
             bool advanced;
             do
             {
@@ -252,7 +284,6 @@ internal static class Verify
                 {
                     var slot = Tray.Slots[i];
                     if (slot == null || !Routes.TryReserve(slot.Pigment, out var trip)) continue;
-                    slot.Flying++;
                     Deliver(i, trip);
                     advanced = true;
                 }
@@ -261,10 +292,10 @@ internal static class Verify
             return true;
         }
 
-        private void Deliver(int seat, MosaicRoutes.Delivery trip)
+        private void Deliver(int seat, MosaicRoutes.Delivery trip, bool reserved = false)
         {
+            Tray.Depart(seat, reserved);
             Routes.Collect(trip);
-            Tray.Arrive(seat);
             Delivered++;
         }
     }
@@ -382,9 +413,9 @@ internal static class Verify
             {
                 var slot = tray.Slots[s];
                 if (slot == null || !routes.TryReserve(slot.Pigment, out var trip)) continue;
+                tray.Depart(s);
                 board[trip.Row, trip.Column] = -1;
                 routes.Collect(trip);
-                tray.Arrive(s);
                 remaining--;
                 advanced = true;
             }
@@ -449,14 +480,10 @@ internal static class Verify
             if (!tray.TryPlace(chosenLane, 0, routes, out int seat, out var first)) break;
             if (first.Path != null)
             {
+                tray.Depart(seat, reserved: true);
                 board[first.Row, first.Column] = -1;
                 routes.Collect(first);
-                tray.Arrive(seat);
                 remaining--;
-            }
-            else
-            {
-                tray.Slots[seat].Flying = 0;
             }
             int occ = CountOccupied(tray);
             if (occ > peak) peak = occ;
@@ -481,14 +508,10 @@ internal static class Verify
             Check(tray.TryPlace(lane, 0, routes, out int seat, out var first), $"{level.Name} ChooseHintLane chose invalid lane {lane}.");
             if (first.Path != null)
             {
+                tray.Depart(seat, reserved: true);
                 board[first.Row, first.Column] = -1;
                 routes.Collect(first);
-                tray.Arrive(seat);
                 remaining--;
-            }
-            else
-            {
-                tray.Slots[seat].Flying = 0;
             }
             SettleSimulation(tray, routes, board, ref remaining);
             steps++;
@@ -687,9 +710,9 @@ internal static class Verify
             {
                 var s = tray.Slots[i];
                 if (s == null) continue;
-                if (s.Flying < s.Left && pending.Count < simultaneous * 2 && nav.TryReserve(s.Pigment, out var trip))
+                if (s.Reserved < s.Left && pending.Count < simultaneous * 2 && nav.TryReserve(s.Pigment, out var trip))
                 {
-                    s.Flying++;
+                    s.Reserved++;
                     pending.Enqueue((i, trip));
                 }
             }
@@ -699,9 +722,9 @@ internal static class Verify
             var p = e.Trip;
             Check(!seen[p.Row, p.Column] && p.Crew == tray.Slots[e.Seat].Pigment && p.Crew == Pig(level.Rows[p.Row][p.Column]),
                 "Duplicate or mismatched delivery.");
+            tray.Depart(e.Seat, reserved: true);
             seen[p.Row, p.Column] = true;
             nav.Collect(p);
-            tray.Arrive(e.Seat);
             delivered++;
         }
         Check(delivered == level.ActiveCount && cards == level.Deal.Length, $"{level.Name}: did not clear all pixels.");
@@ -813,6 +836,7 @@ internal static class Verify
         ShapedSilhouetteRouting();
         FrontRowAndWaitingSlots();
         RoundTripAndPreferences();
+        DeparturesFreeSlots();
         FullSlots();
         LastTargetAndUnlock();
         EnergyEconomy();

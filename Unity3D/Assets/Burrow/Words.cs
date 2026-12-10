@@ -177,7 +177,7 @@ namespace MosaicBurrow
         internal static string AdFailed => Pick("Reklama ochilmadi.", "Ad unavailable.", "Реклама недоступна.");
         internal static string CommercialBreak => Pick("Qisqa tanaffus…", "Short break…", "Короткая пауза…");
         internal static string EnergyReady => Pick("O‘ynash uchun energiya yetarli!", "You have energy ready to play!", "Энергии достаточно для игры!");
-        internal static string NoHintsLeft => Pick("Bepul yordam tugadi.", "No free hints left.", "Бесплатные подсказки закончились.");
+        internal static string SpeedBoost => Pick("2× tezlik", "2× boost", "Ускорение 2×");
         internal static string StarNote(int stars) => stars >= 3
             ? Pick("Ajoyib! Barcha 3 yulduz olindi.", "Perfect! All 3 stars earned.", "Отлично! Получены все 3 звезды.")
             : Pick("3 yulduz: energiya yo‘qotmasdan va yordamsiz yuting.", "For 3 stars: win with full energy & no hints.", "Для 3 звёзд: без потери энергии и подсказок.");

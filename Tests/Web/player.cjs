@@ -50,21 +50,31 @@ function inspect(s,previous=false){
  assert.ok(s.level<=s.unlocked&&s.unlocked<levels.length);
  for(const i of l.ids)balance[l.cells[i]]++;
  for(const i of s.delivered){assert.ok(l.cells[i]>=0&&!seen.has(i));seen.add(i);balance[l.cells[i]]--}
- const orders=new Set();
+ const originals=new Map(l.cards.map(card=>[card.order,card])),cards=new Map(),dispatched=new Map();
  for(const c of s.cards){
-  const original=l.cards.find(k=>k.order===c.order);
+  const original=originals.get(c.order);
   const lane=previous?oldDeals[s.level].find(box=>box[3]===c.order)?.[0]:original?.lane;
-  assert.ok(original&&!orders.has(c.order)&&c.lane===lane&&c.pigment===original.pigment&&c.size>0&&c.size<=original.size);
-  orders.add(c.order);balance[c.pigment]-=c.size;
+  assert.ok(original&&!cards.has(c.order)&&c.lane===lane&&c.pigment===original.pigment&&c.size>0&&c.size<=original.size);
+  cards.set(c.order,c);balance[c.pigment]-=c.size;
   if(c.seat>=0){assert.ok(c.seat<5&&!occupied.has(c.seat));occupied.set(c.seat,{...c})}
  }
- assert.ok(balance.every(n=>n===0),'colour inventory');
  for(const t of s.trips){
-  const c=occupied.get(t.seat);
-  assert.ok(c&&c.size>0&&c.pigment===l.cells[t.target]&&!seen.has(t.target)&&!(t.queued&&t.carrying));
-  c.size--;
+  const pigment=l.cells[t.target];
+  assert.ok(t.seat>=0&&t.seat<5&&pigment>=0&&!seen.has(t.target)&&!(t.queued&&t.carrying));
+  if(s.countAtDeparture&&!t.queued){
+   const original=originals.get(t.order),remaining=cards.get(t.order),prior=dispatched.get(t.order);
+   const launched=(prior?.launched??0)+1;
+   assert.ok(original?.pigment===pigment&&(!remaining||remaining.seat===t.seat)&&(!prior||prior.seat===t.seat));
+   assert.ok(launched+(remaining?.size??0)<=original.size);
+   dispatched.set(t.order,{seat:t.seat,launched});balance[pigment]--;
+  }else{
+   const c=occupied.get(t.seat);
+   assert.ok(c&&c.size>0&&c.pigment===pigment&&(!s.countAtDeparture||c.order===t.order));
+   c.size--;
+  }
   seen.add(t.target);
  }
+ assert.ok(balance.every(n=>n===0),'colour inventory');
  return s;
 }
 function geometry(w,h){

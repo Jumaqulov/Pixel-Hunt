@@ -16,9 +16,14 @@ function cases(){
  });
  for(const v of [1,2])add('legacy'+v,'storage',[v],'legacy');
  add('import','storage',[],'current');add('damaged','storage',[],'damaged');
+ add('crate-departure','storage',[],'crateDeparture');
+ add('legacy-active-v3','storage',[],'legacyActive');
  for(const level of [2,9])add('v3-previous-level-'+(level+1),'storage',[level],'previousTray');
  for(const check of ['atomic','hint','ads','midgame'])add('energy-'+check,'energy',[],check);
  add('hint-persistence','energy',[],'hintPersistence');
+ add('hint-no-ad','energy',[],'hintNoAd');
+ add('speed-boost','energy',[],'speedBoost');
+ add('speed-auto-finale','energy',[],'speedAutoFinale');
  add('energy-regen-during-ad','energy',[],'regenDuringAd');
  for(const mode of require('./check-sdk.cjs').modes)add('sdk-'+mode,'sdk',[mode]);
  for(const w of [320,390,907])for(const name of ['menus','buttons'])add(name+w,name,[w]);

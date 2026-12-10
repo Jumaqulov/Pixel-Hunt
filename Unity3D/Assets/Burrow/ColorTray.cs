@@ -28,8 +28,9 @@ namespace MosaicBurrow
         internal sealed class Slot
         {
             internal readonly int Pigment,Lane,Order;
-            internal int Left,Flying;
-            internal Slot(Card c,int lane) => (Pigment,Left,Lane,Order,Flying)=(c.Pigment,c.Size,lane,c.Order,1);
+            // Left includes reservations for ants that have not actually launched.
+            internal int Left,Reserved;
+            internal Slot(Card c,int lane) => (Pigment,Left,Lane,Order)=(c.Pigment,c.Size,lane,c.Order);
         }
         internal ColorTray() : this(LevelCatalog.All[^1]) {}
         internal ColorTray(LevelInfo level)
@@ -77,7 +78,7 @@ namespace MosaicBurrow
                 if(item.seat<0)lanes[item.lane].Add(card);
                 else {
                     if(Slots[item.seat]!=null)throw new ArgumentException("Duplicate seat");
-                    Slots[item.seat]=new Slot(card,item.lane){Flying=0};
+                    Slots[item.seat]=new Slot(card,item.lane);
                 }
             }
             Preferred=preferred;
@@ -112,10 +113,9 @@ namespace MosaicBurrow
             return false;
         }
 
-        // Flying includes the reserved first trip even while it waits for dispatch.
-        // Between trips a newly exposed target makes this slot active immediately.
+        // A reserved first trip stays active while it waits for dispatch.
         internal static bool IsWorking(Slot slot,MosaicRoutes routes) =>
-            slot!=null && (slot.Flying>0 || (slot.Left>0 && routes.Available(slot.Pigment)>0));
+            slot!=null && (slot.Reserved>0 || routes.Available(slot.Pigment)>0);
 
         internal bool Working(MosaicRoutes routes)
         {
@@ -136,7 +136,7 @@ namespace MosaicBurrow
             if(card==null || !SelectableDepth(depth) || FreeSlot<0)return false;
             bool hasTarget=routes.TryReserve(card.Pigment,out first);
             seat=Preferred>=0 && Slots[Preferred]==null ? Preferred : FreeSlot;
-            Preferred=-1; Slots[seat]=new Slot(card,column){Flying=hasTarget?1:0};
+            Preferred=-1; Slots[seat]=new Slot(card,column){Reserved=hasTarget?1:0};
             lanes[column].RemoveAt(depth);
             return true;
         }
@@ -145,9 +145,12 @@ namespace MosaicBurrow
             if(Slots[seat]!=null)return;
             Preferred=Preferred==seat?-1:seat;
         }
-        internal void Arrive(int seat)
+        internal void Depart(int seat,bool reserved=false)
         {
-            var slot=Slots[seat];slot.Flying--;
+            var slot=Slots[seat];
+            if(slot==null || (reserved ? slot.Reserved<=0 : slot.Left<=slot.Reserved))
+                throw new InvalidOperationException("No ant to dispatch from this slot.");
+            if(reserved)slot.Reserved--;
             if(--slot.Left==0)Slots[seat]=null;
         }
     }

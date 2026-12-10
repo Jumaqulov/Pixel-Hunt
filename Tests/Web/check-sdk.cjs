@@ -71,7 +71,7 @@ async function scenario(browser,mode){
   }else if(mode==='vanish'){
    // Persist non-default settings and real cargo before disconnecting. Otherwise
    // the first reload legitimately initializes the previously absent settings.
-   await tap(g.gear);await tap(g.panel(279,158));await tap(g.panel(180,430));
+   await tap(g.gear);await tap(g.panel(280,342));await tap(g.panel(180,430));
    await tap(g.play);await tap(g.card(0,0));
    await p.waitForFunction(k=>JSON.parse(JSON.parse(sessionStorage.cloud).A[k]).delivered.length>0,K.game);
    await t.key('p');const before=await db();

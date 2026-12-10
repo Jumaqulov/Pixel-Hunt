@@ -50,7 +50,6 @@ namespace MosaicBurrow
             hintUntil += pause;
             messageUntil += pause;
             slotHintUntil += pause;
-            noHintsUntil += pause;
             for (int i = 0; i < RaisedAt.Length; i++) RaisedAt[i] += pause;
         }
 

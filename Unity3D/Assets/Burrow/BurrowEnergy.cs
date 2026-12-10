@@ -17,9 +17,12 @@ namespace MosaicBurrow
         private const float AdFinishTimeout = 120f;
         private const float MidgameCooldown = 60f;
 
+        private enum AdPurpose { Energy, Hint, Speed, Midgame }
+
         private readonly EnergyWallet wallet = new();
         private bool lossPenalized, adStarted;
         private string activeAd;
+        private AdPurpose adPurpose;
         private int adSequence;
         private float adDeadline, lastAdAt = -MidgameCooldown, nextEnergyTick;
         private int cachedTimerSec = -1;
@@ -47,8 +50,9 @@ namespace MosaicBurrow
         internal bool AdWatching => activeAd != null;
         internal bool AdIsPlaying => AdWatching && adStarted;
         internal bool CanWatchRewardedAd => OutOfEnergy && CrazyPortal.CanRequestRewardedAd();
-        internal bool MidgameBreak { get; private set; }
-        internal bool HintAdReward { get; private set; }
+        internal bool MidgameBreak => AdWatching && adPurpose == AdPurpose.Midgame;
+        internal bool HintAdReward => AdWatching && adPurpose == AdPurpose.Hint;
+        internal bool SpeedAdReward => AdWatching && adPurpose == AdPurpose.Speed;
         internal bool AdErrorNotice => Time.unscaledTime < adErrorUntil;
         private float adErrorUntil = -10f;
 
@@ -123,18 +127,7 @@ namespace MosaicBurrow
         {
             if (!OutOfEnergy || AdWatching) return;
             adErrorUntil = -10f;
-            if (!BeginAd("rewarded")) adErrorUntil = Time.unscaledTime + 3.5f;
-        }
-
-        internal void StartHintRewardedAd()
-        {
-            if (UnlimitedHints || HintsLeft > 0 || AdWatching) return;
-            adErrorUntil = -10f;
-            if (!BeginAd("rewarded", hintReward: true))
-            {
-                adErrorUntil = Time.unscaledTime + 3.5f;
-                noHintsUntil = HudTime + 3.5f;
-            }
+            if (!BeginAd(AdPurpose.Energy)) adErrorUntil = Time.unscaledTime + 3.5f;
         }
 
         internal void NextPictureWithAd()
@@ -145,21 +138,21 @@ namespace MosaicBurrow
                 OpenEnergy();
                 return;
             }
-            if (Time.unscaledTime - lastAdAt >= MidgameCooldown && BeginAd("midgame")) return;
+            if (Time.unscaledTime - lastAdAt >= MidgameCooldown && BeginAd(AdPurpose.Midgame)) return;
             NextPicture();
         }
 
-        private bool BeginAd(string kind, bool hintReward = false)
+        private bool BeginAd(AdPurpose purpose)
         {
             if (AdWatching) return false;
             string request = (++adSequence).ToString();
             activeAd = request;
             adStarted = false;
-            MidgameBreak = kind == "midgame";
-            HintAdReward = hintReward;
+            adPurpose = purpose;
             adDeadline = Time.unscaledTime + AdStartTimeout;
             CrazyPortal.SyncGameplay(false);
             SyncPause();
+            string kind = purpose == AdPurpose.Midgame ? "midgame" : "rewarded";
             if (CrazyPortal.TryRequestAd(kind, gameObject.name, request)) return true;
             CloseAd();
             return false;
@@ -174,8 +167,6 @@ namespace MosaicBurrow
         {
             activeAd = null;
             adStarted = false;
-            MidgameBreak = false;
-            HintAdReward = false;
             ApplyMasterMute();
             SyncPause();
         }
@@ -194,9 +185,17 @@ namespace MosaicBurrow
             SyncPause();
         }
 
+        private bool AcceptAdCallback(string request)
+        {
+            if (!AdWatching || request != activeAd) return false;
+            if (Time.unscaledTime < adDeadline) return true;
+            OnSdkAdError(request);
+            return false;
+        }
+
         public void OnSdkAdStarted(string request)
         {
-            if (!AdWatching || request != activeAd || adStarted) return;
+            if (adStarted || !AcceptAdCallback(request)) return;
             adStarted = true;
             adDeadline = Time.unscaledTime + AdFinishTimeout;
             ApplyMasterMute();
@@ -204,31 +203,35 @@ namespace MosaicBurrow
 
         public void OnSdkAdFinished(string request)
         {
-            if (!AdWatching || request != activeAd) return;
+            if (!AcceptAdCallback(request)) return;
             lastAdAt = Time.unscaledTime;
-            bool wasMidgame = MidgameBreak, wasHint = HintAdReward;
+            AdPurpose purpose = adPurpose;
             CloseAd();
-            if (wasMidgame) NextPicture();
-            else if (wasHint) GrantAdHints();
-            else
+            switch (purpose)
             {
-                wallet.GrantAdReward(NowUtc());
-                ContinueAfterRecovery();
+                case AdPurpose.Midgame:
+                    NextPicture();
+                    break;
+                case AdPurpose.Hint:
+                    GrantAdHints();
+                    break;
+                case AdPurpose.Speed:
+                    GrantAdSpeedBoost();
+                    break;
+                case AdPurpose.Energy:
+                    wallet.GrantAdReward(NowUtc());
+                    ContinueAfterRecovery();
+                    break;
             }
         }
 
         public void OnSdkAdError(string request)
         {
             if (!AdWatching || request != activeAd) return;
-            bool wasMidgame = MidgameBreak, wasHint = HintAdReward;
+            AdPurpose purpose = adPurpose;
             CloseAd();
-            if (wasMidgame)
-            {
-                NextPicture();
-                return;
-            }
-            adErrorUntil = Time.unscaledTime + 3.5f;
-            if (wasHint) noHintsUntil = HudTime + 3.5f;
+            if (purpose == AdPurpose.Midgame) NextPicture();
+            else if (purpose == AdPurpose.Energy) adErrorUntil = Time.unscaledTime + 3.5f;
         }
     }
 }

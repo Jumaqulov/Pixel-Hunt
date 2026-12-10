@@ -6,12 +6,13 @@ namespace MosaicBurrow
 {
     public sealed partial class BurrowGame
     {
-        // One atomic snapshot holds both the inventory and the trips consuming it.
-        // A picked bead is absent from the board but still belongs to its seat until arrival.
+        // An atomic snapshot holds unsent stock and its reserved trips, plus all departed ants.
+        // A departed ant keeps its original crate and seat even after another crate takes that seat.
         [Serializable] private sealed class Snapshot
         {
             public int version, level, unlocked, collection, preferred, turn, stars, failedMask, hintsLeft;
-            public bool fast, tutorialDone, hintUsed;
+            public int speedBoostsLeft;
+            public bool fast, tutorialDone, hintUsed, countAtDeparture;
             public float nextLaunch;
             public long energyAnchorUtc;
             public int[] delivered;
@@ -22,7 +23,7 @@ namespace MosaicBurrow
 
         [Serializable] private sealed class SavedTrip
         {
-            public int seat, target;
+            public int seat, target, order;
             public bool queued, carrying;
             public float elapsed;
             public int[] path;
@@ -94,11 +95,11 @@ namespace MosaicBurrow
             StartPicture(NextMissing);
         }
 
-        private SavedTrip CaptureTrip(int seat,MosaicRoutes.Delivery d,bool queued,bool carrying,float elapsed)
+        private SavedTrip CaptureTrip(int seat,int order,MosaicRoutes.Delivery d,bool queued,bool carrying,float elapsed)
         {
             var path=new int[d.Path.Length];
             for(int i=0;i<path.Length;i++)path[i]=(d.Path[i].Row+1)*(Width+2)+d.Path[i].Column+1;
-            return new SavedTrip{seat=seat,target=d.Row*Width+d.Column,queued=queued,carrying=carrying,elapsed=elapsed,path=path};
+            return new SavedTrip{seat=seat,order=order,target=d.Row*Width+d.Column,queued=queued,carrying=carrying,elapsed=elapsed,path=path};
         }
 
         // Capture gameplay only. The previous move must never become a nested
@@ -106,13 +107,13 @@ namespace MosaicBurrow
         private Snapshot CaptureBoard()
         {
             var trips=new List<SavedTrip>(pending.Count+workers.Count);
-            foreach(var q in pending)trips.Add(CaptureTrip(q.Seat,q.Trip,true,false,0));
-            foreach(var w in workers)trips.Add(CaptureTrip(w.Slot,w.Delivery,false,w.Actor.Cargo!=null,waveTime-w.Started));
+            foreach(var q in pending)trips.Add(CaptureTrip(q.Seat,Tray.Slots[q.Seat].Order,q.Trip,true,false,0));
+            foreach(var w in workers)trips.Add(CaptureTrip(w.Slot,w.Order,w.Delivery,false,w.Actor.HasCargo,waveTime-w.Started));
             var arrivals=new int[delivered.Count];delivered.CopyTo(arrivals);
             return new Snapshot{
                 version=SaveVersion,level=LevelIndex,unlocked=Unlocked,collection=collectedMask,preferred=Tray.Preferred,
                 turn=turn,stars=starsMask,failedMask=failedMask,fast=Fast,tutorialDone=tutorialDone,
-                hintUsed=hintUsed,hintsLeft=HintsLeft,
+                hintUsed=hintUsed,hintsLeft=HintsLeft,speedBoostsLeft=SpeedBoostsLeft,countAtDeparture=true,
                 nextLaunch=Mathf.Max(0,nextDispatch-waveTime),energyAnchorUtc=wallet.AnchorUtc,
                 delivered=arrivals,cards=Tray.Capture(),trips=trips.ToArray(),energyState=CaptureEnergy()
             };
@@ -146,8 +147,8 @@ namespace MosaicBurrow
                 if(!ProgressStore.ReadCampaign(out string json,out bool original))
                     throw new InvalidOperationException("Storage unavailable");
                 if(json==null){starsMask=0;failedMask=0;hintUsed=false;restoredEnergyAnchorUtc=0;PrepareLevel(0);return;}
-                // Older v3 saves omit hintsLeft. An explicit zero still means no hints remain.
-                var state=new Snapshot{hintsLeft=FreeHintsPerLevel};
+                // Fields omitted by older saves get their starting amounts. An explicit zero stays zero.
+                var state=new Snapshot{hintsLeft=FreeHintsPerLevel,speedBoostsLeft=InitialSpeedBoosts};
                 JsonUtility.FromJsonOverwrite(json,state);
                 if(original && (state.version==1 || state.version==2)){
                     ArchivedCampaign=true;
@@ -159,7 +160,7 @@ namespace MosaicBurrow
                 ReadAlbum(state);
                 PrepareLevel(state.level);
                 Fast=state.fast;
-                Restore(state,WalkSpeed);
+                Restore(state);
                 restoredEnergy=state.energyState;
                 restoredEnergyAnchorUtc=state.energyAnchorUtc;
                 HasStarted=true;
@@ -177,7 +178,7 @@ namespace MosaicBurrow
             finally { SyncPause(); }
         }
 
-        private void Restore(Snapshot state,float savedSpeed)
+        private void Restore(Snapshot state)
         {
             Tray.Restore(Level,state.cards,state.preferred);
             if(state.turn<0 || state.turn>=Tray.Slots.Length || float.IsNaN(state.nextLaunch) || float.IsInfinity(state.nextLaunch))
@@ -194,24 +195,48 @@ namespace MosaicBurrow
                 if(color<0)throw new ArgumentException("Empty cell");
                 remaining[color]--;boardCopy[row,col]=-1;batches[color].Take(beadIds[row,col]);
             }
-            foreach(var card in state.cards)remaining[card.pigment]-=card.size;
-            foreach(int delta in remaining)if(delta!=0)throw new ArgumentException("Bead inventory");
+            var budget=new Dictionary<int,(int Pigment,int Size)>();
+            foreach(var box in Level.Deal)budget.Add(box.Order,(BerryPicture.Symbols.IndexOf(box.Symbol),box.Size));
+            foreach(var card in state.cards){
+                remaining[card.pigment]-=card.size;
+                var original=budget[card.order];
+                budget[card.order]=(original.Pigment,original.Size-card.size);
+            }
             Progress=delivered.Count;
             autoFast=Tray.SupplyEmpty && !Cleared;
             if(Cleared)LastEarnedStars=Stars(LevelIndex);
             if(Cleared && !Collected(LevelIndex))throw new ArgumentException("Missing postcard");
             var targets=new HashSet<int>();
+            var legacyDepartures=new int[Tray.Slots.Length];
             foreach(var t in state.trips){
                 if(t.target<0 || t.target>=cellCount || tileColors[t.target/Width,t.target%Width]<0 ||
                     delivered.Contains(t.target) || !targets.Add(t.target) ||
                     t.seat<0 || t.seat>=Tray.Slots.Length || (t.carrying && t.queued))
                     throw new ArgumentException("Trip");
-                var slot=Tray.Slots[t.seat];
-                if(slot==null || slot.Pigment!=tileColors[t.target/Width,t.target%Width] || ++slot.Flying>slot.Left)
-                    throw new ArgumentException("Reserved quantity");
+                int pigment=tileColors[t.target/Width,t.target%Width];
+                if(t.queued || !state.countAtDeparture){
+                    var slot=Tray.Slots[t.seat];
+                    if(slot==null || slot.Pigment!=pigment || (state.countAtDeparture && t.order!=slot.Order))
+                        throw new ArgumentException("Trip crate");
+                    t.order=slot.Order;
+                    if(t.queued)slot.Reserved++;
+                    else legacyDepartures[t.seat]++;
+                    if(slot.Reserved+legacyDepartures[t.seat]>slot.Left)
+                        throw new ArgumentException("Reserved quantity");
+                }else{
+                    if(!budget.TryGetValue(t.order,out var crate) || crate.Pigment!=pigment || crate.Size<=0)
+                        throw new ArgumentException("Departed quantity");
+                    budget[t.order]=(crate.Pigment,crate.Size-1);
+                    remaining[pigment]--;
+                }
                 if(t.carrying)boardCopy[t.target/Width,t.target%Width]=-1;
             }
+            foreach(int delta in remaining)if(delta!=0)throw new ArgumentException("Bead inventory");
+            // Older v3 records included ants already walking in the crate's count.
+            for(int seat=0;seat<legacyDepartures.Length;seat++)
+                for(int i=0;i<legacyDepartures[seat];i++)Tray.Depart(seat);
             navigation.Reset(boardCopy);
+            float savedSpeed=state.countAtDeparture ? WalkSpeed : LegacyWalkSpeed;
             foreach(var t in state.trips){
                 var path=new (int Row,int Column)[t.path.Length];
                 int r=Height,c=Width/2;
@@ -232,13 +257,13 @@ namespace MosaicBurrow
                 // Preserve distance along this exact route, including the return leg.
                 float distance=t.elapsed*savedSpeed;
                 float elapsed=savedSpeed==WalkSpeed ? t.elapsed : distance/WalkSpeed;
-                var w=Spawn(t.seat,trip,elapsed);
+                var w=Spawn(t.seat,t.order,trip,elapsed);
                 float outLen=w.Outbound.Length, totalLen=outLen+w.Inbound.Length;
                 if(float.IsNaN(distance) || float.IsInfinity(distance) || distance<0)throw new ArgumentException("Trip time");
                 float clamped=t.carrying ? Mathf.Clamp(distance,outLen+outLen*0.000002f,totalLen-totalLen*0.000002f) :
                     Mathf.Min(distance,outLen-outLen*0.000002f);
                 if(Mathf.Abs(elapsed*WalkSpeed-clamped)>0.0001f || (elapsed*WalkSpeed>=outLen)!=t.carrying || elapsed*WalkSpeed>=totalLen){
-                    w=new Worker(w.Slot,w.Delivery,w.Pigment,waveTime-clamped/WalkSpeed,w.Outbound,w.Inbound,w.Actor);
+                    w=new Worker(w.Slot,w.Order,w.Delivery,w.Pigment,waveTime-clamped/WalkSpeed,w.Outbound,w.Inbound,w.Actor);
                     workers[workers.Count-1]=w;
                 }
                 if(t.carrying)AttachCargo(w);
@@ -247,6 +272,7 @@ namespace MosaicBurrow
             foreach(var batch in batches)batch?.Flush();
             if(tutorialDone)HintLane=-1;else ApplyOpeningHint();
             HintsLeft=UnlimitedHints ? FreeHintsPerLevel : Mathf.Clamp(state.hintsLeft,0,FreeHintsPerLevel);
+            SpeedBoostsLeft=Mathf.Clamp(state.speedBoostsLeft,0,InitialSpeedBoosts);
             dirty=false;saveImmediate=false;deliveriesSinceSave=0;
             savedProgress=Progress;savedCarrying=HasCarryingWorker();
             nextCheckpoint=Time.unscaledTime+2.5f;

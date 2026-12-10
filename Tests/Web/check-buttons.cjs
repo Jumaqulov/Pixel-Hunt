@@ -23,6 +23,7 @@ entry(module,async(browser,width)=>{
   await wait(310);await shot('promoted');
   await tap(g.card(0,0));assert.ok((await read()).cards.some(c=>c.order===3&&c.seat>=0));
   await tap(g.tool(2));await shot('album');await tap(g.album(180,632));
-  await tap(g.tool(1));assert.equal((await read()).fast,true);
+  await tap(g.tool(1));const boosted=await read();
+  assert.equal(boosted.fast,true);assert.equal(boosted.speedBoostsLeft,0);
  });
 });

@@ -7,9 +7,10 @@ entry(module,async(browser,width)=>{
   await tap(g.gear);await tap(g.panel(279,158));await tap(g.panel(280,342));
   await tap(g.panel(232,220));await tap(g.panel(232,282));await shot('settings');
   const prefs=await read(K.prefs);
-  assert.deepEqual(prefs,{version:2,fast:true,reducedMotion:true,music:-2,effects:-3});
+  assert.deepEqual(prefs,{version:2,fast:false,reducedMotion:true,music:-2,effects:-3});
   await tap(g.panel(180,430));await reload();assert.equal(await read(),null);
   await tap(g.play);const initial=inspect(await read());
+  assert.equal(initial.fast,false);assert.equal(initial.speedBoostsLeft,1);
   if(w===907)await key('1');else await tap(g.card(0,0));
   await until(s=>s.trips.some(t=>t.carrying));
   if(w===907)await key('p');else await tap(g.pause);
