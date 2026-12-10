@@ -7,6 +7,8 @@ namespace MosaicBurrow
     internal sealed class GladeArt
     {
         private readonly Shader shader;
+        private Light rimLight;
+        private Material floorMaterial;
 
         internal GladeArt(Shader worldShader) =>
             shader = worldShader != null ? worldShader : Shader.Find("Standard");
@@ -73,12 +75,14 @@ namespace MosaicBurrow
             rim.transform.rotation = Quaternion.Euler(34, 145, 0);
             rim.color = new Color(0.73f, 0.89f, 1f);
             rim.intensity = .19f;
+            rimLight = rim;
         }
 
         internal void CreateEnvironment(Transform stage)
         {
             var maple = Material("Muted slate backdrop", "#DDD8D0", 0f);
             maple.mainTexture = Resources.Load<Texture2D>("Maple");
+            floorMaterial = maple;
             // Explicit flat +Y quad (avoid RoundedBox(radius=0) NaN normals), large soft 45-deg diamond scale.
             var backdrop = new Mesh
             {
@@ -382,6 +386,35 @@ namespace MosaicBurrow
             mesh.SetTriangles(triangles, 0);
             mesh.RecalculateBounds();
             return mesh;
+        }
+
+        internal void ApplyMood(int levelIndex, Camera cam, Material bezel, Material undercut)
+        {
+            int theme = ((levelIndex / 2) % 5 + 5) % 5;
+            string camHex, floorHex, rimHex, bezelHex, underHex;
+            switch (theme)
+            {
+                case 0:
+                    camHex = "#2E4261"; floorHex = "#DDD6D2"; rimHex = "#FFD6E0"; bezelHex = "#FFFFFF"; underHex = "#153985";
+                    break;
+                case 2:
+                    camHex = "#264452"; floorHex = "#D3DFDD"; rimHex = "#BFF5E4"; bezelHex = "#F2FCF9"; underHex = "#0F446E";
+                    break;
+                case 3:
+                    camHex = "#333E5C"; floorHex = "#DFD8CE"; rimHex = "#FFE3B3"; bezelHex = "#FFFDF7"; underHex = "#1D377E";
+                    break;
+                case 4:
+                    camHex = "#2B3B5E"; floorHex = "#D7D7E4"; rimHex = "#D0D8FF"; bezelHex = "#F7F8FF"; underHex = "#183282";
+                    break;
+                default:
+                    camHex = "#2C4363"; floorHex = "#D6DDE3"; rimHex = "#BAE4FF"; bezelHex = "#F6FAFF"; underHex = "#123A8A";
+                    break;
+            }
+            if (cam != null && ColorUtility.TryParseHtmlString(camHex, out var cc)) cam.backgroundColor = cc;
+            if (floorMaterial != null && ColorUtility.TryParseHtmlString(floorHex, out var fc)) floorMaterial.color = fc;
+            if (rimLight != null && ColorUtility.TryParseHtmlString(rimHex, out var rc)) rimLight.color = rc;
+            if (bezel != null && ColorUtility.TryParseHtmlString(bezelHex, out var bc)) bezel.color = bc;
+            if (undercut != null && ColorUtility.TryParseHtmlString(underHex, out var uc)) undercut.color = uc;
         }
 
         private static float AxisSize(Vector3 dimensions, Vector3 direction) =>

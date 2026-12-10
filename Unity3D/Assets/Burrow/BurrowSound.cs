@@ -12,6 +12,8 @@ namespace MosaicBurrow
         private bool musicStarted, platformMuted;
         internal bool AudioSilenced => platformMuted || AdIsPlaying;
         private static readonly float[] Pitches = { 1f, 1.12246f, .94387f, 1f, 1.25992f };
+        private static readonly float[] ThemeSfx = { 1f, 1.0293f, .97153f, 1.04427f, .9857f };
+        private static readonly float[] ThemeFinale = { 1f, 1.0293f, .97153f, 1.05946f, 1f };
 
         private AudioSource Voice()
         {
@@ -82,12 +84,14 @@ namespace MosaicBurrow
             foreach(var voice in cues)if(voice.isPlaying)busy++;
             var source=cues[nextVoice];
             nextVoice=(nextVoice+1)%cues.Length;
+            int theme = ((LevelIndex / 2) % ThemeSfx.Length + ThemeSfx.Length) % ThemeSfx.Length;
             source.clip=arrival?nest:lift;
-            source.pitch=Pitches[(arrival?nestNote++:liftNote++)%Pitches.Length];
+            source.pitch=Pitches[(arrival?nestNote++:liftNote++)%Pitches.Length]*ThemeSfx[theme];
             source.volume=EffectsLevel*.25f*(arrival?.79f:.65f)/Mathf.Sqrt(1+busy*.65f);
             source.Play();
             if(!arrival || !Cleared)return;
             duckUntil=Time.unscaledTime+finale.clip.length;
+            finale.pitch=ThemeFinale[theme];
             finale.volume=EffectsLevel*.25f;
             finale.Play();
         }
