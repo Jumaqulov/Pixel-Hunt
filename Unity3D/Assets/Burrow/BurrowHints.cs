@@ -4,10 +4,22 @@ namespace MosaicBurrow
 {
     public sealed partial class BurrowGame
     {
+        internal const int FreeHintsPerLevel = 3, AdHintGrant = 2;
         private bool Tutorial => LevelIndex==0 && !tutorialDone;
         private int recallSeat=-1;
-        private float slotHintUntil;
-        internal string CardHintText => Tray.FreeSlot<0 && HudTime<slotHintUntil ? Words.WaitForFreeSlot : null;
+        private float slotHintUntil, noHintsUntil;
+        internal int HintsLeft { get; private set; } = FreeHintsPerLevel;
+        internal bool UnlimitedHints => LevelIndex == 0;
+        internal bool CanWatchHintAd => !UnlimitedHints && HintsLeft <= 0 && CrazyPortal.CanRequestRewardedAd();
+        internal string CardHintText
+        {
+            get {
+                if(Tray.FreeSlot<0 && HudTime<slotHintUntil)return Words.WaitForFreeSlot;
+                if(!UnlimitedHints && HintsLeft<=0 && HudTime<noHintsUntil)
+                    return AdErrorNotice ? Words.AdFailed : Words.NoHintsLeft;
+                return null;
+            }
+        }
         private ColorTray.Card nextAfterRecall;
         private int recallLane;
         private bool inspectingBoard;
@@ -16,6 +28,8 @@ namespace MosaicBurrow
             recallSeat=-1;
             nextAfterRecall=null;
             inspectingBoard=false;
+            HintsLeft=FreeHintsPerLevel;
+            noHintsUntil=0f;
             if(Tutorial){HintLane=0;HintDepth=0;hintUntil=float.PositiveInfinity;}
         }
         private int HighlightPigment
@@ -73,12 +87,29 @@ namespace MosaicBurrow
                 return Words.FrontOnly;
             }
         }
+        internal void GrantAdHints()
+        {
+            HintsLeft += AdHintGrant;
+            noHintsUntil = 0f;
+            ShowHint();
+        }
+
         internal void ShowHint()
         {
             recallSeat=-1;
             if(Tray.FreeSlot<0){
                 HintLane=-1;
                 slotHintUntil=HudTime+4;
+                return;
+            }
+            if(HighlightPigment>=0){
+                hintUntil=Tutorial?float.PositiveInfinity:Time.unscaledTime+6;
+                messageUntil=0;
+                return;
+            }
+            if(!UnlimitedHints && HintsLeft<=0){
+                if(CrazyPortal.CanRequestRewardedAd()) StartHintRewardedAd();
+                else noHintsUntil=HudTime+3.5f;
                 return;
             }
             int[,] futureBoard=(int[,])tileColors.Clone();
@@ -98,6 +129,8 @@ namespace MosaicBurrow
             }
             int solvedLane=PuzzleSolver.ChooseHintLane(Level,futureBoard,snapshot.ToArray(),navigation);
             if(solvedLane>=0 && Usable(solvedLane,0)){
+                if(!UnlimitedHints)HintsLeft--;
+                noHintsUntil=0f;
                 HintLane=solvedLane;HintDepth=0;hintUntil=Tutorial?float.PositiveInfinity:Time.unscaledTime+6;
                 messageUntil=0;
                 return;
@@ -115,6 +148,10 @@ namespace MosaicBurrow
                         if(nextOrder<order){best=i;depth=0;order=nextOrder;}
                     }
                 }
+            }
+            if(best>=0){
+                if(!UnlimitedHints)HintsLeft--;
+                noHintsUntil=0f;
             }
             HintLane=best;HintDepth=depth;hintUntil=Tutorial?float.PositiveInfinity:Time.unscaledTime+6;
             messageUntil=0;

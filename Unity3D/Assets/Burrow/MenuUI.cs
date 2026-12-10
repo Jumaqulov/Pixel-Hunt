@@ -306,7 +306,11 @@ namespace MosaicBurrow
                 float seg=wMax*.34f;
                 float xOff=(g.ReducedMotion?.5f:Mathf.PingPong(Time.unscaledTime*1.3f,1f))*(wMax-seg);
                 Box(new(bar.x+2+xOff,bar.y+2,seg,bar.height-4),PlayGreen,8);
-                if(!g.MidgameBreak)DrawBoltLabel(new Rect(card.x+24,card.y+156,card.width-48,38),"+2",20,24f,5f,Gold,Navy);
+                if(!g.MidgameBreak)
+                {
+                    if(g.HintAdReward)StrokedText(new Rect(card.x+24,card.y+156,card.width-48,38),Words.Hint+" +"+BurrowGame.AdHintGrant,20,Gold,Navy);
+                    else DrawBoltLabel(new Rect(card.x+24,card.y+156,card.width-48,38),"+2",20,24f,5f,Gold,Navy);
+                }
             }
             finally {GUI.matrix=prior;}
         }
