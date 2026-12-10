@@ -66,16 +66,26 @@ namespace MosaicBurrow
             return true;
         }
 
-        internal bool ClaimFreeRetry(long nowUtc = 0) => Recover(1, nowUtc);
-        internal bool ClaimAdReward(long nowUtc = 0) => Recover(2, nowUtc);
-
-        private bool Recover(int amount, long nowUtc)
+        internal bool ClaimFreeRetry(long nowUtc = 0)
         {
             if (Current != 0) return false;
-            Current = amount >= Max ? Max : amount;
+            AddEnergy(1, nowUtc);
+            return true;
+        }
+
+        internal void GrantAdReward(long nowUtc = 0)
+        {
+            // An interval may have elapsed since the last gameplay tick.
+            Advance(nowUtc);
+            AddEnergy(2, nowUtc);
+        }
+
+        private void AddEnergy(int amount, long nowUtc)
+        {
+            int next = Current + amount;
+            Current = next >= Max ? Max : next;
             if (Current >= Max) AnchorUtc = 0;
             else if (nowUtc > 0 && (AnchorUtc <= 0 || AnchorUtc > nowUtc)) AnchorUtc = nowUtc;
-            return true;
         }
 
         internal int SecondsUntilNext(long nowUtc)

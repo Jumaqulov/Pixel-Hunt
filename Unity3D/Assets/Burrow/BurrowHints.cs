@@ -104,26 +104,41 @@ namespace MosaicBurrow
         {
             HintsLeft += AdHintGrant;
             noHintsUntil = 0f;
-            ShowHint();
+            TryShowHint();
+            Save();
         }
 
         internal void ShowHint()
+        {
+            if(TryShowHint())Save();
+        }
+
+        private void ApplyHint(int lane,int depth)
+        {
+            if(!UnlimitedHints)HintsLeft--;
+            hintUsed=true;
+            noHintsUntil=0f;
+            HintLane=lane;HintDepth=depth;hintUntil=Tutorial?float.PositiveInfinity:Time.unscaledTime+6;
+            messageUntil=0;
+        }
+
+        private bool TryShowHint()
         {
             recallSeat=-1;
             if(Tray.FreeSlot<0){
                 HintLane=-1;
                 slotHintUntil=HudTime+4;
-                return;
+                return false;
             }
             if(HighlightPigment>=0){
                 hintUntil=Tutorial?float.PositiveInfinity:Time.unscaledTime+6;
                 messageUntil=0;
-                return;
+                return false;
             }
             if(!UnlimitedHints && HintsLeft<=0){
                 if(CrazyPortal.CanRequestRewardedAd()) StartHintRewardedAd();
                 else noHintsUntil=HudTime+3.5f;
-                return;
+                return false;
             }
             int[,] futureBoard=(int[,])tileColors.Clone();
             foreach(int id in delivered)futureBoard[id/Width,id%Width]=-1;
@@ -142,12 +157,8 @@ namespace MosaicBurrow
             }
             int solvedLane=PuzzleSolver.ChooseHintLane(Level,futureBoard,snapshot.ToArray(),navigation);
             if(solvedLane>=0 && Usable(solvedLane,0)){
-                if(!UnlimitedHints)HintsLeft--;
-                hintUsed=true;
-                noHintsUntil=0f;
-                HintLane=solvedLane;HintDepth=0;hintUntil=Tutorial?float.PositiveInfinity:Time.unscaledTime+6;
-                messageUntil=0;
-                return;
+                ApplyHint(solvedLane,0);
+                return true;
             }
             int best=-1,depth=-1,order=int.MaxValue;
             for(int i=0;i<Level.Columns;i++)for(int j=0;j<ColorTray.VisibleRows;j++){
@@ -164,18 +175,17 @@ namespace MosaicBurrow
                 }
             }
             if(best>=0){
-                if(!UnlimitedHints)HintsLeft--;
-                hintUsed=true;
-                noHintsUntil=0f;
+                ApplyHint(best,depth);
+                return true;
             }
             HintLane=best;HintDepth=depth;hintUntil=Tutorial?float.PositiveInfinity:Time.unscaledTime+6;
             messageUntil=0;
-            if(best>=0)return;
             if(!Working && FindRecall(out int seat,out int lane,out int row)){
                 recallSeat=seat;HintLane=lane;HintDepth=row;
                 // Nothing can change until the player acts. Keep both steps lit.
                 hintUntil=float.PositiveInfinity;
             }
+            return false;
         }
 
         // Orthographic projection is affine. Project three top-face centers once

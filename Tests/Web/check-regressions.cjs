@@ -18,6 +18,8 @@ function cases(){
  add('import','storage',[],'current');add('damaged','storage',[],'damaged');
  for(const level of [2,9])add('v3-previous-level-'+(level+1),'storage',[level],'previousTray');
  for(const check of ['atomic','hint','ads','midgame'])add('energy-'+check,'energy',[],check);
+ add('hint-persistence','energy',[],'hintPersistence');
+ add('energy-regen-during-ad','energy',[],'regenDuringAd');
  for(const mode of require('./check-sdk.cjs').modes)add('sdk-'+mode,'sdk',[mode]);
  for(const w of [320,390,907])for(const name of ['menus','buttons'])add(name+w,name,[w]);
  add('languages','languages');

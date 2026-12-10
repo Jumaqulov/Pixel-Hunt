@@ -720,10 +720,11 @@ internal static class Verify
         Check(!wallet.CanPlay && wallet.CanWatchAd, "0/5 energy must block play and enable rewarded ad.");
         Check(wallet.ClaimFreeRetry() && wallet.Current == 1 && wallet.CanPlay && !wallet.CanWatchAd,
             "A free retry at 0/5 must restore 1/5 energy.");
-        Check(!wallet.ClaimFreeRetry() && !wallet.ClaimAdReward() && wallet.Current == 1,
-            "An active wallet cannot claim either recovery twice.");
-        Check(wallet.LoseOne() && wallet.ClaimAdReward() && wallet.Current == 2,
-            "An optional rewarded ad at 0/5 must restore 2/5 energy.");
+        Check(!wallet.ClaimFreeRetry() && wallet.Current == 1,
+            "Free retry is available only at 0/5 energy.");
+        Check(wallet.LoseOne() && wallet.Current == 0, "The next loss must return the wallet to 0/5.");
+        wallet.GrantAdReward();
+        Check(wallet.Current == 2, "An optional rewarded ad at 0/5 must restore 2/5 energy.");
         wallet.Restore(99);
         Check(wallet.Current == 5, "Invalid saved energy should reset safely to 5/5.");
         wallet.Restore(3);
@@ -754,6 +755,25 @@ internal static class Verify
         offline.Restore(2, t0 + 9999, t0); // Future clock skew must re-anchor safely instead of granting negative time.
         Check(offline.Current == 2 && offline.AnchorUtc == t0 && offline.SecondsUntilNext(t0) == 600,
             "Future clock skew on anchor must re-anchor cleanly.");
+
+        long regenDue = t0 + EnergyWallet.RegenSeconds;
+        var rewarded = new EnergyWallet();
+        rewarded.Restore(0, t0, t0);
+        Check(rewarded.Advance(regenDue) && rewarded.Current == 1,
+            "An active ad must not prevent the timer from restoring 1/5 energy.");
+        rewarded.GrantAdReward(regenDue + 20);
+        Check(rewarded.Current == 3 && rewarded.AnchorUtc == regenDue && rewarded.SecondsUntilNext(regenDue + 20) == 580,
+            "The reward must add 2 to regenerated energy and preserve the ongoing interval.");
+
+        rewarded.Restore(0, t0, t0);
+        rewarded.GrantAdReward(regenDue);
+        Check(rewarded.Current == 3 && rewarded.AnchorUtc == regenDue,
+            "An ad finishing on the regeneration boundary must credit both gains.");
+
+        rewarded.Restore(4, t0, t0);
+        rewarded.GrantAdReward(t0 + 20);
+        Check(rewarded.Current == 5 && rewarded.AnchorUtc == 0,
+            "The reward must respect the wallet cap and stop the timer when full.");
 
         // Deterministic NoMoves deadlock verification on Level 3's buried decoy lane.
         var (dTray, dNav) = Fresh(LevelCatalog.All[2]);

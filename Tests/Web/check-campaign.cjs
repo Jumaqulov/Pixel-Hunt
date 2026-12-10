@@ -89,7 +89,9 @@ async function berryOpening(t){
  assert.deepEqual(fronts.filter(c=>c&&exposed(waiting).has(c.pigment)).map(c=>c.order),[redOrder]);
  const prior=await shot('berry-yellow-waiting');
  await tap(g.tool(0));assert.ok(!prior.equals(await shot('berry-red-hint')));
- assert.deepEqual(await read(),waiting);
+ const hinted=await read();
+ assert.ok(hinted.nextLaunch<=waiting.nextLaunch);
+ assert.deepEqual(hinted,{...waiting,nextLaunch:hinted.nextLaunch,hintsLeft:waiting.hintsLeft-1,hintUsed:true});
  const redWorking=inspect(await send(redOrder));
  assert.equal(redWorking.cards.find(c=>c.order===yellowOrder)?.seat,0);
  assert.equal(redWorking.cards.filter(c=>c.seat>=0).length,2);

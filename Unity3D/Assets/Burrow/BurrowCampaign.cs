@@ -10,7 +10,7 @@ namespace MosaicBurrow
         // A picked bead is absent from the board but still belongs to its seat until arrival.
         [Serializable] private sealed class Snapshot
         {
-            public int version, level, unlocked, collection, preferred, turn, stars, failedMask;
+            public int version, level, unlocked, collection, preferred, turn, stars, failedMask, hintsLeft;
             public bool fast, tutorialDone, hintUsed;
             public float nextLaunch;
             public long energyAnchorUtc;
@@ -111,7 +111,8 @@ namespace MosaicBurrow
             var arrivals=new int[delivered.Count];delivered.CopyTo(arrivals);
             return new Snapshot{
                 version=SaveVersion,level=LevelIndex,unlocked=Unlocked,collection=collectedMask,preferred=Tray.Preferred,
-                turn=turn,stars=starsMask,failedMask=failedMask,fast=Fast,tutorialDone=tutorialDone,hintUsed=hintUsed,
+                turn=turn,stars=starsMask,failedMask=failedMask,fast=Fast,tutorialDone=tutorialDone,
+                hintUsed=hintUsed,hintsLeft=HintsLeft,
                 nextLaunch=Mathf.Max(0,nextDispatch-waveTime),energyAnchorUtc=wallet.AnchorUtc,
                 delivered=arrivals,cards=Tray.Capture(),trips=trips.ToArray(),energyState=CaptureEnergy()
             };
@@ -145,14 +146,16 @@ namespace MosaicBurrow
                 if(!ProgressStore.ReadCampaign(out string json,out bool original))
                     throw new InvalidOperationException("Storage unavailable");
                 if(json==null){starsMask=0;failedMask=0;hintUsed=false;restoredEnergyAnchorUtc=0;PrepareLevel(0);return;}
-                var state=JsonUtility.FromJson<Snapshot>(json);
-                if(original && state!=null && (state.version==1 || state.version==2)){
+                // Older v3 saves omit hintsLeft. An explicit zero still means no hints remain.
+                var state=new Snapshot{hintsLeft=FreeHintsPerLevel};
+                JsonUtility.FromJsonOverwrite(json,state);
+                if(original && (state.version==1 || state.version==2)){
                     ArchivedCampaign=true;
                     starsMask=0;failedMask=0;hintUsed=false;restoredEnergyAnchorUtc=0;
                     PrepareLevel(0);
                     return;
                 }
-                if(state==null || state.version!=SaveVersion)throw new ArgumentException("Save version");
+                if(state.version!=SaveVersion)throw new ArgumentException("Save version");
                 ReadAlbum(state);
                 PrepareLevel(state.level);
                 Fast=state.fast;
@@ -243,6 +246,7 @@ namespace MosaicBurrow
             }
             foreach(var batch in batches)batch?.Flush();
             if(tutorialDone)HintLane=-1;else ApplyOpeningHint();
+            HintsLeft=UnlimitedHints ? FreeHintsPerLevel : Mathf.Clamp(state.hintsLeft,0,FreeHintsPerLevel);
             dirty=false;saveImmediate=false;deliveriesSinceSave=0;
             savedProgress=Progress;savedCarrying=HasCarryingWorker();
             nextCheckpoint=Time.unscaledTime+2.5f;

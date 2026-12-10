@@ -210,7 +210,11 @@ namespace MosaicBurrow
             CloseAd();
             if (wasMidgame) NextPicture();
             else if (wasHint) GrantAdHints();
-            else if (wallet.ClaimAdReward(NowUtc())) ContinueAfterRecovery();
+            else
+            {
+                wallet.GrantAdReward(NowUtc());
+                ContinueAfterRecovery();
+            }
         }
 
         public void OnSdkAdError(string request)
