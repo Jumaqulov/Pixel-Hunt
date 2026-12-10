@@ -733,6 +733,29 @@ internal static class Verify
             "5 buried boxes on Level 3 must trigger exact NoMoves stall.");
     }
 
+    private static void VerifyStarLedger()
+    {
+        Check(StarLedger.ComputeEarned(false, false) == 3, "Clean win without hint or energy loss must earn 3 stars.");
+        Check(StarLedger.ComputeEarned(false, true) == 2, "Win using hint must earn 2 stars.");
+        Check(StarLedger.ComputeEarned(true, false) == 2, "Win after energy loss without hint must earn 2 stars.");
+        Check(StarLedger.ComputeEarned(true, true) == 1, "Win with both energy loss and hint must earn 1 star.");
+
+        int collected = (1 << 0) | (1 << 2);
+        Check(StarLedger.Get(0, collected, 0) == 1 && StarLedger.Get(0, collected, 1) == 0 && StarLedger.Get(0, collected, 2) == 1,
+            "Collected legacy bits without star data must default to 1 star, uncollected to 0.");
+
+        int stars = StarLedger.RecordClear(0, 0, 2);
+        Check(StarLedger.Get(stars, collected, 0) == 2, "2-star clear should record 2 stars.");
+        stars = StarLedger.RecordClear(stars, 0, 1);
+        Check(StarLedger.Get(stars, collected, 0) == 2, "Lower star replay must never overwrite higher best stars.");
+        stars = StarLedger.RecordClear(stars, 0, 3);
+        stars = StarLedger.RecordClear(stars, 2, 2);
+        int dirty = stars | (3 << (1 * 2)); // Bit for uncollected level 1 must be stripped.
+        int clean = StarLedger.Sanitize(dirty, collected, LevelCatalog.All.Length);
+        Check(StarLedger.Get(clean, collected, 1) == 0 && StarLedger.Total(clean, collected, LevelCatalog.All.Length) == 5,
+            "Sanitize and Total must only sum collected levels (3+2=5).");
+    }
+
     public static void Main()
     {
         ValidateCatalog();
@@ -742,6 +765,7 @@ internal static class Verify
         FullSlots();
         LastTargetAndUnlock();
         EnergyEconomy();
+        VerifyStarLedger();
         Solve(LevelCatalog.All[0], LevelCatalog.All[0].Seats);
         Solve(LevelCatalog.All[1], LevelCatalog.All[1].Seats);
         VerifyBerryKitty();
