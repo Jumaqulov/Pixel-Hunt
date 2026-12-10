@@ -188,11 +188,16 @@ internal static class Verify
         var lvl = new LevelInfo("Unlock", new[] { "KKK", "KVK", "KKK" }, 5, 3,
             new[] { (0, 'K', 8, 0), (1, 'V', 1, 1) });
         var (tray, nav) = Fresh(lvl);
+        Check(!tray.SupplyEmpty, "Fresh tray must not report SupplyEmpty while boxes remain.");
         Check(tray.TryPlace(1, 0, nav, out int vSeat, out var none) && none.Path == null &&
-              !ColorTray.IsWorking(tray.Slots[vSeat], nav),
-            "Buried front box should wait until unlocked.");
-        Check(tray.TryPlace(0, 0, nav, out int kSeat, out var first) && first.Path != null,
-            "Outer frame should be immediately reachable.");
+              !ColorTray.IsWorking(tray.Slots[vSeat], nav) && !tray.SupplyEmpty,
+            "Buried front box should wait until unlocked and supply still has another card.");
+        Check(tray.TryPlace(0, 0, nav, out int kSeat, out var first) && first.Path != null && tray.SupplyEmpty,
+            "Outer frame should be immediately reachable and placing the final card must set SupplyEmpty.");
+        var emptySupplySnap = tray.Capture();
+        var emptyRestored = new ColorTray(lvl);
+        emptyRestored.Restore(lvl, emptySupplySnap, -1);
+        Check(emptyRestored.SupplyEmpty, "Restoring an all-slotted checkpoint must preserve SupplyEmpty.");
         nav.Collect(first);
         tray.Arrive(kSeat);
         while (tray.Slots[kSeat] != null)
@@ -723,6 +728,32 @@ internal static class Verify
         Check(wallet.Current == 5, "Invalid saved energy should reset safely to 5/5.");
         wallet.Restore(3);
         Check(wallet.Current == 3, "Valid saved energy 3/5 should restore cleanly.");
+
+        // Real-time automatic regeneration (10 minutes per +1 up to 5/5).
+        long t0 = 1_796_900_000L;
+        var regen = new EnergyWallet();
+        Check(regen.IsFull && regen.AnchorUtc == 0 && regen.SecondsUntilNext(t0) == 0,
+            "Full 5/5 wallet must have no active regen anchor.");
+        Check(regen.LoseOne(t0) && regen.Current == 4 && regen.AnchorUtc == t0,
+            "Dropping from 5/5 to 4/5 must start the 10-minute regen anchor.");
+        Check(regen.SecondsUntilNext(t0) == EnergyWallet.RegenSeconds,
+            "Freshly started interval must report full 600s remaining.");
+        Check(regen.LoseOne(t0 + 250) && regen.Current == 3 && regen.AnchorUtc == t0,
+            "Losing another energy while timer is running must preserve the ongoing anchor.");
+        Check(!regen.Advance(t0 + EnergyWallet.RegenSeconds - 1) && regen.Current == 3 && regen.SecondsUntilNext(t0 + 599) == 1,
+            "599s elapsed must not grant energy prematurely.");
+        Check(regen.Advance(t0 + EnergyWallet.RegenSeconds) && regen.Current == 4 && regen.AnchorUtc == t0 + EnergyWallet.RegenSeconds,
+            "Exactly 600s elapsed must grant +1 energy and advance anchor by one interval.");
+        Check(regen.Advance(t0 + EnergyWallet.RegenSeconds * 4) && regen.Current == 5 && regen.AnchorUtc == 0,
+            "Elapsed intervals beyond cap must clamp cleanly to 5/5 with anchor cleared.");
+
+        var offline = new EnergyWallet();
+        offline.Restore(1, t0, t0 + 1500); // 25 min -> +2 energy (3/5) with 300s remainder toward 4/5.
+        Check(offline.Current == 3 && offline.AnchorUtc == t0 + 1200 && offline.SecondsUntilNext(t0 + 1500) == 300,
+            "Offline catch-up must grant multiple intervals and preserve sub-interval remainder.");
+        offline.Restore(2, t0 + 9999, t0); // Future clock skew must re-anchor safely instead of granting negative time.
+        Check(offline.Current == 2 && offline.AnchorUtc == t0 && offline.SecondsUntilNext(t0) == 600,
+            "Future clock skew on anchor must re-anchor cleanly.");
 
         // Deterministic NoMoves deadlock verification on Level 3's buried decoy lane.
         var (dTray, dNav) = Fresh(LevelCatalog.All[2]);

@@ -72,7 +72,7 @@ function geometry(w,h){
  const fit=(W,H,x,y,k=Math.min(w/W,h/H),cy=h/2)=>[w/2+(x-W/2)*k,cy+(y-H/2)*k];
  const home=(x,y)=>fit(360,620,x,y,Math.min(w/360,(h-74*s)/620),(h-74*s)/2);
  return {home,play:home(180,506),gear:home(330,32),panel:(x,y)=>fit(360,500,x,y),album:(x,y)=>fit(360,680,x,y),
-  restart:yes=>[w/2,h/2+s*(yes?68:4)],loss:[w/2,((52+409)/2+13)*s],pause:[w/2+(30-col/2)*s,28*s],
+  restart:yes=>[w/2,h/2+s*(yes?68:4)],loss:[w/2,h/2+18*s],pause:[w/2+(30-col/2)*s,28*s],
   tool:i=>[w/2+(i-1.5)*col*s/4,h-36*s],seat:i=>[w/2+(i-2)*50*s,h-257*s],
   card:(level,i,row=0)=>{const n=levels[level].cols,dx=n===3?Math.min(68,(col-38)/n):Math.min(62,(col-16)/n);
    return [w/2+(i+.5-n/2)*dx*s,h-(193-52*row)*s]}};
