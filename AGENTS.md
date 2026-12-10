@@ -14,3 +14,16 @@ Whenever you make **any** code fix, bug fix, UI/UX adjustment, visual/art update
    - `Builds/PixelHunt-QA.md`: Update `# PixelHunt <new_version>`, `productVersion: "<new_version>"`, manifest label, change summary, and exact ZIP byte size.
 3. **Rebuild & Repackage When Exporting WebGL**:
    - Run `MosaicBurrow.Editor.BurrowBuild.Web` and `Tools/package_pixelhunt.py` (verified with `Tools/package_pixelhunt.py --check`) so `Builds/PixelHunt-Web/index.html` (`productVersion`), `Builds/PixelHunt-Web.zip`, and `Builds/PixelHunt-manifest.json` match `<new_version>`.
+
+## Commit & Pull Request Rules
+
+- Every commit message must be short and clear. Use conventional prefixes:
+  - `fix:` for bug fixes
+  - `feat:` for new features
+  - `ui:` or `polish:` for visual/UI/UX changes
+  - `chore: bump version to X.Y.Z` (or `chore: version X.Y.Z`) when the version is updated
+- The commit that bumps the version **must** include the version change in the message.
+- Pull Request descriptions should include:
+  - What changed (bug fix / feature / polish / etc.)
+  - The exact version change (`X.Y.Z → X.Y.(Z+1)` or higher)
+  - Platforms that were tested (Editor, WebGL, Android, etc.)

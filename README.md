@@ -1,8 +1,18 @@
-# PixelHunt 2.10.0
+# PixelHunt 2.11.1
 
-Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yo‘l ochib, o‘nta mozaika otkritkasini yig‘ing.
+Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yo‘l ochib, yigirmata mozaika otkritkasini yig‘ing.
 
 [O‘ynash](http://127.0.0.1:8523/) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
+
+## 2.11.1
+
+- 11-darajadan boshlab beshta asosiy va ikkita reklama sloti bitta qatorda, bir xil o‘lchamda ko‘rinadi. Reklama slotlari qatorning ikki chetida turadi.
+
+## 2.11.0
+
+- 11–20-darajalarda o‘nta yangi mozaika bor. Doskalar yiriklashadi va bir-biriga bog‘liq ranglarni ochish uchun qutilarni tanlash qiyinlashadi.
+- 11-darajadan boshlab ikkita qo‘shimcha slotning har biri bitta mukofotli reklama bilan joriy raundga ochiladi. Barcha darajalarni asosiy beshta slot bilan yakunlash mumkin.
+- Albom yigirmata otkritkani ikki sahifada ko‘rsatadi. Avvalgi o‘nta rasm to‘plangan bo‘lsa, kampaniya 11-darajadan davom etadi.
 
 ## 2.10.0
 
@@ -38,9 +48,9 @@ Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi pi
 
 ## O‘yin
 
-O‘nta rasm, 16 rang va beshta ishchi slot mavjud. Pastda uch qator ko‘rinadi. Har ustunning faqat oldingi kartasini bosing yoki klaviaturadagi **1**–**5** tugmalaridan foydalaning. Keyingi karta yuqoriga siljiydi.
+Yigirmata rasm, 16 rang va beshta asosiy ishchi slot mavjud. Pastda uch qator ko‘rinadi. Har ustunning faqat oldingi kartasini bosing yoki klaviaturadagi **1**–**5** tugmalaridan foydalaning. Keyingi karta yuqoriga siljiydi.
 
-Yo‘l yopiq bo‘lsa, yuborilgan karta slotda kutadi. Boshqa rangdagi chumolilar yo‘l ochgach, u ishlay boshlaydi. **Yordam** keyingi kartani va mos ochiq piksellarni yoritadi. Besh slot ham tiqilib qolsa, bitta energiya sarflanadi.
+Yo‘l yopiq bo‘lsa, yuborilgan karta slotda kutadi. Boshqa rangdagi chumolilar yo‘l ochgach, u ishlay boshlaydi. **Yordam** keyingi kartani va mos ochiq piksellarni yoritadi. Ochilgan slotlarning barchasi tiqilib qolsa, bitta energiya sarflanadi.
 
 Birinchi rasm **Juicy Watermelon** tugaganda otkritkadan bir marta jilo o‘tadi. **Kamroq animatsiya** yoqilsa, rasm darhol tayyor ko‘rinadi.
 
