@@ -144,11 +144,23 @@ internal static class Verify
 
         var saved = tray.Capture();
         var (restored, routes) = Fresh(level);
+        int rev0 = routes.Revision;
+        Check(rev0 > 0, "MosaicRoutes.Reset must advance Revision.");
+        bool okA = routes.TryReserve(trip.Crew, out var seqA);
+        bool okB = routes.TryReserve(trip.Crew, out var seqB);
+        Check(okA && okB, "Two sequential reservations should succeed on opening pigment.");
+        Check(routes.Revision == rev0 + 2 && !ReferenceEquals(seqA.Path, seqB.Path),
+            "Scratch path reuse must preserve distinct Delivery.Path arrays.");
+        Check((seqA.Row, seqA.Column) != (seqB.Row, seqB.Column),
+            "Sequential reservations must target distinct open beads.");
+        (restored, routes) = Fresh(level);
         restored.Restore(level, saved, tray.Preferred);
         routes.RestoreReservation(trip);
         restored.Slots[seat].Flying++;
         Check(!routes.Open(trip.Row, trip.Column, trip.Crew), "Restored reservation still reported open.");
+        int revBeforeCollect = routes.Revision;
         routes.Collect(trip);
+        Check(routes.Revision == revBeforeCollect + 1, "Collect must advance MosaicRoutes.Revision.");
         restored.Arrive(seat);
         Check(restored.Slots[seat].Left == card.Size - 1, "Delivery after restore lost or duplicated a bead.");
 
