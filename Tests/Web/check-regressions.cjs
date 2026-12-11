@@ -27,13 +27,17 @@ function cases(){
  add('energy-regen-during-ad','energy',[],'regenDuringAd');
  for(const w of [320,390,907])add('bonus-slots'+w,'energy',[w],'bonusSeats');
  for(const mode of require('./check-sdk.cjs').modes)add('sdk-'+mode,'sdk',[mode]);
+ add('sdk-wide-album','sdk',[],'wideAlbum');
  for(const w of [320,390,907])for(const name of ['menus','buttons'])add(name+w,name,[w]);
  add('languages','languages');
  for(const w of [390,907]){add('rules'+w,'rules',[w]);add('sheen'+w,'postcard-sheen',[w])}
  add('campaign','campaign',[3],'full');add('endings','campaign',[3],'endings');
  add('album-expansion','campaign',[],'albumExpansion');add('campaign-finale','campaign',[],'campaignFinale');
  add('album-expansion-30','campaign',[20],'albumExpansion');
+ add('album-expansion-40','campaign',[30],'albumExpansion');
  add('album-replay-migration','campaign',[],'albumReplayMigration');
+ add('album-replay-migration-40','campaign',[30],'albumReplayMigration');
+ add('late-mastery','campaign',[],'lateMastery');
  add('expansion-five-slot-clear','campaign',[],'expansionClear');
  add('tropical-trap','campaign',[false],'tropical');add('tropical-win','campaign',[true],'tropical');
  add('energy-started','energy',[],'started');
@@ -56,6 +60,7 @@ async function main(){
  const selected=process.env.PIXELHUNT_TEST_CASES?.split(',') || [...all.keys()];
  all.set('berry-opening',b=>require('./check-campaign.cjs').berry(b));
  all.set('late-endings',b=>require('./check-campaign.cjs').endings(b,20));
+ all.set('level-31-to-40-endings',b=>require('./check-campaign.cjs').endings(b,30));
  all.set('late-five-slot-clear',b=>require('./check-campaign.cjs').expansionClear(b,20,6));
  for(const name of selected)if(!all.has(name))throw Error('Unknown case '+name);
  stamp('guarded Chrome startup');

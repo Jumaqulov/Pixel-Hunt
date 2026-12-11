@@ -19,7 +19,7 @@ internal static class Verify
     private static void Check(bool ok, string message) { if (!ok) throw new Exception(message); }
     private static int Pig(char symbol) => BerryPicture.Symbols.IndexOf(symbol);
 
-    private static (ColorTray Tray, MosaicRoutes Routes) Fresh(LevelInfo level = null)
+    private static (ColorTray Tray, MosaicRoutes Routes) Fresh(LevelInfo level = null, int bonusSeats = 0)
     {
         level ??= LevelCatalog.All[9];
         int height = level.Rows.Length, width = level.Rows[0].Length;
@@ -29,13 +29,13 @@ internal static class Verify
                 board[r, c] = Pig(level.Rows[r][c]);
         var nav = new MosaicRoutes(width, height, BerryPicture.Symbols.Length);
         nav.Reset(board);
-        return (new ColorTray(level), nav);
+        return (new ColorTray(level, bonusSeats), nav);
     }
 
     private static void ValidateCatalog()
     {
         var all = LevelCatalog.All;
-        Check(all.Length == 30, "Expected 30 mosaic levels.");
+        Check(all.Length == 40, "Expected 40 mosaic levels.");
         Check(BerryPicture.Symbols.Length == 16 && BerryPicture.Names.Length == 16 && BerryPicture.Hex.Length == 16,
             "Expected unified 16-color palette.");
         Check(all[0].ActiveCount == 322 && all[1].ActiveCount == 316, "Unexpected shaped silhouette active pixel count.");
@@ -50,7 +50,11 @@ internal static class Verify
             ("Coral Turtle", 42, 47), ("Autumn Express", 43, 47), ("Aurora Lighthouse", 43, 48),
             ("Desert Caravan", 44, 48), ("Emerald Peacock", 44, 49), ("Hanging Gardens", 45, 49),
             ("Star Whale", 45, 50), ("Lantern Bazaar", 46, 50), ("Lightning Bridge", 46, 51),
-            ("Ember Phoenix", 47, 51)
+            ("Ember Phoenix", 47, 51),
+            ("Tulip Balloon", 48, 51), ("Sunflower and Bee", 48, 52), ("Glacier Penguins", 49, 52),
+            ("Blue-Tiled Courtyard", 49, 53), ("Rainy Street", 50, 53), ("Waterfall Butterfly", 50, 54),
+            ("Moon Robot Workshop", 51, 54), ("Pearl Octopus", 51, 55), ("Hall of Mirrors", 52, 55),
+            ("Solar Eclipse", 52, 56)
         };
         for (int i = 0; i < newLevels.Length; i++)
         {
@@ -275,13 +279,14 @@ internal static class Verify
         internal int PeakSlots { get; private set; }
         private readonly int capacity;
 
-        internal SettledRun(LevelInfo level, int capacity)
+        internal SettledRun(LevelInfo level, int capacity, int bonusSeats = 0)
         {
-            (Tray, Routes) = Fresh(level);
+            (Tray, Routes) = Fresh(level, bonusSeats);
             this.capacity = capacity;
         }
 
-        internal SettledRun(LevelInfo level, SettledRun source) : this(level, source.capacity)
+        internal SettledRun(LevelInfo level, SettledRun source) :
+            this(level, source.capacity, source.Tray.Slots.Length - level.Seats)
         {
             Routes.Reset(source.CopyBoard(level));
             Tray.Restore(level, source.Tray.Capture(), source.Tray.Preferred);
@@ -608,11 +613,14 @@ internal static class Verify
         Console.WriteLine("ChooseHintLane full-clear verified on levels 1–10.");
     }
 
-    private static (int Traps, int ReadyTraps) VerifyFiveSlotRoute(LevelInfo level, int[] moves, bool useOrders = false)
+    private static (int Traps, int ReadyTraps) VerifyFiveSlotRoute(LevelInfo level, int[] moves, bool useOrders = false, int bonusSeats = 0)
     {
         Check(moves.Length == level.Deal.Length, $"{level.Name}: route must send every box.");
-        var run = new SettledRun(level, ColorTray.SlotCount);
-        Check(run.Tray.Slots.Length == 5 && run.Tray.BonusSeatMask == 0, $"{level.Name}: replay is limited to five base seats.");
+        var run = new SettledRun(level, ColorTray.SlotCount, bonusSeats);
+        Check(run.Tray.Slots.Length == ColorTray.SlotCount + bonusSeats && run.Tray.BonusSeatMask == 0,
+            $"{level.Name}: replay is limited to five base seats.");
+        for (int seat = ColorTray.SlotCount; seat < run.Tray.Slots.Length; seat++)
+            Check(!run.Tray.IsSeatOpen(seat), $"{level.Name}: a bonus seat was open.");
         var traps = new HashSet<int>();
         var readyTraps = new HashSet<int>();
         bool checkedOpening = false, checkedFifthSlot = false;
@@ -647,6 +655,7 @@ internal static class Verify
             Check(run.TrySend(lane), $"{level.Name}: route stalled at move {move}.");
         }
         CheckClear(level, run, level.Name + " five-slot route");
+        Check(run.Tray.BonusSeatMask == 0, $"{level.Name}: replay must leave bonus seats locked.");
         Check(run.PeakSlots == ColorTray.SlotCount, $"{level.Name}: expected to use all five slots.");
         return (traps.Count, readyTraps.Count);
     }
@@ -656,7 +665,9 @@ internal static class Verify
         int[][] wins = { BerryDeck.Win11, BerryDeck.Win12, BerryDeck.Win13, BerryDeck.Win14, BerryDeck.Win15,
             BerryDeck.Win16, BerryDeck.Win17, BerryDeck.Win18, BerryDeck.Win19, BerryDeck.Win20,
             BerryDeck.Win21, BerryDeck.Win22, BerryDeck.Win23, BerryDeck.Win24, BerryDeck.Win25,
-            BerryDeck.Win26, BerryDeck.Win27, BerryDeck.Win28, BerryDeck.Win29, BerryDeck.Win30 };
+            BerryDeck.Win26, BerryDeck.Win27, BerryDeck.Win28, BerryDeck.Win29, BerryDeck.Win30,
+            BerryDeck.Win31, BerryDeck.Win32, BerryDeck.Win33, BerryDeck.Win34, BerryDeck.Win35,
+            BerryDeck.Win36, BerryDeck.Win37, BerryDeck.Win38, BerryDeck.Win39, BerryDeck.Win40 };
         var tropical = new List<int>(TropicalFork);
         tropical.AddRange(TropicalWin);
         int previous = VerifyFiveSlotRoute(LevelCatalog.All[9], tropical.ToArray(), useOrders: true).Traps;
@@ -664,7 +675,7 @@ internal static class Verify
         for (int i = 0; i < wins.Length; i++)
         {
             var level = LevelCatalog.All[i + 10];
-            var (traps, readyTraps) = VerifyFiveSlotRoute(level, wins[i]);
+            var (traps, readyTraps) = VerifyFiveSlotRoute(level, wins[i], bonusSeats: ColorTray.BonusSeatCount);
             Check(traps > previous, $"{level.Name}: expected more losing choices than the previous level ({traps} vs {previous}).");
             var first = SimulatePolicy(level, 0);
             var most = SimulatePolicy(level, 1);
@@ -949,38 +960,41 @@ internal static class Verify
         Check(StarLedger.ComputeEarned(true, false) == 2, "Win after energy loss without hint must earn 2 stars.");
         Check(StarLedger.ComputeEarned(true, true) == 1, "Win with both energy loss and hint must earn 1 star.");
 
-        int collected = (1 << 0) | (1 << 2) | (1 << 15) | (1 << 19) | (1 << 25) | (1 << 26) | (1 << 29);
-        Check(StarLedger.Get(0, collected, 0) == 1 && StarLedger.Get(0, collected, 1) == 0 && StarLedger.Get(0, collected, 2) == 1,
+        const long collected = (1L << 0) | (1L << 2) | (1L << 15) | (1L << 19) | (1L << 25) | (1L << 26) |
+            (1L << 29) | (1L << 30) | (1L << 31) | (1L << 32) | (1L << 39);
+        var empty = default(StarLedger);
+        Check(empty.Get(collected, 0) == 1 && empty.Get(collected, 1) == 0 && empty.Get(collected, 39) == 1,
             "Collected legacy bits without star data must default to 1 star, uncollected to 0.");
 
-        long stars = StarLedger.RecordClear(0, 0, 2);
-        Check(StarLedger.Get(stars, collected, 0) == 2, "2-star clear should record 2 stars.");
-        stars = StarLedger.RecordClear(stars, 0, 1);
-        Check(StarLedger.Get(stars, collected, 0) == 2, "Lower star replay must never overwrite higher best stars.");
-        stars = StarLedger.RecordClear(stars, 0, 3);
-        stars = StarLedger.RecordClear(stars, 2, 2);
-        stars = StarLedger.RecordClear(stars, 15, 2);
-        stars = StarLedger.RecordClear(stars, 19, 3);
-        long legacy = stars;
-        stars = StarLedger.RecordClear(stars, 25, 3);
-        stars = StarLedger.RecordClear(stars, 26, 2);
-        stars = StarLedger.RecordClear(stars, 29, 3);
-        long dirty = stars | (3L << 2) | (3L << 36) | (3L << 56);
-        long clean = StarLedger.Sanitize(dirty, collected, LevelCatalog.All.Length);
-        Check(clean == stars && StarLedger.Get(clean, collected, 15) == 2 && StarLedger.Get(clean, collected, 19) == 3 &&
-            StarLedger.Get(clean, collected, 25) == 3 && StarLedger.Get(clean, collected, 26) == 2 &&
-            StarLedger.Get(clean, collected, 29) == 3 && StarLedger.Total(clean, collected, LevelCatalog.All.Length) == 18,
-            "All 30 levels must retain their mastery without affecting other entries.");
+        var stars = empty.RecordClear(0, 2);
+        Check(stars.Get(collected, 0) == 2, "2-star clear should record 2 stars.");
+        stars = stars.RecordClear(0, 1);
+        Check(stars.Get(collected, 0) == 2, "Lower star replay must never overwrite higher best stars.");
+        (int Index, int Stars)[] wins = {
+            (0, 3), (2, 2), (15, 2), (19, 3), (25, 3), (26, 2), (29, 3), (30, 1), (31, 2), (32, 3), (39, 3)
+        };
+        foreach (var (index, count) in wins) stars = stars.RecordClear(index, count);
+        stars = stars.RecordClear(39, 1);
+        var dirty = new StarLedger(stars.Low | (3L << 2) | (3L << 36), stars.High | (3 << 4) | (3 << 24));
+        var clean = dirty.Sanitize(collected, LevelCatalog.All.Length);
+        Check(clean.Low == stars.Low && clean.High == stars.High, "Uncollected paintings cannot store stars.");
+        foreach (var (index, count) in wins)
+            Check(clean.Get(collected, index) == count, $"Level {index + 1} must retain its best stars.");
+        Check(clean.Total(collected, LevelCatalog.All.Length) == 27, "Mixed ratings in both fields must add up.");
 
-        var (low, high) = StarLedger.SplitForSave(clean);
-        Check(low == (legacy | (3L << 50)) && high == 194 && StarLedger.JoinFromSave(low, high) == clean,
-            "Level 26 must remain in the legacy field and levels 27 to 30 in the new field.");
-        Check(StarLedger.JoinFromSave(legacy, 0) == legacy, "Legacy stars must round-trip exactly.");
+        const long expectedLow = 3L | (2L << 4) | (2L << 30) | (3L << 38) | (3L << 50);
+        const int expectedHigh = 2 | (3 << 6) | (1 << 8) | (2 << 10) | (3 << 12) | (3 << 26);
+        Check(clean.Low == expectedLow && clean.High == expectedHigh,
+            "Levels 1–26 use the original low field and levels 27–40 use the high field.");
 
-        const int fullAlbum = (1 << 30) - 1;
-        long allStars = StarLedger.JoinFromSave((1L << 52) - 1, 255);
-        Check(allStars == (1L << 60) - 1 && StarLedger.Total(allStars, fullAlbum, LevelCatalog.All.Length) == 90,
-            "A complete 30-level album holds exactly 90 stars.");
+        const long fullLow = (1L << 52) - 1;
+        const int fullHigh = (1 << 28) - 1;
+        const long oldAlbum = (1L << 30) - 1;
+        const long fullAlbum = (1L << 40) - 1;
+        Check(new StarLedger(fullLow, 255).Total(oldAlbum, LevelCatalog.All.Length) == 90,
+            "A completed 30-level album must keep all 90 old stars.");
+        Check(new StarLedger(fullLow, fullHigh).Total(fullAlbum, LevelCatalog.All.Length) == 120,
+            "A complete 40-level album holds exactly 120 stars.");
     }
 
     public static void Main()

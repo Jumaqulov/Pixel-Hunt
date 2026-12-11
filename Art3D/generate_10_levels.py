@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_PATH = ROOT / "Art3D" / "levels_10_data.json"
-AUTHORED_RANGES = ((11, 20), (21, 30))
+AUTHORED_RANGES = ((11, 20), (21, 30), (31, 40))
 BURROW = ROOT / "Unity3D" / "Assets" / "Burrow"
 
 PALETTE = [

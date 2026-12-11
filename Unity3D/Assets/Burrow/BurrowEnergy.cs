@@ -107,7 +107,7 @@ namespace MosaicBurrow
             if (NoMoves && !lossPenalized)
             {
                 lossPenalized = true;
-                failedMask |= 1 << LevelIndex;
+                failedMask |= 1L << LevelIndex;
                 wallet.LoseOne(NowUtc());
                 SaveEnergy();
             }

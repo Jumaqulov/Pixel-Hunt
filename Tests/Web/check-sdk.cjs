@@ -1,6 +1,6 @@
 'use strict';
 // Isolate mock accounts from raw localStorage and record attempts to touch player keys.
-const {entry,play,K,prefs,fresh,assert,inspect}=require('./player.cjs');
+const {entry,play,K,prefs,fresh,last,assert,inspect}=require('./player.cjs');
 function install({K,mode,cloud}){
  const ss=sessionStorage;
  if(!ss.account){ss.account='A';ss.cloud=JSON.stringify({A:cloud,B:{}});ss.trace='[]'}
@@ -105,4 +105,31 @@ async function scenario(browser,mode){
 }
 const modes=['success','throw','false','reject','stale','vanish','read-error','no-module','init-error','missing-script'];
 entry(module,async(browser,mode)=>{for(const m of mode?[mode]:modes)await scenario(browser,m)});
-module.exports.modes=modes;
+async function wideAlbum(browser){
+ const index=39,fullAlbum=2**40-1;
+ const seed={...last(index),fast:false,stars:2**52-1,starsHigh:2**26-1,failedMask:2**32};
+ const cloud={[K.game]:JSON.stringify(seed),[K.prefs]:JSON.stringify({...prefs,reducedMotion:true})};
+ await play(browser,'sdk-wide-album',390,{init:p=>p.addInitScript(install,{K,mode:'success',cloud})},async t=>{
+  const {p,g,tap,reload,shot}=t;
+  const checkpoint=()=>p.evaluate(key=>JSON.parse(JSON.parse(sessionStorage.cloud).A[key]),K.game);
+  assert.deepEqual(await checkpoint(),seed);
+  await tap(g.play);
+  await tap(g.card(index,seed.cards[0].lane));
+  await p.waitForFunction(([key,count])=>JSON.parse(JSON.parse(sessionStorage.cloud).A[key]).collection===count,
+   [K.game,fullAlbum],{timeout:35000});
+  const completed=inspect(await checkpoint());
+  assert.equal(completed.stars,seed.stars);
+  assert.equal(completed.starsHigh,2**28-1);
+  assert.equal(completed.failedMask,seed.failedMask);
+  await tap(g.album(180,539));
+  await shot('forty-postcards');
+  await reload();
+  const restored=inspect(await checkpoint());
+  for(const field of ['collection','stars','starsHigh','failedMask'])assert.equal(restored[field],completed[field]);
+  const trace=await p.evaluate(()=>JSON.parse(sessionStorage.trace));
+  assert.ok(trace.some(event=>event[0]==='set'&&event[2]===K.game));
+  assert.ok(!trace.some(event=>event[0]==='raw'));
+ });
+}
+
+Object.assign(module.exports,{modes,wideAlbum});

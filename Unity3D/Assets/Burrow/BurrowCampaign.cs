@@ -10,11 +10,11 @@ namespace MosaicBurrow
         // A departed ant keeps its original crate and seat even after another crate takes that seat.
         [Serializable] private sealed class Snapshot
         {
-            public int version, level, unlocked, collection, preferred, turn, failedMask, hintsLeft;
+            public int version, level, unlocked, preferred, turn, hintsLeft;
             public int speedBoostsLeft, bonusSeatMask, starsHigh;
             public bool fast, tutorialDone, hintUsed, countAtDeparture;
             public float nextLaunch;
-            public long stars, energyAnchorUtc;
+            public long collection, failedMask, stars, energyAnchorUtc;
             public int[] delivered;
             public ColorTray.SavedCard[] cards;
             public SavedTrip[] trips;
@@ -29,14 +29,14 @@ namespace MosaicBurrow
             public int[] path;
         }
 
-        private const int SaveVersion=3, OriginalAlbumSize=10, PreviousAlbumSize=20;
+        private const int SaveVersion=3, OriginalAlbumSize=10, FirstExpansionSize=20, PreviousAlbumSize=30;
         private readonly HashSet<int> delivered=new();
-        private int collectedMask, failedMask;
-        private long starsMask;
+        private long collectedMask, failedMask;
+        private StarLedger starLedger;
         private bool dirty, tutorialDone, hintUsed;
         internal int LastEarnedStars { get; private set; } = StarLedger.MaxStarsPerLevel;
-        internal int Stars(int index) => StarLedger.Get(starsMask, collectedMask, index);
-        internal int TotalStars => StarLedger.Total(starsMask, collectedMask, LevelCatalog.All.Length);
+        internal int Stars(int index) => starLedger.Get(collectedMask, index);
+        internal int TotalStars => starLedger.Total(collectedMask, LevelCatalog.All.Length);
         internal int MaxTotalStars => LevelCatalog.All.Length * StarLedger.MaxStarsPerLevel;
         private int deliveriesSinceSave, savedProgress;
         private bool savedCarrying, saveImmediate;
@@ -46,7 +46,7 @@ namespace MosaicBurrow
         private long restoredEnergyAnchorUtc;
         internal bool SaveFailed => campaignBlocked || campaignWriteFailed || energyWriteFailed;
         internal bool ArchivedCampaign { get; private set; }
-        internal bool Collected(int index) => (collectedMask & (1<<index))!=0;
+        internal bool Collected(int index) => (collectedMask & (1L<<index))!=0;
         internal int NextMissing {
             get {
                 for(int i=0;i<LevelCatalog.All.Length;i++)if(!Collected(i))return i;
@@ -58,16 +58,17 @@ namespace MosaicBurrow
 
         private void ReadAlbum(Snapshot state)
         {
-            int count=LevelCatalog.All.Length, mask=state.collection;
-            int albumMask=(1<<count)-1;
+            int count=LevelCatalog.All.Length;
+            long mask=state.collection, albumMask=(1L<<count)-1;
             if(mask<0 || mask>albumMask || (mask & (mask+1))!=0)
                 throw new ArgumentException("Album");
             collectedMask=mask;
-            starsMask=StarLedger.Sanitize(StarLedger.JoinFromSave(state.stars,state.starsHigh),collectedMask,count);
+            starLedger=new StarLedger(state.stars,state.starsHigh).Sanitize(collectedMask,count);
             failedMask=state.failedMask & albumMask;
             // A completed older catalog saved its last picture as the frontier, even during a replay.
-            bool previousFrontier=state.unlocked==OriginalAlbumSize-1 || state.unlocked==PreviousAlbumSize-1;
-            bool previousAlbumComplete=previousFrontier && mask==(1<<(state.unlocked+1))-1 && state.level<=state.unlocked;
+            bool previousFrontier=state.unlocked==OriginalAlbumSize-1 || state.unlocked==FirstExpansionSize-1 ||
+                state.unlocked==PreviousAlbumSize-1;
+            bool previousAlbumComplete=previousFrontier && mask==(1L<<(state.unlocked+1))-1 && state.level<=state.unlocked;
             if((state.unlocked!=Unlocked && !previousAlbumComplete) || state.level<0 || state.level>Frontier)
                 throw new ArgumentException("Level");
         }
@@ -90,7 +91,7 @@ namespace MosaicBurrow
         {
             if(!CanStartPicture(index))return;
             if(OutOfEnergy){OpenEnergy();return;}
-            failedMask&=~(1<<index);
+            failedMask&=~(1L<<index);
             PrepareLevel(index);
             EnterBoard();
             Save();
@@ -115,10 +116,9 @@ namespace MosaicBurrow
             foreach(var q in pending)trips.Add(CaptureTrip(q.Seat,Tray.Slots[q.Seat].Order,q.Trip,true,false,0));
             foreach(var w in workers)trips.Add(CaptureTrip(w.Slot,w.Order,w.Delivery,false,w.Actor.HasCargo,waveTime-w.Started));
             var arrivals=new int[delivered.Count];delivered.CopyTo(arrivals);
-            var (lowStars, highStars)=StarLedger.SplitForSave(starsMask);
             return new Snapshot{
                 version=SaveVersion,level=LevelIndex,unlocked=Unlocked,collection=collectedMask,preferred=Tray.Preferred,
-                turn=turn,stars=lowStars,starsHigh=highStars,failedMask=failedMask,fast=Fast,tutorialDone=tutorialDone,
+                turn=turn,stars=starLedger.Low,starsHigh=starLedger.High,failedMask=failedMask,fast=Fast,tutorialDone=tutorialDone,
                 hintUsed=hintUsed,hintsLeft=HintsLeft,speedBoostsLeft=SpeedBoostsLeft,countAtDeparture=true,
                 bonusSeatMask=Tray.BonusSeatMask,
                 nextLaunch=Mathf.Max(0,nextDispatch-waveTime),energyAnchorUtc=wallet.AnchorUtc,
@@ -153,13 +153,13 @@ namespace MosaicBurrow
             try {
                 if(!ProgressStore.ReadCampaign(out string json,out bool original))
                     throw new InvalidOperationException("Storage unavailable");
-                if(json==null){starsMask=0;failedMask=0;hintUsed=false;restoredEnergyAnchorUtc=0;PrepareLevel(0);return;}
+                if(json==null){starLedger=default;failedMask=0;hintUsed=false;restoredEnergyAnchorUtc=0;PrepareLevel(0);return;}
                 // Fields omitted by older saves get their starting amounts. An explicit zero stays zero.
                 var state=new Snapshot{hintsLeft=FreeHintsPerLevel,speedBoostsLeft=InitialSpeedBoosts};
                 JsonUtility.FromJsonOverwrite(json,state);
                 if(original && (state.version==1 || state.version==2)){
                     ArchivedCampaign=true;
-                    starsMask=0;failedMask=0;hintUsed=false;restoredEnergyAnchorUtc=0;
+                    starLedger=default;failedMask=0;hintUsed=false;restoredEnergyAnchorUtc=0;
                     PrepareLevel(0);
                     return;
                 }
@@ -177,7 +177,7 @@ namespace MosaicBurrow
                 Debug.LogWarning("Invalid PixelHunt checkpoint: "+error.Message);
                 // Never replace an unreadable or newer save with an empty board on focus loss.
                 campaignBlocked=true;
-                collectedMask=0;starsMask=0;failedMask=0;hintUsed=false;restoredEnergyAnchorUtc=0;
+                collectedMask=0;starLedger=default;failedMask=0;hintUsed=false;restoredEnergyAnchorUtc=0;
                 HasStarted=false;
                 PrepareLevel(0);
                 Notify(()=>Words.RestoreFailed);

@@ -100,59 +100,72 @@ namespace MosaicBurrow
     }
 
     // Pure 2-bit-per-level 3-star mastery ledger (1..3 stars once collected, 0 before).
-    internal static class StarLedger
+    internal readonly struct StarLedger
     {
         internal const int MaxStarsPerLevel = 3;
-        private const int MaxLevels = 30;
-        // The v3 stars field retains its original 52 bits. Both saved numbers are exact in JavaScript.
-        private const int LowBits = 52;
-        private const long LowMask = (1L << LowBits) - 1;
-        private const int HighMask = (1 << (MaxLevels * 2 - LowBits)) - 1;
+        private const int MaxLevels = 40;
+        // Preserve v3's original boundary. Each JSON number is individually exact in JavaScript.
+        private const int LowLevels = 26;
+        private const long LowMask = (1L << (LowLevels * 2)) - 1;
+        private const int HighMask = (1 << ((MaxLevels - LowLevels) * 2)) - 1;
 
-        internal static (long Low, int High) SplitForSave(long starsMask) =>
-            (starsMask & LowMask, (int)((starsMask >> LowBits) & HighMask));
+        internal long Low { get; }
+        internal int High { get; }
 
-        internal static long JoinFromSave(long low, int high) =>
-            (low & LowMask) | ((long)(high & HighMask) << LowBits);
+        internal StarLedger(long low, int high)
+        {
+            Low = low & LowMask;
+            High = high & HighMask;
+        }
 
         internal static int ComputeEarned(bool lostEnergyBeforeClear, bool usedHint) =>
             1 + (lostEnergyBeforeClear ? 0 : 1) + (usedHint ? 0 : 1);
 
-        internal static int Get(long starsMask, int collectedMask, int levelIndex)
+        private int Raw(int levelIndex) => levelIndex < LowLevels
+            ? (int)((Low >> (levelIndex * 2)) & 3)
+            : (High >> ((levelIndex - LowLevels) * 2)) & 3;
+
+        internal int Get(long collectedMask, int levelIndex)
         {
-            if (levelIndex < 0 || levelIndex >= MaxLevels || (collectedMask & (1 << levelIndex)) == 0)
+            if (levelIndex < 0 || levelIndex >= MaxLevels || (collectedMask & (1L << levelIndex)) == 0)
                 return 0;
-            int raw = (int)((starsMask >> (levelIndex * 2)) & 3);
+            int raw = Raw(levelIndex);
             return raw == 0 ? 1 : raw;
         }
 
-        internal static long RecordClear(long starsMask, int levelIndex, int earned)
+        internal StarLedger RecordClear(int levelIndex, int earned)
         {
-            if (levelIndex < 0 || levelIndex >= MaxLevels) return starsMask;
+            if (levelIndex < 0 || levelIndex >= MaxLevels) return this;
             int clamped = earned < 1 ? 1 : earned > MaxStarsPerLevel ? MaxStarsPerLevel : earned;
-            int shift = levelIndex * 2;
-            long prev = (starsMask >> shift) & 3;
-            if (prev >= clamped) return starsMask;
-            return (starsMask & ~(3L << shift)) | ((long)clamped << shift);
+            if (Raw(levelIndex) >= clamped) return this;
+            if (levelIndex < LowLevels)
+            {
+                int shift = levelIndex * 2;
+                return new StarLedger((Low & ~(3L << shift)) | ((long)clamped << shift), High);
+            }
+            int highShift = (levelIndex - LowLevels) * 2;
+            return new StarLedger(Low, (High & ~(3 << highShift)) | (clamped << highShift));
         }
 
-        internal static long Sanitize(long starsMask, int collectedMask, int levelCount)
+        internal StarLedger Sanitize(long collectedMask, int levelCount)
         {
             int limit = Math.Min(levelCount, MaxLevels);
-            long clean = 0;
+            var clean = default(StarLedger);
             for (int i = 0; i < limit; i++)
             {
-                if ((collectedMask & (1 << i)) != 0) clean |= starsMask & (3L << (i * 2));
+                if ((collectedMask & (1L << i)) == 0) continue;
+                int raw = Raw(i);
+                if (raw > 0) clean = clean.RecordClear(i, raw);
             }
             return clean;
         }
 
-        internal static int Total(long starsMask, int collectedMask, int levelCount)
+        internal int Total(long collectedMask, int levelCount)
         {
             int limit = Math.Min(levelCount, MaxLevels);
             int sum = 0;
             for (int i = 0; i < limit; i++)
-                sum += Get(starsMask, collectedMask, i);
+                sum += Get(collectedMask, i);
             return sum;
         }
     }

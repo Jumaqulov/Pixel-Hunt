@@ -112,6 +112,16 @@ namespace MosaicBurrow
                 "Lantern Bazaar"=>Pick("Chiroqlar bozori",name,"Базар фонарей"),
                 "Lightning Bridge"=>Pick("Chaqmoq ko‘prigi",name,"Мост молний"),
                 "Ember Phoenix"=>Pick("Olovli feniks",name,"Огненный феникс"),
+                "Tulip Balloon"=>Pick("Lolazor uzra havo shari",name,"Воздушный шар над тюльпанами"),
+                "Sunflower and Bee"=>Pick("Kungaboqar va asalari",name,"Подсолнух и пчела"),
+                "Glacier Penguins"=>Pick("Muzlikdagi pingvinlar",name,"Пингвины на льдине"),
+                "Blue-Tiled Courtyard"=>Pick("Moviy koshinli ayvon",name,"Лазурный дворик"),
+                "Rainy Street"=>Pick("Yomg‘irli ko‘cha",name,"Дождливая улица"),
+                "Waterfall Butterfly"=>Pick("Sharshara bo‘yidagi kapalak",name,"Бабочка у водопада"),
+                "Moon Robot Workshop"=>Pick("Oydagi robot ustaxonasi",name,"Мастерская робота на Луне"),
+                "Pearl Octopus"=>Pick("Marvaridli ahtapot",name,"Осьминог с жемчужиной"),
+                "Hall of Mirrors"=>Pick("Ko‘zgular zali",name,"Зеркальный зал"),
+                "Solar Eclipse"=>Pick("Quyosh tutilishi",name,"Солнечное затмение"),
                 _=>name
             };
         }
