@@ -56,9 +56,10 @@ namespace MosaicBurrow
         internal bool SpeedAdReward => AdWatching && adPurpose == AdPurpose.Speed;
         internal bool BonusSeatAdReward => AdWatching && adPurpose == AdPurpose.BonusSeat;
         internal bool AdErrorNotice => Time.unscaledTime < adErrorUntil;
-        internal bool BonusSeatAdError => Time.unscaledTime < bonusSeatAdErrorUntil;
+        internal string RewardAdNotice => Time.unscaledTime < rewardAdNoticeUntil ? rewardAdNotice?.Invoke() : null;
         private float adErrorUntil = -10f;
-        private float bonusSeatAdErrorUntil = -10f;
+        private float rewardAdNoticeUntil = -10f;
+        private Func<string> rewardAdNotice;
 
         internal void LoadEnergy()
         {
@@ -129,17 +130,33 @@ namespace MosaicBurrow
 
         internal void StartRewardedAd()
         {
-            if (!OutOfEnergy || AdWatching) return;
-            adErrorUntil = -10f;
-            if (!BeginAd(AdPurpose.Energy)) adErrorUntil = Time.unscaledTime + 3.5f;
+            if (OutOfEnergy) RequestRewardedAd(AdPurpose.Energy);
         }
 
         private void RequestBonusSeatAd(int seat)
         {
             if (!HasStarted || OverlayOpen || NoMoves || !Tray.IsBonusSeatLocked(seat)) return;
-            bonusSeatAdErrorUntil = -10f;
-            if (!CrazyPortal.CanRequestRewardedAd() || !BeginAd(AdPurpose.BonusSeat, seat))
-                bonusSeatAdErrorUntil = Time.unscaledTime + 3.5f;
+            RequestRewardedAd(AdPurpose.BonusSeat, seat);
+        }
+
+        private void RequestRewardedAd(AdPurpose purpose, int bonusSeat = -1)
+        {
+            if (AdWatching) return;
+            adErrorUntil = rewardAdNoticeUntil = -10f;
+            if (!CrazyPortal.CanRequestRewardedAd() || !BeginAd(purpose, bonusSeat))
+                ShowRewardAdError(purpose);
+        }
+
+        private void ShowRewardAdNotice(Func<string> notice)
+        {
+            rewardAdNotice = notice;
+            rewardAdNoticeUntil = Time.unscaledTime + 3.5f;
+        }
+
+        private void ShowRewardAdError(AdPurpose purpose)
+        {
+            if (purpose == AdPurpose.Energy) adErrorUntil = Time.unscaledTime + 3.5f;
+            else ShowRewardAdNotice(() => Words.AdFailed);
         }
 
         internal void NextPictureWithAd()
@@ -229,12 +246,18 @@ namespace MosaicBurrow
                     break;
                 case AdPurpose.Hint:
                     GrantAdHints();
+                    ShowRewardAdNotice(() => Words.Hint + " +" + AdHintGrant);
                     break;
                 case AdPurpose.Speed:
                     GrantAdSpeedBoost();
+                    ShowRewardAdNotice(EffectiveFast ? () => Words.SpeedRewardNextRound : () => Words.SpeedBoost + " +" + AdSpeedGrant);
                     break;
                 case AdPurpose.BonusSeat:
-                    if (ReferenceEquals(Tray, bonus.Tray) && Tray.UnlockBonusSeat(bonus.Seat)) Save();
+                    if (ReferenceEquals(Tray, bonus.Tray) && Tray.UnlockBonusSeat(bonus.Seat))
+                    {
+                        Save();
+                        ShowRewardAdNotice(() => Words.BonusSlot + " +1");
+                    }
                     break;
                 case AdPurpose.Energy:
                     wallet.GrantAdReward(NowUtc());
@@ -249,8 +272,7 @@ namespace MosaicBurrow
             AdPurpose purpose = adPurpose;
             CloseAd();
             if (purpose == AdPurpose.Midgame) NextPicture();
-            else if (purpose == AdPurpose.Energy) adErrorUntil = Time.unscaledTime + 3.5f;
-            else if (purpose == AdPurpose.BonusSeat) bonusSeatAdErrorUntil = Time.unscaledTime + 3.5f;
+            else ShowRewardAdError(purpose);
         }
     }
 }

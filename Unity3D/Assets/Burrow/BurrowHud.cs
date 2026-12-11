@@ -170,7 +170,7 @@ namespace MosaicBurrow
                 Supply(l,true);
                 Seats(l,true);
                 Tools(l,true);
-                string noticeText=game.BonusSeatAdError?Words.AdFailed:game.CardHintText;
+                string noticeText=game.RewardAdNotice ?? game.CardHintText;
                 if(noticeText!=null)
                 {
                     float maxW=Mathf.Max(160f,l.Stage.width-48f);

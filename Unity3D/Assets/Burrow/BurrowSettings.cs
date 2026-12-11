@@ -81,7 +81,7 @@ namespace MosaicBurrow
             if (!HasStarted || OverlayOpen || NoMoves) return;
             if (SpeedBoostsLeft == 0)
             {
-                if (CrazyPortal.CanRequestRewardedAd()) BeginAd(AdPurpose.Speed);
+                RequestRewardedAd(AdPurpose.Speed);
                 return;
             }
             if (EffectiveFast) return;

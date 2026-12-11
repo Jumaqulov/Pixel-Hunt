@@ -68,7 +68,7 @@
         .some(url => { try { return portalHost(new URL(url).hostname); } catch (_) { return false; } });
       const installLocalMockIfRequested = () => {
         const isLocal = window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost";
-        if (!isLocal || window.CrazyGames || params.get("cgMock") !== "1") return;
+        if (portal || !isLocal || window.CrazyGames || params.get("cgMock") !== "1") return;
         const log = window.__pixelHuntCGLog = [];
         const listeners = new Set();
         const mockSettings = { muteAudio: params.get("muteAudio") === "true", disableChat: false };
@@ -114,22 +114,27 @@
 
       const loadSdkScript = () => new Promise(resolve => {
         if (window.CrazyGames && window.CrazyGames.SDK) { resolve(true); return; }
-        installLocalMockIfRequested();
-        if (window.CrazyGames && window.CrazyGames.SDK) { resolve(true); return; }
         const s = document.createElement("script");
         s.src = "https://sdk.crazygames.com/crazygames-sdk-v3.js";
         s.async = true;
         let done = false;
-        const finish = ok => { if (!done) { done = true; resolve(ok); } };
+        const finish = ok => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          if (!ok) s.remove();
+          resolve(ok);
+        };
         const timer = setTimeout(() => finish(false), 3000);
-        s.onload = () => { clearTimeout(timer); finish(true); };
-        s.onerror = () => { clearTimeout(timer); finish(false); };
+        s.onload = () => finish(true);
+        s.onerror = () => finish(false);
         document.head.appendChild(s);
       });
 
       // Bind one storage authority for this document. An unavailable SDK is never
       // evidence of a standalone game. A changed account needs a new Unity session.
       let source = "unavailable", sdk = null, invalidated = false;
+      let localAdPreview = false;
       const observed = new Map();
       function store() {
         if (invalidated) throw new Error("Reload to reconnect storage");
@@ -150,48 +155,58 @@
         platformMuted: params.get("muteAudio") === "true",
         unity: null,
         gameplayActive: false,
+        async connectSdk(standalone) {
+          let timeout;
+          try {
+            if (!await loadSdkScript()) return;
+            sdk = window.CrazyGames.SDK;
+            await Promise.race([
+              sdk.init(),
+              new Promise((_, reject) => {
+                timeout = setTimeout(() => reject(new Error("CG SDK init timeout")), standalone ? 5000 : 15000);
+              })
+            ]);
+            const env = sdk.environment;
+            this.ready = env === "local" || (!standalone && env === "crazygames");
+            if (this.ready && !standalone) {
+              source = "sdk";
+              if (typeof sdk.user?.addAuthListener === "function") {
+                sdk.user.addAuthListener(() => {
+                  invalidated = true; // Block even blur/unload saves from the previous account.
+                  location.reload();
+                });
+              }
+            } else if (env === "disabled" && !portal) source = "standalone";
+            if (this.ready && sdk.game) {
+              const st = sdk.game.settings;
+              if (st && st.muteAudio) this.platformMuted = true;
+              if (typeof sdk.game.addSettingsChangeListener === "function") {
+                sdk.game.addSettingsChangeListener(next => {
+                  this.platformMuted = !!(next && next.muteAudio) || params.get("muteAudio") === "true";
+                  if (this.unity) {
+                    try { this.unity.SendMessage("Lantern Glade", "OnPlatformMuteChanged", this.platformMuted ? 1 : 0); } catch (_) {}
+                  }
+                });
+              }
+              if (!this.unity) {
+                try { sdk.game.loadingStart(); } catch (_) {}
+              }
+            }
+          } catch (_) {
+            this.ready = false;
+            if (!standalone) source = "unavailable";
+          } finally {
+            clearTimeout(timeout);
+          }
+        },
         async boot() {
           installLocalMockIfRequested();
-          if (!portal && (loopback || location.protocol === "file:") && !window.CrazyGames &&
-              params.get("useLocalSdk") !== "true") {
-            source = "standalone";
-          } else {
-            await loadSdkScript();
-            try {
-              sdk = window.CrazyGames.SDK;
-              await Promise.race([
-                sdk.init(),
-                new Promise((_, rej) => setTimeout(() => rej(new Error("CG SDK init timeout")), 15000))
-              ]);
-              const env = sdk.environment;
-              this.ready = env === "crazygames" || env === "local";
-              if (this.ready) {
-                source = "sdk";
-                if (typeof sdk.user?.addAuthListener === "function") {
-                  sdk.user.addAuthListener(() => {
-                    invalidated = true; // Block even blur/unload saves from the previous account.
-                    location.reload();
-                  });
-                }
-              } else if (env === "disabled" && !portal) source = "standalone";
-              if (this.ready && window.CrazyGames.SDK.game) {
-                const st = window.CrazyGames.SDK.game.settings;
-                if (st && st.muteAudio) this.platformMuted = true;
-                if (typeof window.CrazyGames.SDK.game.addSettingsChangeListener === "function") {
-                  window.CrazyGames.SDK.game.addSettingsChangeListener(next => {
-                    this.platformMuted = !!(next && next.muteAudio) || params.get("muteAudio") === "true";
-                    if (this.unity) {
-                      try { this.unity.SendMessage("Lantern Glade", "OnPlatformMuteChanged", this.platformMuted ? 1 : 0); } catch (_) {}
-                    }
-                  });
-                }
-                try { window.CrazyGames.SDK.game.loadingStart(); } catch (_) {}
-              }
-            } catch (_) {
-              this.ready = false;
-              source = "unavailable";
-            }
-          }
+          const standalone = !portal && (loopback || location.protocol === "file:") &&
+            !window.CrazyGames && params.get("useLocalSdk") !== "true";
+          if (standalone) source = "standalone";
+          // The loopback SDK supplies demo ads. Existing local saves stay in localStorage.
+          localAdPreview = standalone && loopback && typeof window.pixelHuntRewardedAd !== "function";
+          if (!standalone || localAdPreview) await this.connectSdk(standalone);
           // Refuse to start a blank portal session if even one required read failed.
           if (source !== "standalone") {
             this.getData("pixelhunt.language.v1");
@@ -240,8 +255,16 @@
             try { window.CrazyGames.SDK.game.happytime(); } catch (_) {}
           }
         },
+        sdkAds(kind) {
+          if (!this.ready || window.CrazyGames?.SDK !== sdk) return null;
+          if (source === "standalone" && (kind !== "rewarded" || sdk.environment !== "local")) return null;
+          return typeof sdk.ad?.requestAd === "function" ? sdk.ad : null;
+        },
+        canReconnectLocalAds(kind) {
+          return localAdPreview && kind === "rewarded" && !this.ready;
+        },
         canRequestAd(kind) {
-          return (this.ready && typeof window.CrazyGames?.SDK?.ad?.requestAd === "function") ||
+          return !!this.sdkAds(kind) || this.canReconnectLocalAds(kind) ||
             (source === "standalone" && kind === "rewarded" && typeof window.pixelHuntRewardedAd === "function");
         },
         requestAd(kind, goName, request) {
@@ -250,23 +273,33 @@
               try { this.unity.SendMessage(goName, method, request); } catch (_) {}
             }
           };
-          if (this.ready && typeof window.CrazyGames?.SDK?.ad?.requestAd === "function") {
-            try {
-              window.CrazyGames.SDK.ad.requestAd(kind, {
-                adStarted: () => emit("OnSdkAdStarted"),
-                adFinished: () => emit("OnSdkAdFinished"),
-                adError: () => emit("OnSdkAdError")
-              });
-              return 1;
-            } catch (_) {}
-          }
+          const callbacks = {
+            adStarted: () => emit("OnSdkAdStarted"),
+            adFinished: () => emit("OnSdkAdFinished"),
+            adError: () => emit("OnSdkAdError")
+          };
           if (source === "standalone" && kind === "rewarded" && typeof window.pixelHuntRewardedAd === "function") {
             try {
-              window.pixelHuntRewardedAd(() => emit("OnSdkAdFinished"), () => emit("OnSdkAdError"));
+              Promise.resolve(window.pixelHuntRewardedAd(callbacks.adFinished, callbacks.adError)).catch(callbacks.adError);
               return 1;
             } catch (_) {}
           }
-          return 0;
+          const requestFromSdk = () => {
+            const ads = this.sdkAds(kind);
+            if (!ads) return false;
+            try {
+              Promise.resolve(ads.requestAd(kind, callbacks)).catch(callbacks.adError);
+              return true;
+            } catch (_) { return false; }
+          };
+          if (requestFromSdk()) return 1;
+          if (!this.canReconnectLocalAds(kind)) return 0;
+          // Unity stops waiting for adStarted after 15 seconds.
+          const retryDeadline = performance.now() + 10000;
+          this.connectSdk(true).then(() => {
+            if (performance.now() >= retryDeadline || !requestFromSdk()) callbacks.adError();
+          });
+          return 1;
         }
       };
 

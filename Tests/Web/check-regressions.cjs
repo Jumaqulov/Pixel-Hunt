@@ -22,10 +22,13 @@ function cases(){
  for(const check of ['atomic','hint','ads','midgame'])add('energy-'+check,'energy',[],check);
  add('hint-persistence','energy',[],'hintPersistence');
  add('hint-no-ad','energy',[],'hintNoAd');
+ add('local-ad-reconnect','energy',[],'localAdReconnect');
+ add('production-rewards','energy',[],'productionRewards');
  add('speed-boost','energy',[],'speedBoost');
  add('speed-auto-finale','energy',[],'speedAutoFinale');
  add('energy-regen-during-ad','energy',[],'regenDuringAd');
  for(const w of [320,390,907])add('bonus-slots'+w,'energy',[w],'bonusSeats');
+ add('local-bonus-slots','energy',[390,true],'bonusSeats');
  for(const mode of require('./check-sdk.cjs').modes)add('sdk-'+mode,'sdk',[mode]);
  add('sdk-wide-album','sdk',[],'wideAlbum');
  for(const w of [320,390,907])for(const name of ['menus','buttons'])add(name+w,name,[w]);

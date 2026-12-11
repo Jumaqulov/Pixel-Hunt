@@ -103,7 +103,7 @@ namespace MosaicBurrow
             if(!HasStarted || OverlayOpen || NoMoves)return;
             if(!UnlimitedHints && HintsLeft==0){
                 slotHintUntil=0;
-                if(CrazyPortal.CanRequestRewardedAd())BeginAd(AdPurpose.Hint);
+                RequestRewardedAd(AdPurpose.Hint);
                 return;
             }
             if(TryShowHint())Save();

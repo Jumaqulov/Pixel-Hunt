@@ -56,27 +56,46 @@ async function hint(browser){
  });
 }
 
-function installAds(){
+function installAds(cloud){
+ const storage=cloud?sessionStorage:localStorage;
+ if(cloud&&!sessionStorage.getItem('rewardFixture')){
+  for(const [key,value] of Object.entries(cloud))storage.setItem(key,JSON.stringify(value));
+  sessionStorage.setItem('rewardFixture','1');
+ }
  window.adRequests=[];
  window.CrazyGames={SDK:{
-  environment:'local',async init(){},
+  environment:cloud?'crazygames':'local',async init(){},
   game:{settings:{},loadingStart(){},loadingStop(){},gameplayStart(){},gameplayStop(){},happytime(){}},
-  data:{getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v),removeItem:k=>localStorage.removeItem(k)},
-  ad:{requestAd:(kind,callbacks)=>window.adRequests.push({kind,callbacks})}
+  data:{getItem:k=>storage.getItem(k),setItem:(k,v)=>storage.setItem(k,v),removeItem:k=>storage.removeItem(k)},
+  ad:{requestAd(kind,callbacks){
+   window.adRequests.push({kind,callbacks});
+   if(window.rejectNextRewardedAd){
+    window.rejectNextRewardedAd=false;
+    return Promise.reject(new Error('SDK rejected ad request'));
+   }
+  }}
  }};
 }
 
 const requests=p=>p.evaluate(()=>window.adRequests.map(r=>r.kind));
 const signalAd=(p,index,method)=>p.evaluate(([i,m])=>window.adRequests[i].callbacks[m](),[index,method]);
 
-async function bonusSeats(browser,w){
+async function bonusSeats(browser,w,localPreview=false){
  const index=10,level=levels[index];
- await play(browser,'bonus-seats',w,{seed:{[K.game]:{...fresh(index),fast:false},[K.prefs]:settings},
-  init:p=>p.addInitScript(installAds)},async t=>{
+ const init=p=>localPreview
+  ?p.route('https://sdk.crazygames.com/crazygames-sdk-v3.js',route=>route.fulfill({
+    contentType:'application/javascript',
+    body:`(${installAds.toString()})(); window.CrazyGames.SDK.data=undefined;`
+   }))
+  :p.addInitScript(installAds);
+ await play(browser,localPreview?'local-bonus-seats':'bonus-seats',w,{
+  seed:{[K.game]:{...fresh(index),fast:false},[K.prefs]:settings},init
+ },async t=>{
   const {p,g,tap,read,wait,until,reload,shot}=t;
   await tap(g.play);
   const initial=inspect(await read());
   assert.equal(initial.bonusSeatMask,0);
+  assert.equal(await p.evaluate(()=>PixelHuntCG.canRequestAd('midgame')),!localPreview);
   await shot('both-locked');
   await tap(g.bonusSeat(1));
   assert.deepEqual(await requests(p),['rewarded']);
@@ -189,10 +208,10 @@ async function hintNoAd(browser){
  await play(browser,'hint-no-ad',390,{locale:'ru-RU',seed:{
   [K.game]:{...fresh(1),fast:false,hintsLeft:0,speedBoostsLeft:0},[K.prefs]:settings
  }},async t=>{
-  const {g,tap,read,p,shot,w,h}=t;
+  const {g,tap,read,p,shot,w,h,wait}=t;
   await tap(g.play);
-  assert.equal(await p.evaluate(()=>window.PixelHuntCG.canRequestAd('rewarded')),false);
-  // Compare the position of the former notice, with a stationary board and reduced motion.
+  assert.equal(await p.evaluate(()=>window.PixelHuntCG.sdkAds('rewarded')),null);
+  // Check the failure result on a stationary board with reduced motion.
   const scale=Math.min(w/358,h/692);
   const clip={x:Math.round(w*.16),y:Math.round(h-(283+36)*scale),
    width:Math.round(w*.68),height:Math.round(24*scale)};
@@ -201,10 +220,116 @@ async function hintNoAd(browser){
   assert.equal(state.hintsLeft+state.speedBoostsLeft,0);
   for(const tool of [0,1]){
    await tap(g.tool(tool));
-   assert.ok(before.equals(await notice()),'a zero-stock tap must leave the notice area quiet');
+   await wait(200);
+   assert.ok(!before.equals(await notice()),'a failed reload should show an ad error');
    assert.deepEqual(await read(),state);
   }
-  await shot('zero-stock-plus-without-notice');
+  await shot('zero-stock-ad-unavailable');
+ });
+}
+
+async function localAdReconnect(browser){
+ let sdkLoads=0;
+ await play(browser,'local-ad-reconnect',390,{seed:{
+  [K.game]:{...fresh(1),fast:true,speedBoostsLeft:0},[K.prefs]:settings
+ },init:p=>p.route('https://sdk.crazygames.com/crazygames-sdk-v3.js',route=>route.fulfill({
+  contentType:'application/javascript',
+  body:++sdkLoads===1?'':`(${installAds.toString()})(); window.CrazyGames.SDK.data=undefined;`
+ }))},async t=>{
+  const {p,g,tap,read,until,reload,shot}=t;
+  await tap(g.play);
+  assert.equal(sdkLoads,1);
+  assert.equal(await p.evaluate(()=>!!window.CrazyGames),false);
+  await tap(g.tool(1));
+  await p.waitForFunction(()=>window.adRequests?.length===1);
+  assert.equal(sdkLoads,2);
+  assert.deepEqual(await requests(p),['rewarded']);
+  assert.equal((await read()).speedBoostsLeft,0);
+  await signalAd(p,0,'adStarted');
+  await signalAd(p,0,'adFinished');
+  const earned=await until(s=>s.speedBoostsLeft===1);
+  assert.equal(earned.fast,true);
+  await shot('2x-refilled');
+  await reload();
+  assert.deepEqual(await read(),earned);
+ });
+}
+
+async function productionRewards(browser){
+ const level=10,decoy=fresh(5);
+ const cloud={[K.game]:{...fresh(level),fast:false,speedBoostsLeft:0,hintsLeft:0,energyState:energy(0)},
+  [K.prefs]:settings};
+ const init=save=>async p=>{
+  await p.addInitScript(()=>Object.defineProperty(document,'referrer',{value:'https://www.crazygames.com/preview/'}));
+  await p.addInitScript(installAds,save);
+ };
+ const checkpoint=p=>p.evaluate(k=>JSON.parse(sessionStorage.getItem(k)),K.game);
+ await play(browser,'production-reward-callbacks',390,{seed:{[K.game]:decoy},init:init(cloud)},async t=>{
+  const {p,g,tap,read,reload,shot,wait}=t;
+  const readCloud=()=>checkpoint(p);
+  const begin=async click=>{
+   const index=(await requests(p)).length;
+   await click();
+   assert.deepEqual((await requests(p)).slice(index),['rewarded']);
+   return index;
+  };
+  async function reward(click,key,expected,rejectPromise=false){
+   const prior=await readCloud();
+   if(rejectPromise)await p.evaluate(()=>{window.rejectNextRewardedAd=true});
+   const failed=await begin(click);
+   if(!rejectPromise)await signalAd(p,failed,'adError');
+   await wait(240);
+   assert.deepEqual(await readCloud(),prior);
+   const accepted=await begin(click);
+   await signalAd(p,failed,'adFinished');
+   await signalAd(p,accepted,'adStarted');
+   assert.deepEqual(await readCloud(),prior);
+   await signalAd(p,accepted,'adFinished');
+   await p.waitForFunction(([k,field,value])=>{
+    const state=JSON.parse(sessionStorage.getItem(k));
+    return JSON.stringify(state[field])===JSON.stringify(value);
+   },[K.game,key,expected]);
+   const earned=await readCloud();
+   await signalAd(p,accepted,'adFinished');
+   assert.deepEqual(await readCloud(),earned);
+  }
+  assert.equal(await p.evaluate(()=>CrazyGames.SDK.environment),'crazygames');
+  await tap(g.play);
+  await reward(()=>tap(g.panel(180,368)),'energyState',energy(2));
+  await tap(g.play);
+  await reward(()=>tap(g.tool(1)),'speedBoostsLeft',1,true);
+  assert.equal((await readCloud()).fast,false);
+  await tap(g.tool(1));
+  assert.equal((await readCloud()).fast,true);
+  await reward(()=>tap(g.tool(1)),'speedBoostsLeft',1);
+  await reward(()=>tap(g.tool(0)),'hintsLeft',1);
+  await reward(()=>tap(g.bonusSeat(1)),'bonusSeatMask',2);
+  await reward(()=>tap(g.bonusSeat(0)),'bonusSeatMask',3);
+  const earned=inspect(await readCloud());
+  await shot('all-rewarded-placements');
+  await reload();
+  assert.deepEqual(await readCloud(),earned);
+  assert.deepEqual(await read(),decoy);
+ });
+
+ const lossLevel=2,lossCloud={[K.game]:{...fresh(lossLevel),fast:false,energyState:energy(1)},[K.prefs]:settings};
+ await play(browser,'production-loss-ad',390,{init:init(lossCloud)},async t=>{
+  const {p,g,tap,w,h,shot}=t;
+  await tap(g.play);
+  for(let i=0;i<5;i++)await tap(g.card(lossLevel,2));
+  await p.waitForFunction(k=>JSON.parse(sessionStorage.getItem(k)).energyState?.penalized,K.game);
+  const lost=await checkpoint(p);
+  assert.deepEqual(lost.energyState,energy(0,true));
+  await tap([w/2,h/2+48*Math.min(w/358,h/692)]);
+  assert.deepEqual(await requests(p),['rewarded']);
+  assert.deepEqual(await checkpoint(p),lost);
+  await signalAd(p,0,'adStarted');
+  await signalAd(p,0,'adFinished');
+  await p.waitForFunction(k=>JSON.parse(sessionStorage.getItem(k)).energyState?.energy===2,K.game);
+  const reset=await checkpoint(p);
+  assert.deepEqual(reset.energyState,energy(2));
+  assert.equal(occupied(reset),0);
+  await shot('loss-recovered');
  });
 }
 
@@ -407,4 +532,5 @@ async function started(browser){
 entry(module,async b=>{
  for(const suite of [atomic,hint,hintPersistence,hintNoAd,speedBoost,speedAutoFinale,ads,regenDuringAd,midgame,started])await suite(b);
 });
-Object.assign(module.exports,{atomic,hint,hintPersistence,hintNoAd,speedBoost,speedAutoFinale,ads,regenDuringAd,midgame,started,bonusSeats});
+Object.assign(module.exports,{atomic,hint,hintPersistence,hintNoAd,localAdReconnect,productionRewards,
+ speedBoost,speedAutoFinale,ads,regenDuringAd,midgame,started,bonusSeats});

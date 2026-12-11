@@ -118,6 +118,7 @@ async function play(browser,name,w,options,fn){
   throw Error('State timeout '+String(pred)+' '+JSON.stringify([s?.level,s?.delivered.length,s?.cards,s?.trips.length]));
  };
  try{
+  await p.route('https://sdk.crazygames.com/**',route=>route.fulfill({contentType:'application/javascript',body:''}));
   if(options.seed)await p.addInitScript(seed=>{
    if(sessionStorage.getItem('fixture'))return;
    for(const [k,v] of Object.entries(seed))localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v));
