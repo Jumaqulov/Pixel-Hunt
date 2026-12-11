@@ -1,15 +1,15 @@
-# PixelHunt 2.9.5
+# PixelHunt 2.10.0
 
-Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yo‘l ochib, o‘nta mozaika otkritkasini yig‘ing.
+Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yo‘l ochib, yigirmata mozaika otkritkasini yig‘ing.
 
 [O‘ynash](http://127.0.0.1:8523/) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
 
-## 2.9.5
+## 2.10.0
 
-**Barcha ekran o‘lchamlarida modallarni vertikal markazlash (Vertical Center)** va **2.9.4 – 2.8.0** yaxshilanishlari:
-- «No moves left», «Restart?», «Pause», «Settings», «Energy», «Ad overlay», «Picture complete!», «Album» va «Detail» modallarining geometriyasi barcha ekran kengligi va balandligiga (`l.Height * 0.5f`) nisbatan matematik jihatdan aniq vertikal markazga (`Vertical Center`) keltirildi (`BurrowHud`, `MenuUI`, `PostcardUI`, `Tests/Web/player.cjs`);
-- Har qanday modal ortida `ModalBlur.shader` 4 bosqichli Gaussian blur hamda yarim shaffof quyuq ko‘k shisha parda va qirollik kabineti dizayni;
-- Oltin hoshiyali 3D kapsula tugmalar (`EnamelKey.shader`), otkritkalardagi `18×18` 3D emalli piksellar, `TrayArt/star.png` 3D yulduzlar, avtomatik `2×` (`AUTO`) yakuniy tezlik va 10 daqiqada `+1 ⚡` tiklanish.
+**10 ta yangi HD mozaika darajalari (`11–20`), 2 sahifali Albom (`1–10` / `11–20`), 64-bitli yulduz rekordi (`60 ★`) va 5 ta tungi studiya muhiti**:
+- **11–20 HD darajalar (`Art3D/levels_11_20_data.json`, `Art3D/Previews-11-20/`)**: `38×46` (1748 piksel, `Moonlit Hedgehog`) dan `48×58` (2784 piksel, `Royal Dragon King`) gacha tobora murakkablashuvchi 10 ta yangi mozaika va solver-tasdiqlangan (`PUZZLE_QUEUES`) 5-slotli quti navbatlari;
+- **2 sahifali Albom va 60 yulduz (`PostcardUI`, `EnergyWallet`, `BurrowCampaign`)**: `StarLedger` 64-bit (`long`, 30 darajagacha / `60` yulduz), `10/10` eski saqlovlardan 11-darajaga uzluksiz migratsiya hamda `1–10` / `11–20` sahifa tugmalari (`SyncPage`);
+- **Tungi studiya ohanglari va 3 tilda nomlar (`GladeArt`, `BurrowSound`, `Words`)**: juft darajalar uchun 5 ta yangi tungi rang va tovush ohangi (`Tun 1–5`) hamda UZ/EN/RU daraja nomlari; oldingi `2.9.5` vertikal modal markazlash va blur dizayni saqlandi.
 
 [Yakuniy regressiya va topshirish qaydlari (2.3.0, 37/37 o‘tdi)](Builds/PixelHunt-2.3.0-Handoff.md) · [2.7.0 QA arxivi](Builds/PixelHunt-2.7.0-QA.md)
 
@@ -22,7 +22,7 @@ Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi pi
 
 ## O‘yin
 
-O‘nta rasm, 16 rang va beshta ishchi slot mavjud. Pastda uch qator ko‘rinadi. Har ustunning faqat oldingi kartasini bosing yoki klaviaturadagi **1**–**5** tugmalaridan foydalaning. Keyingi karta yuqoriga siljiydi.
+Yigirmata rasm, 16 rang va beshta ishchi slot mavjud. Pastda uch qator ko‘rinadi. Har ustunning faqat oldingi kartasini bosing yoki klaviaturadagi **1**–**5** tugmalaridan foydalaning. Keyingi karta yuqoriga siljiydi.
 
 Yo‘l yopiq bo‘lsa, yuborilgan karta slotda kutadi. Boshqa rangdagi chumolilar yo‘l ochgach, u ishlay boshlaydi. **Yordam** keyingi kartani va mos ochiq piksellarni yoritadi. Besh slot ham tiqilib qolsa, bitta energiya sarflanadi.
 

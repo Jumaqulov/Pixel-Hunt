@@ -58,7 +58,7 @@ namespace MosaicBurrow
             return SolveFrom(level, board, cards.ToArray(), slotCap, maxVisited, out winningOrders, out peakSlots);
         }
 
-        internal static int ChooseHintLane(LevelInfo level, int[,] postInflightBoard, ColorTray.SavedCard[] postInflightCards, MosaicRoutes liveRoutes, int maxVisited = 2500)
+        internal static int ChooseHintLane(LevelInfo level, int[,] postInflightBoard, ColorTray.SavedCard[] postInflightCards, MosaicRoutes liveRoutes, int maxVisited = 4500)
         {
             if (level == null || postInflightBoard == null || postInflightCards == null || liveRoutes == null) return -1;
             int height = level.Rows.Length, width = level.Rows[0].Length;
@@ -110,7 +110,7 @@ namespace MosaicBurrow
                 return cmp != 0 ? cmp : a.Lane.CompareTo(b.Lane);
             });
 
-            int perBranchBudget = Math.Max(400, maxVisited / Math.Max(1, candidates.Count));
+            int perBranchBudget = Math.Max(600, maxVisited / Math.Max(1, candidates.Count));
             for (int i = 0; i < candidates.Count; i++)
             {
                 int lane = candidates[i].Lane;

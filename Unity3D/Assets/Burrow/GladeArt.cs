@@ -390,7 +390,7 @@ namespace MosaicBurrow
 
         internal void ApplyMood(int levelIndex, Camera cam, Material bezel, Material undercut)
         {
-            int theme = ((levelIndex / 2) % 5 + 5) % 5;
+            int theme = ((levelIndex / 2) % 10 + 10) % 10;
             string camHex, floorHex, rimHex, bezelHex, underHex;
             switch (theme)
             {
@@ -405,6 +405,21 @@ namespace MosaicBurrow
                     break;
                 case 4:
                     camHex = "#2B3B5E"; floorHex = "#D7D7E4"; rimHex = "#D0D8FF"; bezelHex = "#F7F8FF"; underHex = "#183282";
+                    break;
+                case 5:
+                    camHex = "#1E2B48"; floorHex = "#CDD6E6"; rimHex = "#B8D0FF"; bezelHex = "#EBF2FF"; underHex = "#12214A";
+                    break;
+                case 6:
+                    camHex = "#1A303D"; floorHex = "#C6D9DC"; rimHex = "#9BECE0"; bezelHex = "#E5FAF7"; underHex = "#0D2A3D";
+                    break;
+                case 7:
+                    camHex = "#2A2444"; floorHex = "#D7CEE2"; rimHex = "#E2BEFF"; bezelHex = "#F5ECFF"; underHex = "#1D1645";
+                    break;
+                case 8:
+                    camHex = "#2C293B"; floorHex = "#DCD3CA"; rimHex = "#FFCCA3"; bezelHex = "#FFF3E8"; underHex = "#261B38";
+                    break;
+                case 9:
+                    camHex = "#17253B"; floorHex = "#C8D5E2"; rimHex = "#9EE2FF"; bezelHex = "#E8F7FF"; underHex = "#0B1B3B";
                     break;
                 default:
                     camHex = "#2C4363"; floorHex = "#D6DDE3"; rimHex = "#BAE4FF"; bezelHex = "#F6FAFF"; underHex = "#123A8A";

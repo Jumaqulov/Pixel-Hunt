@@ -92,6 +92,16 @@ namespace MosaicBurrow
                 "Cozy Red Fox"=>Pick("Ziyrak tulkicha",name,"Рыжий лисёнок"),
                 "Ice Cream Bunny"=>Pick("Muzqaymoqli quyon",name,"Зайка с мороженым"),
                 "Tropical Parrot"=>Pick("Tropik to‘tiqush",name,"Тропический попугай"),
+                "Moonlit Hedgehog"=>Pick("Oydin tipratikan",name,"Лунный ёжик"),
+                "Jungle Chameleon"=>Pick("Jungli xameleoni",name,"Хамелеон джунглей"),
+                "Forest Archer"=>Pick("O‘rmon kamonchisi",name,"Лесной лучник"),
+                "Pharaoh Lynx"=>Pick("Fir’avn silovsini",name,"Фараон рысь"),
+                "Pirate Captain"=>Pick("Qaroqchi kapitan",name,"Капитан пиратов"),
+                "Samurai Tiger"=>Pick("Samuray yo‘lbars",name,"Тигр-самурай"),
+                "Stained-Glass Count"=>Pick("Vitraj grafi",name,"Витражный граф"),
+                "Steampunk Bear"=>Pick("Stimpank ayiq",name,"Стимпанк медведь"),
+                "Star Knight"=>Pick("Yulduz ritsari",name,"Звёздный рыцарь"),
+                "Royal Dragon King"=>Pick("Qirol ajdarho",name,"Король драконов"),
                 _=>name
             };
         }

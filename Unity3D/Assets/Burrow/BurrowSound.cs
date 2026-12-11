@@ -12,8 +12,8 @@ namespace MosaicBurrow
         private bool musicStarted, platformMuted;
         internal bool AudioSilenced => platformMuted || AdIsPlaying;
         private static readonly float[] Pitches = { 1f, 1.12246f, .94387f, 1f, 1.25992f };
-        private static readonly float[] ThemeSfx = { 1f, 1.0293f, .97153f, 1.04427f, .9857f };
-        private static readonly float[] ThemeFinale = { 1f, 1.0293f, .97153f, 1.05946f, 1f };
+        private static readonly float[] ThemeSfx = { 1f, 1.0293f, .97153f, 1.04427f, .9857f, .94387f, 1.0147f, .9576f, 1.05946f, .9292f };
+        private static readonly float[] ThemeFinale = { 1f, 1.0293f, .97153f, 1.05946f, 1f, .94387f, 1.0293f, .97153f, 1.05946f, .94387f };
 
         private AudioSource Voice()
         {

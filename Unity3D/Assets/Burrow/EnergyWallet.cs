@@ -91,46 +91,47 @@ namespace MosaicBurrow
     internal static class StarLedger
     {
         internal const int MaxStarsPerLevel = 3;
+        internal const int MaxLevels = 30;
 
         internal static int ComputeEarned(bool lostEnergyBeforeClear, bool usedHint) =>
             1 + (lostEnergyBeforeClear ? 0 : 1) + (usedHint ? 0 : 1);
 
-        internal static int Get(int starsMask, int collectedMask, int levelIndex)
+        internal static int Get(long starsMask, int collectedMask, int levelIndex)
         {
-            if (levelIndex < 0 || levelIndex >= 15 || (collectedMask & (1 << levelIndex)) == 0)
+            if (levelIndex < 0 || levelIndex >= MaxLevels || (collectedMask & (1 << levelIndex)) == 0)
                 return 0;
-            int raw = (starsMask >> (levelIndex * 2)) & 3;
+            int raw = (int)((starsMask >> (levelIndex * 2)) & 3L);
             return raw == 0 ? 1 : raw;
         }
 
-        internal static int RecordClear(int starsMask, int levelIndex, int earned)
+        internal static long RecordClear(long starsMask, int levelIndex, int earned)
         {
-            if (levelIndex < 0 || levelIndex >= 15) return starsMask;
+            if (levelIndex < 0 || levelIndex >= MaxLevels) return starsMask;
             int clamped = earned < 1 ? 1 : earned > MaxStarsPerLevel ? MaxStarsPerLevel : earned;
             int shift = levelIndex * 2;
-            int prev = (starsMask >> shift) & 3;
+            int prev = (int)((starsMask >> shift) & 3L);
             if (prev >= clamped) return starsMask;
-            return (starsMask & ~(3 << shift)) | (clamped << shift);
+            return (starsMask & ~(3L << shift)) | ((long)clamped << shift);
         }
 
-        internal static int Sanitize(int starsMask, int collectedMask, int levelCount)
+        internal static long Sanitize(long starsMask, int collectedMask, int levelCount)
         {
-            int limit = levelCount < 15 ? levelCount : 15;
-            int clean = 0;
+            int limit = levelCount < MaxLevels ? levelCount : MaxLevels;
+            long clean = 0L;
             for (int i = 0; i < limit; i++)
             {
                 if ((collectedMask & (1 << i)) == 0) continue;
                 int shift = i * 2;
-                int v = (starsMask >> shift) & 3;
+                long v = (starsMask >> shift) & 3L;
                 if (v > MaxStarsPerLevel) v = MaxStarsPerLevel;
                 clean |= v << shift;
             }
             return clean;
         }
 
-        internal static int Total(int starsMask, int collectedMask, int levelCount)
+        internal static int Total(long starsMask, int collectedMask, int levelCount)
         {
-            int limit = levelCount < 15 ? levelCount : 15;
+            int limit = levelCount < MaxLevels ? levelCount : MaxLevels;
             int sum = 0;
             for (int i = 0; i < limit; i++)
                 sum += Get(starsMask, collectedMask, i);

@@ -10,7 +10,8 @@ namespace MosaicBurrow
         // A picked bead is absent from the board but still belongs to its seat until arrival.
         [Serializable] private sealed class Snapshot
         {
-            public int version, level, unlocked, collection, preferred, turn, stars, failedMask;
+            public int version, level, unlocked, collection, preferred, turn, failedMask;
+            public long stars;
             public bool fast, tutorialDone, hintUsed;
             public float nextLaunch;
             public long energyAnchorUtc;
@@ -30,7 +31,8 @@ namespace MosaicBurrow
 
         private const int SaveVersion=3;
         private readonly HashSet<int> delivered=new();
-        private int collectedMask, starsMask, failedMask;
+        private int collectedMask, failedMask;
+        private long starsMask;
         private bool dirty, tutorialDone, hintUsed;
         internal int LastEarnedStars { get; private set; } = StarLedger.MaxStarsPerLevel;
         internal int Stars(int index) => StarLedger.Get(starsMask, collectedMask, index);
@@ -62,7 +64,8 @@ namespace MosaicBurrow
             collectedMask=mask;
             starsMask=StarLedger.Sanitize(state.stars,collectedMask,LevelCatalog.All.Length);
             failedMask=state.failedMask & ((1<<LevelCatalog.All.Length)-1);
-            if(state.unlocked!=Unlocked || state.level<0 || state.level>Frontier)
+            bool legacyTenComplete = LevelCatalog.All.Length > 10 && mask == ((1 << 10) - 1) && state.unlocked == 9;
+            if((!legacyTenComplete && state.unlocked!=Unlocked) || state.level<0 || state.level>Frontier)
                 throw new ArgumentException("Level");
         }
 

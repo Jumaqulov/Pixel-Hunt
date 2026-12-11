@@ -35,12 +35,18 @@ internal static class Verify
     private static void ValidateCatalog()
     {
         var all = LevelCatalog.All;
-        Check(all.Length == 10, "Expected 10 new mosaic levels.");
+        Check(all.Length == 20, "Expected 20 mosaic levels.");
         Check(BerryPicture.Symbols.Length == 16 && BerryPicture.Names.Length == 16 && BerryPicture.Hex.Length == 16,
             "Expected unified 16-color palette.");
         Check(all[0].ActiveCount == 322 && all[1].ActiveCount == 316, "Unexpected shaped silhouette active pixel count.");
         for (int i = 2; i < 10; i++)
             Check(all[i].ActiveCount is >= 784 and <= 1024, $"Unexpected pixel count on level {i + 1}.");
+        for (int i = 10; i < 20; i++)
+        {
+            Check(all[i].ActiveCount is >= 1748 and <= 2784, $"Unexpected pixel count on level {i + 1}.");
+            if (i > 10)
+                Check(all[i].ActiveCount >= all[i - 1].ActiveCount, $"Level {i + 1} pixel count must stay non-decreasing.");
+        }
 
         for (int idx = 0; idx < all.Length; idx++)
         {
@@ -500,9 +506,9 @@ internal static class Verify
 
     private static void VerifyProgressiveDifficultyAndHints()
     {
-        // Level 1 remains the 1-slot tutorial; L2, L3, L4, L6..L10 require multi-slot planning.
+        // Level 1 remains the 1-slot tutorial; L2, L3, L4, L6..L20 require multi-slot planning.
         Check(PuzzleSolver.TrySolve(LevelCatalog.All[0], out _, out _, 1, 2000), "Level 1 must stay 1-slot solvable.");
-        int[] multiSlotLevels = { 1, 2, 3, 5, 6, 7, 8, 9 };
+        int[] multiSlotLevels = { 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 };
         foreach (int idx in multiSlotLevels)
         {
             var lvl = LevelCatalog.All[idx];
@@ -542,10 +548,10 @@ internal static class Verify
             Console.WriteLine($"L{idx + 1:00} {lvl.Name,-18} peak={peakSlots} greedy=3/3_loss@{first.Delivered} readyFail={readyFail}/24 blindFail={blindFail}/24");
         }
 
-        // All 10 levels must be 100% clearable step-by-step using PuzzleSolver.ChooseHintLane.
+        // All 20 levels must be 100% clearable step-by-step using PuzzleSolver.ChooseHintLane.
         for (int idx = 0; idx < LevelCatalog.All.Length; idx++)
             VerifySmartHintSolves(LevelCatalog.All[idx]);
-        Console.WriteLine("ChooseHintLane full-clear verified on all 10/10 levels.");
+        Console.WriteLine("ChooseHintLane full-clear verified on all 20/20 levels.");
     }
 
     private static void VerifyBerryKitty()
@@ -775,16 +781,29 @@ internal static class Verify
         Check(StarLedger.Get(0, collected, 0) == 1 && StarLedger.Get(0, collected, 1) == 0 && StarLedger.Get(0, collected, 2) == 1,
             "Collected legacy bits without star data must default to 1 star, uncollected to 0.");
 
-        int stars = StarLedger.RecordClear(0, 0, 2);
+        long stars = StarLedger.RecordClear(0, 0, 2);
         Check(StarLedger.Get(stars, collected, 0) == 2, "2-star clear should record 2 stars.");
         stars = StarLedger.RecordClear(stars, 0, 1);
         Check(StarLedger.Get(stars, collected, 0) == 2, "Lower star replay must never overwrite higher best stars.");
         stars = StarLedger.RecordClear(stars, 0, 3);
         stars = StarLedger.RecordClear(stars, 2, 2);
-        int dirty = stars | (3 << (1 * 2)); // Bit for uncollected level 1 must be stripped.
-        int clean = StarLedger.Sanitize(dirty, collected, LevelCatalog.All.Length);
+        long dirty = stars | (3L << (1 * 2)); // Bit for uncollected level 1 must be stripped.
+        long clean = StarLedger.Sanitize(dirty, collected, LevelCatalog.All.Length);
         Check(StarLedger.Get(clean, collected, 1) == 0 && StarLedger.Total(clean, collected, LevelCatalog.All.Length) == 5,
             "Sanitize and Total must only sum collected levels (3+2=5).");
+
+        // 64-bit ledger coverage beyond legacy 15-level int cap (levels 16 and 20).
+        int wideCollected = collected | (1 << 15) | (1 << 19);
+        long wideStars = StarLedger.RecordClear(clean, 15, 3);
+        wideStars = StarLedger.RecordClear(wideStars, 19, 2);
+        wideStars = StarLedger.RecordClear(wideStars, 15, 1);
+        long wideDirty = wideStars | (3L << (16 * 2));
+        long wideClean = StarLedger.Sanitize(wideDirty, wideCollected, LevelCatalog.All.Length);
+        Check(StarLedger.Get(wideClean, wideCollected, 15) == 3 &&
+              StarLedger.Get(wideClean, wideCollected, 19) == 2 &&
+              StarLedger.Get(wideClean, wideCollected, 16) == 0 &&
+              StarLedger.Total(wideClean, wideCollected, LevelCatalog.All.Length) == 10,
+            "64-bit StarLedger must persist and sanitize levels 16 and 20 accurately (3+2+3+2=10).");
     }
 
     public static void Main()

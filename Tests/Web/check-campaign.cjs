@@ -174,7 +174,7 @@ async function endings(browser,start=3){
   const s=inspect(await until(v=>v.collection===2**(i+1)-1,35000));
   assert.equal(s.delivered.length,levels[i].ids.length);await shot('postcard');await tap(g.album(180,539));
   if(i+1<levels.length){const next=await until(v=>v.level===i+1);assert.deepEqual(next.cards,levels[i+1].cards)}
-  else{await shot('album');await t.reload();assert.equal((await read()).collection,1023)}
+  else{await shot('album');await t.reload();assert.equal((await read()).collection,2**levels.length-1)}
   console.log('LAST ONLY',levels[i].name);
  });
 }

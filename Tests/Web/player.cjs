@@ -13,7 +13,7 @@ const levels=Array.from(src('LevelCatalog').matchAll(/new LevelInfo\("([^"]+)", 
   assert.equal(+seats,5);assert.equal(cards.reduce((n,c)=>n+c.size,0),ids.length);
   return {name,cols:+cols,width:picture[0].length,cells,ids,cards};
  });
-assert.equal(levels.length,10);assert.equal(palette.length,16);
+assert.equal(levels.length,20);assert.equal(palette.length,16);
 const K={game:'pixelhunt.progress.v3',old:'pixelhunt.progress.v1',prefs:'pixelhunt.settings.v1',lang:'pixelhunt.language.v1',energy:'pixelhunt.energy.v1'};
 const prefs={version:2,fast:true,reducedMotion:false,music:2,effects:3};
 const {levels:oldDeals,boardHashes}=require('./v3-2.2.4-deals.json');

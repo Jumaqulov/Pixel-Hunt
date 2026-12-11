@@ -19,7 +19,15 @@ namespace MosaicBurrow
         private static float[] beadShadowStamp;
         private static int beadShadowSize;
         private static int selected = -1;
+        private static int albumPage;
         internal static bool DetailOpen => selected>=0;
+
+        internal static void SyncPage(int levelIndex)
+        {
+            selected = -1;
+            int totalPages = Mathf.Max(1, (LevelCatalog.All.Length + 9) / 10);
+            albumPage = Mathf.Clamp(levelIndex / 10, 0, totalPages - 1);
+        }
         internal static void Back(BurrowGame game)
         {
             if(DetailOpen)selected=-1;
@@ -148,12 +156,20 @@ namespace MosaicBurrow
 
         private static void Album(BurrowGame game, int count)
         {
+            int totalLevels = LevelCatalog.All.Length;
+            int totalPages = Mathf.Max(1, (totalLevels + 9) / 10);
+            albumPage = Mathf.Clamp(albumPage, 0, totalPages - 1);
+            int start = albumPage * 10;
+            int end = Mathf.Min(totalLevels, start + 10);
+            int pageCount = end - start;
+
             DrawRoyalCabinet(new Rect(10f, 62f, 340f, 606f), new Rect(58f, 46f, 244f, 43f), Words.Collection);
             Text(new Rect(18f, 91f, 324f, 19f), count == 0 ? Words.EmptyAlbum : Words.ViewCard, 13, Hex("#CFE2FF"), TextAnchor.MiddleCenter, true);
-            for (int i=0; i<LevelCatalog.All.Length; i++)
+            for (int slot = 0; slot < pageCount; slot++)
             {
-                bool single = i==LevelCatalog.All.Length-1 && i%2==0;
-                Rect r = new Rect(single ? 107 : 26+(i%2)*162, 115+(i/2)*97, 146, 89);
+                int i = start + slot;
+                bool single = slot == pageCount - 1 && slot % 2 == 0;
+                Rect r = new Rect(single ? 107 : 26 + (slot % 2) * 162, 115 + (slot / 2) * 97, 146, 89);
                 if (game.Collected(i))
                 {
                     bool held = r.Contains(Event.current.mousePosition) && Input.GetMouseButton(0);
@@ -192,7 +208,13 @@ namespace MosaicBurrow
                     Text(new Rect(r.x,r.center.y+10,r.width,22), Words.Picture(i+1), 16, Hex("#CFE2FF"));
                 }
             }
-            if (Button(new Rect(47,606,266,50), Words.Back, EnamelKey.Sapphire, 21)) { selected=-1; game.CloseCollection(); }
+            if (totalPages > 1)
+            {
+                if (Button(new Rect(22, 608, 72, 46), "1–10", albumPage == 0 ? EnamelKey.Amber : EnamelKey.Slate, 16)) albumPage = 0;
+                if (Button(new Rect(102, 606, 156, 50), Words.Back, EnamelKey.Sapphire, 20)) { selected = -1; game.CloseCollection(); }
+                if (Button(new Rect(266, 608, 72, 46), "11–20", albumPage == 1 ? EnamelKey.Amber : EnamelKey.Slate, 16)) albumPage = 1;
+            }
+            else if (Button(new Rect(47,606,266,50), Words.Back, EnamelKey.Sapphire, 21)) { selected=-1; game.CloseCollection(); }
         }
 
         private static void Detail(BurrowGame game, int index)
