@@ -2,7 +2,7 @@
 
 Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yo‘l ochib, qirqta mozaika otkritkasini yig‘ing.
 
-[O‘ynash](http://127.0.0.1:8523/) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
+[Lokal o‘yin](http://127.0.0.1:8523/) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
 
 ## 2.13.5
 
@@ -15,7 +15,7 @@ Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi pi
 
 ## 2.13.3
 
-- Chumoli ko‘targan jigarrang piksel doskadagi tusini saqlaydi. Yukning ichki cheti ham piksel rangiga moslandi.
+- Chumoli ko‘targan jigarrang va qora piksellar doskadagi tusini saqlaydi. Yukning ichki cheti ham piksel rangiga moslandi.
 
 ## 2.13.2
 
@@ -76,13 +76,19 @@ Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi pi
 - `stars` 1–26-darajalardagi, `starsHigh` 27–40-darajalardagi eng yaxshi natijalarni saqlaydi. Eski v3 albomlar va davom etayotgan raundlar shu kalit orqali tiklanadi.
 - Eski kalitdagi v3 holati tekshirilib, yangi kalitga nusxalanadi. Keyingi ochilishda yangi kalit ustuvor. Eski energiya qiymati birinchi ochilishda o‘qiladi. Keyingi saqlovlarda doska va energiya bitta yozuvga tushadi, shu sabab qayta boshlash saqlanmasa, eski doska o‘zining energiya holati bilan qaytadi.
 - Berry Kitty yoki Tropical Parrot eski saqlovdan davom ettirilganda, qutilar saqlangan tartibda ochiladi. Daraja yangidan boshlanganda 2.3.0 tartibi ishlatiladi.
-- Lokal serverda oddiy o‘yin brauzer xotirasidan foydalanadi. CrazyGames’da mehmon va hisobga kirgan o‘yinchining ma’lumotlari faqat [SDK Data Module](https://docs.crazygames.com/sdk/data/) orqali olinadi. Portalda **Progress Save** yoqilishi kerak. O‘qish amalga oshmasa, sahifani qayta oching. Lokal mock sinovlari natijalari hisobotda berilgan.
+- Lokal serverda oddiy o‘yin brauzer xotirasidan foydalanadi. CrazyGames’da mehmon va hisobga kirgan o‘yinchining ma’lumotlari faqat [SDK Data Module](https://docs.crazygames.com/sdk/data/) orqali olinadi. Portalda **Progress Save** yoqilishi kerak. O‘qish amalga oshmasa, sahifani qayta oching.
+
+Lokal WebGL’da mukofotlar rasmiy CrazyGames SDK’sining sinov reklamalari bilan tekshirildi. Production oqimi SDK maketida sinaldi. Jonli sinov uchun WebGL paketi CrazyGames Developer Portal Preview’ga yuklanishi kerak. [2.13.5 sinov hisoboti](Builds/PixelHunt-QA.md)
 
 ## O‘yin
 
 Qirqta rasm, 16 rang va beshta asosiy ishchi slot mavjud. Pastda uch qator ko‘rinadi. Har ustunning faqat oldingi kartasini bosing yoki klaviaturadagi **1**–**5** tugmalaridan foydalaning. Keyingi karta yuqoriga siljiydi.
 
 Yo‘l yopiq bo‘lsa, yuborilgan karta slotda kutadi. Boshqa rangdagi chumolilar yo‘l ochgach, u ishlay boshlaydi. **Yordam** keyingi kartani va mos ochiq piksellarni yoritadi. Ochilgan slotlarning barchasi tiqilib qolsa, bitta energiya sarflanadi.
+
+- **Bonus slotlar.** 11-darajadan boshlab ikkita qo‘shimcha slot bor. Har biri bitta mukofotli reklama tugagach joriy raund uchun ochiladi. Barcha darajalarni beshta asosiy slot bilan ham yakunlash mumkin.
+- **Yordam va 2×.** Zaxira tugaganda tugmada `+` belgisi chiqadi. Reklama muvaffaqiyatli tugagach, bosilgan vositaga `+1` yordam yoki `+1` tezlik zaryadi qo‘shiladi. Ishlatilgan 2× raund oxirigacha faol bo‘ladi. Shu paytda olingan yangi zaryad keyingi raund uchun saqlanadi.
+- **Energiya.** Energiya tugaganda muvaffaqiyatli reklama `+2` energiya beradi. Balans `5` energiyadan oshmaydi.
 
 Birinchi rasm **Juicy Watermelon** tugaganda otkritkadan bir marta jilo o‘tadi. **Kamroq animatsiya** yoqilsa, rasm darhol tayyor ko‘rinadi.
 
@@ -113,7 +119,7 @@ Server ishlamayotgan bo‘lsa, loyiha papkasida quyidagi buyruqni bajaring. Term
 python Tools/preview_pixelhunt.py
 ~~~
 
-Windows regressiyasi uchun Playwright, Chrome, 64 bitli Python 3, Pillow, NumPy va mavjud Security jurnalini o‘qish huquqi kerak. Playwright odatiy modul yo‘lida bo‘lmasa, `PLAYWRIGHT_PATH` orqali uning manzilini bering. Server ishlab turganida boshqa terminaldan bajaring.
+Windows regressiyasi uchun Node.js, Playwright, Chrome, 64 bitli Python 3, Pillow, NumPy va mavjud Security jurnalini o‘qish huquqi kerak. Playwright odatiy modul yo‘lida bo‘lmasa, `PLAYWRIGHT_PATH` orqali uning manzilini bering. Server ishlab turganida boshqa terminaldan bajaring.
 
 ~~~powershell
 node Tests/Web/check-browser-config.cjs
