@@ -22,7 +22,9 @@ namespace MosaicBurrow
         private int ConcurrentWorkers => Total >= 1000 ? 24 : Total >= 400 ? 20 : Total >= 200 ? 16 : 12;
         private float DispatchInterval => Total >= 1000 ? .12f : Total >= 400 ? .17f : Total >= 200 ? .23f : .32f;
         private float LegacyWalkSpeed => Total >= 1000 ? 2.10f : Total >= 400 ? 1.90f : Total >= 200 ? 1.72f : 1.55f;
-        private float WalkSpeed => LegacyWalkSpeed * 1.12f;
+        // Departure-count v3 checkpoints measure route progress at this speed.
+        private float CheckpointWalkSpeed => LegacyWalkSpeed * 1.12f;
+        private float WalkSpeed => CheckpointWalkSpeed * 1.05f;
         private float GaitSpeed => (EffectiveFast ? 1.8f : .9f) * (WalkSpeed / 1.55f);
         private const float TraySurface = 0.081f;
         public static readonly string[] CrewNames = BerryPicture.Names;

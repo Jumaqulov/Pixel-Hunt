@@ -114,7 +114,11 @@ namespace MosaicBurrow
         {
             var trips=new List<SavedTrip>(pending.Count+workers.Count);
             foreach(var q in pending)trips.Add(CaptureTrip(q.Seat,Tray.Slots[q.Seat].Order,q.Trip,true,false,0));
-            foreach(var w in workers)trips.Add(CaptureTrip(w.Slot,w.Order,w.Delivery,false,w.Actor.HasCargo,waveTime-w.Started));
+            foreach(var w in workers)
+            {
+                float checkpointElapsed=(waveTime-w.Started)*WalkSpeed/CheckpointWalkSpeed;
+                trips.Add(CaptureTrip(w.Slot,w.Order,w.Delivery,false,w.Actor.HasCargo,checkpointElapsed));
+            }
             var arrivals=new int[delivered.Count];delivered.CopyTo(arrivals);
             return new Snapshot{
                 version=SaveVersion,level=LevelIndex,unlocked=Unlocked,collection=collectedMask,preferred=Tray.Preferred,
@@ -244,7 +248,7 @@ namespace MosaicBurrow
             for(int seat=0;seat<legacyDepartures.Length;seat++)
                 for(int i=0;i<legacyDepartures[seat];i++)Tray.Depart(seat);
             navigation.Reset(boardCopy);
-            float savedSpeed=state.countAtDeparture ? WalkSpeed : LegacyWalkSpeed;
+            float savedSpeed=state.countAtDeparture ? CheckpointWalkSpeed : LegacyWalkSpeed;
             foreach(var t in state.trips){
                 var path=new (int Row,int Column)[t.path.Length];
                 int r=Height,c=Width/2;
@@ -264,7 +268,7 @@ namespace MosaicBurrow
                 if(t.queued){pending.Enqueue((t.seat,trip));continue;}
                 // Preserve distance along this exact route, including the return leg.
                 float distance=t.elapsed*savedSpeed;
-                float elapsed=savedSpeed==WalkSpeed ? t.elapsed : distance/WalkSpeed;
+                float elapsed=distance/WalkSpeed;
                 var w=Spawn(t.seat,t.order,trip,elapsed);
                 float outLen=w.Outbound.Length, totalLen=outLen+w.Inbound.Length;
                 if(float.IsNaN(distance) || float.IsInfinity(distance) || distance<0)throw new ArgumentException("Trip time");
