@@ -31,7 +31,9 @@ namespace MosaicBurrow
             actor.CargoFilter.sharedMesh = tileMesh;
             actor.RimFilter.sharedMesh = tileMesh;
             actor.LipFilter.sharedMesh = tileMesh;
-            actor.CargoRenderer.sharedMaterial = picturePaint[worker.Pigment];
+            Material glaze = picturePaint[worker.Pigment];
+            actor.CargoRenderer.sharedMaterial = glaze;
+            actor.LipRenderer.sharedMaterial = worker.Pigment is 'N' or 'K' ? glaze : antPaint[6];
 
             worker.PickupPosition = board.TransformPoint(BoardCell(row, column, .100f));
             worker.PickupRotation = board.rotation;
@@ -146,8 +148,8 @@ namespace MosaicBurrow
             {
                 Transform cargo=worker.Actor.Cargo.transform;
                 float lift=Mathf.SmoothStep(0,1,since/.28f);
-                // Keep the direct transfer from mosaic to ant and the contrasting
-                // cargo rim. Only the overshoot and decorative sway are optional.
+                // Keep the direct transfer from mosaic to ant. Only the
+                // overshoot and decorative sway are optional.
                 float bounce=ReducedMotion ? 0 : Mathf.Sin(Mathf.PI*lift);
                 float bob=ReducedMotion ? 0 : .025f*Mathf.Sin(since*15);
                 float sway=ReducedMotion ? 0 : 5*Mathf.Sin(since*7);
@@ -160,8 +162,9 @@ namespace MosaicBurrow
                     + parallax*((height-.34f)*scale*emerge);
                 cargo.position=Vector3.Lerp(worker.PickupPosition,mount,lift)
                     + (Vector3.up*.52f+Vector3.back*.14f)*(bounce*scale);
-                cargo.rotation=Quaternion.Slerp(worker.PickupRotation,
-                    Quaternion.Euler(-9+17*bounce,12+sway,-8-17*bounce),lift);
+                // Rotate in the plane of the bead so its face keeps the same
+                // lighting as the mosaic throughout the lift and return.
+                cargo.rotation=worker.PickupRotation*Quaternion.AngleAxis((12f+sway)*lift,Vector3.up);
                 float loadWidth=Mathf.Lerp(.80f,.60f,Mathf.InverseLerp(.24f,.85f,Cell));
                 float size=Mathf.Lerp(Cell,loadWidth*scale*emerge,Mathf.Sqrt(lift))*(1+.08f*bounce);
                 float thickness=Mathf.Lerp(1,Mathf.Min(1,Cell/.42f),lift);
@@ -236,18 +239,22 @@ namespace MosaicBurrow
                 }
 
                 GameObject cargoRoot = GladeArt.Shape("Carried bead", anchor.transform, null, null, Vector3.zero, Vector3.one, false);
-                // Double lip keeps even cream and cocoa visible against the shell and the mosaic.
+                // The dark outside edge keeps the load readable against the mosaic.
                 GameObject rim = GladeArt.Shape("Cargo edge", cargoRoot.transform, null, antPaint[5],
                     new Vector3(0, -.021f, 0), new Vector3(1.31f, .40f, 1.31f), false);
-                GameObject lip = GladeArt.Shape("Ivory lip", rim.transform, null, antPaint[6],
+                GameObject lip = GladeArt.Shape("Cargo lip", rim.transform, null, null,
                     new Vector3(0, .074f, 0), new Vector3(.886f, .93f, .886f), false);
+                var cargoRenderer=cargoRoot.GetComponent<MeshRenderer>();
+                var lipRenderer=lip.GetComponent<MeshRenderer>();
+                cargoRenderer.receiveShadows=false;
+                lipRenderer.receiveShadows=false;
                 rim.SetActive(false);
                 cargoRoot.SetActive(false);
 
                 actor = new Actor(anchor, pose, player, gait, meshes, slots,
                     cargoRoot, rim,
                     cargoRoot.GetComponent<MeshFilter>(), rim.GetComponent<MeshFilter>(), lip.GetComponent<MeshFilter>(),
-                    cargoRoot.GetComponent<MeshRenderer>());
+                    cargoRenderer, lipRenderer);
             }
 
             actor.HasCargo = false;
@@ -396,20 +403,20 @@ namespace MosaicBurrow
             internal readonly MeshRenderer[] Renderers;
             internal readonly int[] MaterialSlots;
             internal readonly MeshFilter CargoFilter, RimFilter, LipFilter;
-            internal readonly MeshRenderer CargoRenderer;
+            internal readonly MeshRenderer CargoRenderer, LipRenderer;
             internal bool HasCargo;
             internal GameObject Cargo => HasCargo ? CargoRoot : null;
             internal Actor(GameObject instance, Transform pose, Animation player, AnimationState gait,
                 MeshRenderer[] renderers, int[] materialSlots,
                 GameObject cargoRoot, GameObject rim,
                 MeshFilter cargoFilter, MeshFilter rimFilter, MeshFilter lipFilter,
-                MeshRenderer cargoRenderer)
+                MeshRenderer cargoRenderer, MeshRenderer lipRenderer)
             {
                 Object = instance; Pose = pose; Player = player; Gait = gait;
                 Renderers = renderers; MaterialSlots = materialSlots;
                 CargoRoot = cargoRoot; Rim = rim;
                 CargoFilter = cargoFilter; RimFilter = rimFilter; LipFilter = lipFilter;
-                CargoRenderer = cargoRenderer;
+                CargoRenderer = cargoRenderer; LipRenderer = lipRenderer;
             }
         }
 

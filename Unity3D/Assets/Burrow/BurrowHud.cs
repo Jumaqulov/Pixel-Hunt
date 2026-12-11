@@ -9,7 +9,7 @@ namespace MosaicBurrow
         private BurrowGame game;
         private GUIStyle display, small;
         private readonly Texture2D[] paints=new Texture2D[BerryPicture.Hex.Length];
-        private Texture2D numbers, states, speed2x, speed1x, hint, restart, album,
+        private Texture2D numbers, states, speed2x, hint, restart, album, speedRimSweep,
             vignette, medallion, pauseBars, hudPlaque, bolt, modalCabinet, modalRibbon, playTriangle, padlock;
         private static Texture2D marks;
         private readonly Color[] pigments=new Color[BerryPicture.Hex.Length];
@@ -33,7 +33,7 @@ namespace MosaicBurrow
             game=GetComponent<BurrowGame>();
             for(int i=0;i<paints.Length;i++)paints[i]=Art("box"+i.ToString("00"));
             numbers=Art("numbers"); marks=Art("pigment-marks"); states=Art("tray-states");
-            speed2x=Art("speed_2x"); speed1x=Art("speed_1x"); hint=Art("hint"); restart=Art("restart"); album=Art("album");
+            speed2x=Art("speed_2x"); hint=Art("hint"); restart=Art("restart"); album=Art("album");
             vignette=Art("vignette"); medallion=Art("medallion"); pauseBars=Art("pause_bars");
             hudPlaque=Art("hud_plaque"); bolt=Art("bolt");
             modalCabinet=Art("modal_cabinet"); modalRibbon=Art("modal_ribbon");
@@ -42,7 +42,11 @@ namespace MosaicBurrow
         }
         private static Texture2D Art(string name)=>Resources.Load<Texture2D>("TrayArt/"+name);
 
-        private void OnDestroy()=>EnamelKey.Dispose();
+        private void OnDestroy()
+        {
+            if(speedRimSweep!=null) Destroy(speedRimSweep);
+            EnamelKey.Dispose();
+        }
         private void OnApplicationFocus(bool focused){if(!focused)CancelCard();}
         private void OnApplicationPause(bool paused){if(paused)CancelCard();}
         private void OnDisable()=>CancelCard();
@@ -232,7 +236,7 @@ namespace MosaicBurrow
                 finally { GUI.EndGroup(); }
             }
 
-            Texture2D[] icons={hint,game.EffectiveFast?speed2x:speed1x,album,restart};
+            Texture2D[] icons={hint,speed2x,album,restart};
             for(int i=0;i<4;i++)
             {
                 Rect hit=l.Tool(i);
@@ -457,9 +461,7 @@ namespace MosaicBurrow
         {
             int? hintStock=game.UnlimitedHints?null:game.HintsLeft;
             if(Tool(l.Tool(0),hint,Words.Hint,interactive,hintStock))game.ShowHint();
-            bool fastNow=game.EffectiveFast;
-            string speedLabel=game.AutoFast?"AUTO":fastNow?"2x":"1x";
-            if(Tool(l.Tool(1),fastNow?speed2x:speed1x,speedLabel,interactive,game.SpeedBoostsLeft))
+            if(Tool(l.Tool(1),speed2x,null,interactive,game.SpeedBoostsLeft,highlightRim:game.EffectiveFast))
                 game.UseSpeedBoost();
             if(Tool(l.Tool(2),album,Words.Album,true))game.OpenCollection();
             if(Tool(l.Tool(3),restart,Words.Retry,true))game.RequestRestart();
@@ -592,7 +594,7 @@ namespace MosaicBurrow
             if(Event.current.type==EventType.Repaint)GUI.DrawTextureWithTexCoords(r,states,new Rect(id*.25f,0,.25f,1));
         }
 
-        private bool Tool(Rect hit,Texture2D icon,string text,bool enabled,int? stock=null)
+        private bool Tool(Rect hit,Texture2D icon,string text,bool enabled,int? stock=null,bool highlightRim=false)
         {
             const float size=56;
             Rect ring=new(hit.center.x-size/2,hit.y+2,size,size);
@@ -603,9 +605,10 @@ namespace MosaicBurrow
                 var prevCol=GUI.color;
                 if(!enabled)GUI.color=new Color(.75f,.82f,.95f,.75f);
                 if(medallion!=null)GUI.DrawTexture(rDraw,medallion);
+                if(highlightRim)DrawSpeedRim(rDraw);
                 if(icon!=null)
                 {
-                    float ico=icon==speed2x || icon==speed1x?34f:30f;
+                    float ico=icon==speed2x?34f:30f;
                     GUI.DrawTexture(new Rect(rDraw.center.x-ico*.5f,rDraw.center.y-ico*.54f,ico,ico),icon);
                 }
                 GUI.color=prevCol;
@@ -617,8 +620,49 @@ namespace MosaicBurrow
                     StrokedLabel(chip,count>0?count.ToString():"+",10,Color.white,Deep);
                 }
             }
-            StrokedLabel(new(hit.x,rDraw.yMax-13,hit.width,18),text,13,enabled?Color.white:SubText,Deep);
+            if(!string.IsNullOrEmpty(text))
+                StrokedLabel(new(hit.x,rDraw.yMax-13,hit.width,18),text,13,enabled?Color.white:SubText,Deep);
             return enabled && Tap(hit);
+        }
+
+        private void DrawSpeedRim(Rect ring)
+        {
+            if(speedRimSweep==null) speedRimSweep=CreateSpeedRimSweep();
+            float angle=game.ReducedMotion ? 62f : Mathf.Repeat(game.HudTime*200f,360f);
+            Matrix4x4 previous=GUI.matrix;
+            Vector3 center=ring.center;
+            Quaternion rotation=Quaternion.Euler(0f,0f,angle);
+            // Keep the pivot in the same layout coordinates as the scaled toolbar.
+            GUI.matrix=previous*Matrix4x4.TRS(center,rotation,Vector3.one)*Matrix4x4.Translate(-center);
+            GUI.DrawTexture(ring,speedRimSweep);
+            GUI.matrix=previous;
+        }
+
+        private static Texture2D CreateSpeedRimSweep()
+        {
+            const int size=96;
+            // Match the radius and thickness of the gold rim in the medallion sprite.
+            const float radius=.419f, halfWidth=.026f, arc=.92f;
+            var pixels=new Color32[size*size];
+            for(int y=0;y<size;y++)
+            for(int x=0;x<size;x++)
+            {
+                float dx=(x+.5f)/size-.5f, dy=(y+.5f)/size-.5f;
+                float distance=Mathf.Sqrt(dx*dx+dy*dy);
+                float band=Mathf.SmoothStep(0f,1f,1f-Mathf.Abs(distance-radius)/halfWidth);
+                float sweep=Mathf.SmoothStep(0f,1f,1f-Mathf.Abs(Mathf.Atan2(dy,dx))/arc);
+                pixels[y*size+x]=new Color32(255,245,171,(byte)Mathf.RoundToInt(238f*band*sweep));
+            }
+            var highlight=new Texture2D(size,size,TextureFormat.RGBA32,false)
+            {
+                name="Speed rim highlight",
+                hideFlags=HideFlags.HideAndDontSave,
+                filterMode=FilterMode.Bilinear,
+                wrapMode=TextureWrapMode.Clamp
+            };
+            highlight.SetPixels32(pixels);
+            highlight.Apply(false,true);
+            return highlight;
         }
 
         private void DrawBoltLabel(Rect box,string label,int fontSize,float iconSize,float gap)
