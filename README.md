@@ -1,8 +1,13 @@
-# PixelHunt 2.11.1
+# PixelHunt 2.12.0
 
-Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yo‘l ochib, yigirmata mozaika otkritkasini yig‘ing.
+Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yo‘l ochib, o‘ttizta mozaika otkritkasini yig‘ing.
 
 [O‘ynash](http://127.0.0.1:8523/) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
+
+## 2.12.0
+
+- 21–30-darajalarga o‘nta yangi mozaika qo‘shildi. Har darajada doska kattalashadi va beshinchi slotni tiqib qo‘yadigan quti tanlovlari ko‘payadi. Barcha darajalarni beshta asosiy slot bilan yechish mumkin.
+- Albom uch sahifada 30 ta otkritka va 90 tagacha yulduzni saqlaydi. Eski saqlovda 20 ta otkritka to‘liq yig‘ilgan bo‘lsa, 21-daraja ochiladi.
 
 ## 2.11.1
 
@@ -48,7 +53,7 @@ Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi pi
 
 ## O‘yin
 
-Yigirmata rasm, 16 rang va beshta asosiy ishchi slot mavjud. Pastda uch qator ko‘rinadi. Har ustunning faqat oldingi kartasini bosing yoki klaviaturadagi **1**–**5** tugmalaridan foydalaning. Keyingi karta yuqoriga siljiydi.
+O‘ttizta rasm, 16 rang va beshta asosiy ishchi slot mavjud. Pastda uch qator ko‘rinadi. Har ustunning faqat oldingi kartasini bosing yoki klaviaturadagi **1**–**5** tugmalaridan foydalaning. Keyingi karta yuqoriga siljiydi.
 
 Yo‘l yopiq bo‘lsa, yuborilgan karta slotda kutadi. Boshqa rangdagi chumolilar yo‘l ochgach, u ishlay boshlaydi. **Yordam** keyingi kartani va mos ochiq piksellarni yoritadi. Ochilgan slotlarning barchasi tiqilib qolsa, bitta energiya sarflanadi.
 
