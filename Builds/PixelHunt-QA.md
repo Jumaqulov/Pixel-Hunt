@@ -1,11 +1,47 @@
-# PixelHunt 2.12.0 QA & Build Manifest
+# PixelHunt 2.13.5 QA & Build Manifest
 
-- `productVersion: "2.12.0"`
-- `AndroidBundleVersionCode: 31`
+- `productVersion: "2.13.5"`
+- `AndroidBundleVersionCode: 37`
 - **Build Target** — WebGL (`MosaicBurrow.Editor.BurrowBuild.Web`)
-- **Archive** — `Builds/PixelHunt-Web.zip` (`8128221` bayt)
-- **Archive SHA-256** — `05b04185d30824fa03193f50e6eb1ba4e1a47a6db03fe25ca11a7d114de6c673`
+- **Archive** — `Builds/PixelHunt-Web.zip` (`8162694` bayt)
+- **Archive SHA-256** — `fa637ad3bb6133e15b0fb6003653c6793c7ee70ec9d08159b23ec9262a214904`
 - **Source Inventory** — `211` ta Unity manba fayli va `7` ta WebGL fayli
+
+## 2.13.5 o‘zgarishlari
+
+- Lokal SDK dastlab ulanmasa, mukofot tugmasi bosilganda ulanish qayta sinaladi. 2× reklama tugagach +1 zaryad beradi. Faol 2× o‘yin oxirigacha davom etadi, yangi zaryad keyingi raund uchun saqlanadi.
+- 2×, yordam, energiya va bonus slotlar reklama tugashi hamda xatosini bir xil qabul qiladi. SDK chaqiruvi rad etilganda o‘yin tiklanadi va xabar chiqadi.
+- Rasmiy CrazyGames lokal SDK’sida 2× zaryadi, yordam, chap va o‘ng slot hamda energiya menyusi va yutqazish oynasidagi +2 mukofot tekshirildi. SDK birinchi yuklanishda bo‘lmagan holatda 2× tugmasi uni qayta yukladi. Reklama tugagach zaryad 0 dan 1 ga o‘tdi va sahifa yangilangach saqlandi.
+- Production SDK maketi muvaffaqiyat, reklama xatosi, rad etilgan asinxron chaqiruv va kech kelgan yoki takrorlangan javoblarni sinadi. Mukofot muvaffaqiyatli yakunlangan so‘rov uchun bir marta berildi. Portal saqlovi qayta ochildi.
+
+## 2.13.4 o‘zgarishlari
+
+- Lokal WebGL CrazyGames SDK’ni sinov reklamalari uchun ishga tushiradi. Qo‘shimcha slot faqat muvaffaqiyatli reklama tugaganda ochiladi. Lokal saqlov brauzer xotirasida davom etadi.
+- Chrome’da oddiy lokal manzildan 11-daraja ochildi. CrazyGames SDK har bir slot uchun taxminan besh soniyalik sinov reklamasini ko‘rsatdi. O‘ng slot reklama tugagach ochildi va sahifa yangilanganda saqlandi. Chap slot keyingi reklama tugagach ochildi.
+- Tanlangan 9 ta Chrome ssenariysi o‘tdi. Reklama xatosidan keyin slot qulfligicha qoldi. Takroriy SDK javobi qo‘shimcha slotni ochmadi. Lokal va portal saqlovlari sinovdan o‘tdi.
+
+## 2.13.3 o‘zgarishlari
+
+- Chumoli pikselni ko‘targanda yuzaning yoritilishi doskadagi pikselga mos qoladi. Umber va Cocoa piksellarining ichki hoshiyasi o‘z pigmenti bilan bo‘yaladi.
+- Chrome’da 390 × 740 va 907 × 510 o‘lchamlarida 1× va 2× tashish kadrlari solishtirildi. Jigarrang piksel yuzasining doskadagi tusidan median RGB farqi 255 ballik shkalada 23–25 dan 1–3 gacha kamaydi. Oq pikselning o‘lchangan rangi bir xil qoldi. 2.13.2 saqlovidan pikselni ko‘targan chumoli tiklandi va yukini uyaga yetkazdi.
+
+## 2.13.2 o‘zgarishlari
+
+- Tezlik tugmasi doim 2× belgisini ko‘rsatadi. 2× faol bo‘lganda oltin halqa bo‘ylab yaltirash aylanadi. Kamroq animatsiya sozlamasida faol holat tinch yaltirash bilan belgilanadi.
+- Chrome’da 390 × 740 va 907 × 510 o‘lchamlaridagi kadrlar solishtirildi. Qo‘lda yoki avtomatik yoqilgan 2× holatida harakat sariq halqa ichida qoldi. Oddiy rejimda va raund qayta boshlanganda halqa tinch turdi. Tezlik zaryadi va 320, 390 hamda 907 piksel kenglikdagi tugmalar sinovdan o‘tdi.
+
+## 2.13.1 o‘zgarishlari
+
+- Chumolilarning yurish tezligi 1× va 2× rejimlarida 5 foiz oshirildi.
+- v3 saqlovidagi yo‘l holati avvalgi birliklarda yoziladi. Saqlov qayta ochilganda chumoli o‘sha joydan yangi tezlikda yurishda davom etadi.
+- Chrome’da 60 Hz sinov soati bilan bir xil qatnov 1× rejimida 27,88 soniyadan 26,55 soniyaga, 2× rejimida 13,95 soniyadan 13,27 soniyaga qisqardi. Har ikki rejimda 2.13.0 da yuk olib ketayotgan chumoli 2.13.1 da yo‘lning o‘sha joyidan davom etdi.
+- 31–40-darajalar yangi tezlik bilan, ikkala bonus slot qulflangan holda, uchta 1× va bitta 2× harakat profilida yechildi. 39-daraja muqobil quti ketma-ketligi bilan WebGL’da ham boshidan oxirigacha o‘tildi. Beshta asosiy slot bilan 2 860 ta piksel yig‘ildi va reklama so‘rovi yuborilmadi.
+
+## 2.13.0 o‘zgarishlari
+
+- Tasdiqlangan o‘nta mozaika 31–40-darajalarga ko‘rsatilgan tartibda qo‘shildi. Doskalar 2 448 pikseldan 2 912 pikselgacha kattalashadi. Beshinchi slotni tiqib qo‘yadigan turli quti tanlovlari 25 tadan 34 tagacha oshadi.
+- Albom to‘rt sahifada 40 ta otkritka va 120 tagacha yulduzni ko‘rsatadi. 30 ta otkritkali eski saqlov 31-darajani ochadi. Eski daraja qayta o‘ynalayotgan saqlov shu raunddagi doskadan davom etadi.
+- v3 saqlovidagi `collection` va `failedMask` 40 darajani qamrab oladi. `stars` 1–26-darajalarni, `starsHigh` 27–40-darajalarni saqlaydi. Barcha to‘rtta maydon JavaScript orqali JSON qayta yozilganda aniq qoladi.
 
 ## 2.12.0 o‘zgarishlari
 
@@ -51,6 +87,20 @@ Qiyinchilik ko‘rsatkichi yechim davomida to‘rtta slot band turganda beshinch
 | 28 | Chiroqlar bozori | 46 × 50 | 2300 | 22 |
 | 29 | Chaqmoq ko‘prigi | 46 × 51 | 2346 | 23 |
 | 30 | Olovli feniks | 47 × 51 | 2397 | 24 |
+| 31 | Lolazor uzra havo shari | 48 × 51 | 2448 | 25 |
+| 32 | Kungaboqar va asalari | 48 × 52 | 2496 | 26 |
+| 33 | Muzlikdagi pingvinlar | 49 × 52 | 2548 | 27 |
+| 34 | Moviy koshinli ayvon | 49 × 53 | 2597 | 28 |
+| 35 | Yomg‘irli ko‘cha | 50 × 53 | 2650 | 29 |
+| 36 | Sharshara bo‘yidagi kapalak | 50 × 54 | 2700 | 30 |
+| 37 | Oydagi robot ustaxonasi | 51 × 54 | 2754 | 31 |
+| 38 | Marvaridli ahtapot | 51 × 55 | 2805 | 32 |
+| 39 | Ko‘zgular zali | 52 × 55 | 2860 | 33 |
+| 40 | Quyosh tutilishi | 52 × 56 | 2912 | 34 |
+
+31–40-darajalar `390 × 740 / 60 FPS`, `907 × 510 / 30 FPS` va `320 × 568 / 45 FPS` o‘lchamlaridagi odatiy 1× harakat simulyatsiyalarida ham beshta slot bilan yechildi. Ikkala bonus slot qulflangan. 1–30-darajalarning mozaikalari, qutilari va palitrasi 2.12.0 bilan baytma-bayt solishtirildi.
+
+Chrome `158.0.8127.108` da 2.13.0 WebGL yig‘ilmasi orqali o‘nta yangi daraja `390 × 740` o‘lchamida boshidan oxirigacha o‘ynaldi. Har bir darajada barcha piksellar yig‘ildi, beshta asosiy slot ishlatildi, uchta yulduz olindi va energiya `5 / 5` bo‘lib qoldi. Ikkala bonus slot qulflangan va reklama so‘rovlari soni nol edi. Sinovlarda bepul `2×` zaryadi va tezlashtirilgan brauzer soati ishlatildi. 40-darajadagi birinchi tezlashtirilgan urinishda sinov xavfsiz keyingi qutini topa olmadi. Boshlanishi odatiy kadr qadami bilan qayta sinovdan o‘tkazilganda barcha `2 912 / 2 912` piksel yetkazildi.
 
 21–30 yechimlari `390 × 740 / 60 FPS`, `907 × 510 / 30 FPS` va `320 × 568 / 45 FPS` harakat simulyatsiyalarida ham o‘tdi. Har bir sinovda 24 tagacha chumoli bir vaqtda yurdi va ikkala bonus slot qulflangan edi. 1–20-darajalarning doskalari, qutilari va palitrasi `HEAD` bilan solishtirildi.
 
@@ -64,25 +114,31 @@ Qiyinchilik ko‘rsatkichi yechim davomida to‘rtta slot band turganda beshinch
 
 ## Yulduz saqlovi va albom sinovi
 
+- `album-expansion-40` 30 ta eski otkritkadan 31-darajaga o‘tishni tasdiqladi. `album-replay-migration-40` 30 ta otkritka yig‘ilgan saqlovda qayta o‘ynalayotgan daraja, qutilar va yulduzlarning tiklanishini tekshirdi.
+- `late-mastery` 40-darajadagi yutqazishni saqladi va qayta yuklaganda energiya ikkinchi marta yechilmasligini tekshirdi. Yordam ishlatilganidan keyingi yutuq bitta yulduz berdi, oldingi darajaning yozuvi saqlandi.
+- `campaign-finale` 2.13.0 WebGL’da albomning to‘rt sahifasini, `40 / 40` otkritkani va qayta yuklanganda saqlanadigan `120 / 120` yulduzni tasdiqladi. `sdk-wide-album` kengaytirilgan qiymatlarni CrazyGames SDK maketi orqali yozib, qayta o‘qidi.
 - `album-expansion` va `album-expansion-30` eski 10 hamda 20 otkritkali saqlovlardan 11 va 21-darajaga o‘tishni tasdiqladi. `album-replay-migration` avvalgi daraja qayta o‘ynalayotganda doska va yulduzlar saqlanishini tekshirdi.
-- `campaign-finale` WebGL’da 30-darajani oxirgi pikselidan yakunladi. O‘yin `30 / 30` otkritka va `90 / 90` yulduzni ko‘rsatdi, albomning uch sahifasi ochildi. Sahifa qayta yuklanib o‘yin davom ettirilganda yulduzlar qiymati saqlangan edi.
+- `campaign-finale` 2.12.0 WebGL’da 30-darajani oxirgi pikselidan yakunladi. O‘yin `30 / 30` otkritka va `90 / 90` yulduzni ko‘rsatdi, albomning uch sahifasi ochildi. Sahifa qayta yuklanib o‘yin davom ettirilganda yulduzlar qiymati saqlangan edi.
 
 ## Eksport tekshiruvi
 
 - Unity `6000.3.10f1` orqali `MosaicBurrow.Editor.BurrowBuild.Web` muvaffaqiyatli yakunlandi.
 - `Tools/package_pixelhunt.py --check --url http://127.0.0.1:8523/` ZIP, manifest va lokal server fayllarining mosligini tasdiqladi.
 - `Tests/Web/check-browser-config.cjs` Chrome va Edge test sozlamalarini tekshirdi.
+- `Tests/Web/check-regressions.cjs` orqali 2.13.5 uchun tanlangan 14 ta Chrome ssenariysi o‘tdi. Reklama javobi kechikkanda o‘yin davom etdi va reklama paytida taymer bergan energiyaga +2 mukofot qo‘shildi.
+- `Tests/Web/check-regressions.cjs` orqali 2.13.1 uchun tanlangan 7/7 Chrome ssenariysi o‘tdi. Tezlik zaryadi, avtomatik tezlashish, yo‘ldagi saqlov, bonus slotlar va 40-darajalik albom tekshirildi.
+- `Tests/Web/check-regressions.cjs` orqali 2.13.0 uchun tanlangan 20/20 Chrome ssenariysi o‘tdi. `level-31-to-40-endings` har bir yangi darajaning yakuni va keyingi darajaga yoki oxirgi albomga o‘tishini tasdiqladi.
 - `Tests/Web/check-regressions.cjs` orqali 2.12.0 uchun tanlangan Chrome ssenariylarining 12/12 tasi o‘tdi.
 - 2.11.1 uchun tanlangan Chrome ssenariylarining 9/9 tasi, jumladan bonus slotlar va albomning avvalgi ikki sahifasi o‘tgan.
 
-## WebGL File Hashes (`Builds/PixelHunt-manifest.json`, 2.12.0)
+## WebGL File Hashes (`Builds/PixelHunt-manifest.json`, 2.13.5)
 
 | File | SHA-256 |
 |---|---|
-| `Build/PixelHunt-Web.data.gz` | `5e6250ce0aa3dc7150f7b2fe20ed0185002aac80400a759550e6a2dc326ce084` |
-| `Build/PixelHunt-Web.framework.js.gz` | `7b50fee1107b35de91bf1e023493602d5f4719f8551d62d607e1a86d78caa2c1` |
-| `Build/PixelHunt-Web.loader.js` | `fee99c95861ef6d578d413ffb85521508d9130fd91c224e77a2a5f2f017c3abd` |
-| `Build/PixelHunt-Web.wasm.gz` | `529c35ce5c3e4c96d9f11e02bd61f0b2342015cfd1108f925c8ede95b4e753e1` |
-| `index.html` | `6ef06450560a0d7df60a1b09f00d2954cf896b816ae57d237b28bc45ed6e0918` |
+| `Build/PixelHunt-Web.data.gz` | `6233061e23f3b30532dd761d82ec796b31169fa293bb2fbfc4fa65a32563f3b4` |
+| `Build/PixelHunt-Web.framework.js.gz` | `5155842c8d9ff96583bf60f21fce6241965b87600f2c437bfe73fc7a75148c54` |
+| `Build/PixelHunt-Web.loader.js` | `ddc8ee660cdb57a86d75730790148ff2aa4012ad584b5f382664b481f033116f` |
+| `Build/PixelHunt-Web.wasm.gz` | `0f6cb4dc7a28570e698734a73a1db57c7d36a326da7550c9b06bd40e38eaa2b7` |
+| `index.html` | `5ce5b1735a600e51fb12e36e09296ccb3f61969eb9f96ec0ebc1a83e3e120288` |
 | `Licenses/LilitaOne-OFL.txt` | `255d5debbb80eb2ea762644311f266a279e8778f00156655a516e2b7781a63e1` |
 | `Licenses/Nunito-OFL.txt` | `580df76c95a1ec5ab878ceb25bb3d85c6a076804e9c970c8c6972aea775fdf65` |

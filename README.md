@@ -1,8 +1,34 @@
-# PixelHunt 2.12.0
+# PixelHunt 2.13.5
 
-Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yo‘l ochib, o‘ttizta mozaika otkritkasini yig‘ing.
+Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yo‘l ochib, qirqta mozaika otkritkasini yig‘ing.
 
 [O‘ynash](http://127.0.0.1:8523/) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
+
+## 2.13.5
+
+- Lokal WebGL reklama SDK’siga tugma bosilganda qayta ulana oladi. 2× zaryadi tugagach, muvaffaqiyatli reklama +1 zaryad beradi. 2× joriy raundda faol bo‘lsa, zaryad keyingi raund uchun saqlanadi.
+- 2×, yordam, energiya va qo‘shimcha slot reklamalari xato kelganda aniq xabar beradi. Mukofot reklama muvaffaqiyatli yakunlanganda beriladi.
+
+## 2.13.4
+
+- Lokal WebGL’da CrazyGames sinov reklamalari ishlaydi. Qo‘shimcha slot reklama tugaganda bittadan ochiladi va joriy raundga saqlanadi.
+
+## 2.13.3
+
+- Chumoli ko‘targan jigarrang piksel doskadagi tusini saqlaydi. Yukning ichki cheti ham piksel rangiga moslandi.
+
+## 2.13.2
+
+- Tezlik tugmasida doim 2× yozuvi ko‘rinadi. Tezlashtirish faol bo‘lganda oltin halqa bo‘ylab yaltirash aylanadi.
+
+## 2.13.1
+
+- Chumolilar 1× va 2× rejimlarida 5 foiz tezroq yuradi. Saqlov ochilganda yo‘ldagi chumolilar avvalgi joyidan davom etadi.
+
+## 2.13.0
+
+- 31–40-darajalarga lolazor uzra havo sharidan quyosh tutilishigacha o‘nta yangi mozaika qo‘shildi. Har darajada doska kattalashadi va beshinchi slotga qo‘yilganda yurishni to‘xtatadigan quti tanlovlari ko‘payadi. Beshta asosiy slot bilan barcha darajalarni yakunlash mumkin.
+- Albom to‘rt sahifada 40 ta otkritka va 120 tagacha yulduzni saqlaydi. Avvalgi 30 ta otkritkani yig‘gan o‘yinchilar 31-darajadan davom etadi.
 
 ## 2.12.0
 
@@ -47,13 +73,14 @@ Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi pi
 ## Saqlov
 
 - Yangi kampaniya `pixelhunt.progress.v3` kalitiga yoziladi. `pixelhunt.progress.v1` o‘zgarishsiz qoladi. Undagi v1 yoki v2 eski kolleksiya bo‘lsa, menyu yangi rasmlar birinchi darajadan boshlanishini tushuntiradi. Eski albomni avvalgi mos versiyada ochish mumkin.
+- `stars` 1–26-darajalardagi, `starsHigh` 27–40-darajalardagi eng yaxshi natijalarni saqlaydi. Eski v3 albomlar va davom etayotgan raundlar shu kalit orqali tiklanadi.
 - Eski kalitdagi v3 holati tekshirilib, yangi kalitga nusxalanadi. Keyingi ochilishda yangi kalit ustuvor. Eski energiya qiymati birinchi ochilishda o‘qiladi. Keyingi saqlovlarda doska va energiya bitta yozuvga tushadi, shu sabab qayta boshlash saqlanmasa, eski doska o‘zining energiya holati bilan qaytadi.
 - Berry Kitty yoki Tropical Parrot eski saqlovdan davom ettirilganda, qutilar saqlangan tartibda ochiladi. Daraja yangidan boshlanganda 2.3.0 tartibi ishlatiladi.
 - Lokal serverda oddiy o‘yin brauzer xotirasidan foydalanadi. CrazyGames’da mehmon va hisobga kirgan o‘yinchining ma’lumotlari faqat [SDK Data Module](https://docs.crazygames.com/sdk/data/) orqali olinadi. Portalda **Progress Save** yoqilishi kerak. O‘qish amalga oshmasa, sahifani qayta oching. Lokal mock sinovlari natijalari hisobotda berilgan.
 
 ## O‘yin
 
-O‘ttizta rasm, 16 rang va beshta asosiy ishchi slot mavjud. Pastda uch qator ko‘rinadi. Har ustunning faqat oldingi kartasini bosing yoki klaviaturadagi **1**–**5** tugmalaridan foydalaning. Keyingi karta yuqoriga siljiydi.
+Qirqta rasm, 16 rang va beshta asosiy ishchi slot mavjud. Pastda uch qator ko‘rinadi. Har ustunning faqat oldingi kartasini bosing yoki klaviaturadagi **1**–**5** tugmalaridan foydalaning. Keyingi karta yuqoriga siljiydi.
 
 Yo‘l yopiq bo‘lsa, yuborilgan karta slotda kutadi. Boshqa rangdagi chumolilar yo‘l ochgach, u ishlay boshlaydi. **Yordam** keyingi kartani va mos ochiq piksellarni yoritadi. Ochilgan slotlarning barchasi tiqilib qolsa, bitta energiya sarflanadi.
 
