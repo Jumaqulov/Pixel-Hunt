@@ -11,7 +11,7 @@ namespace MosaicBurrow
         [Serializable] private sealed class Snapshot
         {
             public int version, level, unlocked, collection, preferred, turn, failedMask, hintsLeft;
-            public int speedBoostsLeft, bonusSeatMask;
+            public int speedBoostsLeft, bonusSeatMask, starsHigh;
             public bool fast, tutorialDone, hintUsed, countAtDeparture;
             public float nextLaunch;
             public long stars, energyAnchorUtc;
@@ -29,7 +29,7 @@ namespace MosaicBurrow
             public int[] path;
         }
 
-        private const int SaveVersion=3, OriginalAlbumSize=10;
+        private const int SaveVersion=3, OriginalAlbumSize=10, PreviousAlbumSize=20;
         private readonly HashSet<int> delivered=new();
         private int collectedMask, failedMask;
         private long starsMask;
@@ -58,16 +58,17 @@ namespace MosaicBurrow
 
         private void ReadAlbum(Snapshot state)
         {
-            int mask=state.collection;
-            if(mask<0 || mask>=(1<<LevelCatalog.All.Length) || (mask & (mask+1))!=0)
+            int count=LevelCatalog.All.Length, mask=state.collection;
+            int albumMask=(1<<count)-1;
+            if(mask<0 || mask>albumMask || (mask & (mask+1))!=0)
                 throw new ArgumentException("Album");
             collectedMask=mask;
-            starsMask=StarLedger.Sanitize(state.stars,collectedMask,LevelCatalog.All.Length);
-            failedMask=state.failedMask & ((1<<LevelCatalog.All.Length)-1);
-            // The original completed album saved its last picture as the frontier.
-            bool originalAlbumComplete=mask==(1<<OriginalAlbumSize)-1 &&
-                state.unlocked==OriginalAlbumSize-1 && state.level<OriginalAlbumSize;
-            if((state.unlocked!=Unlocked && !originalAlbumComplete) || state.level<0 || state.level>Frontier)
+            starsMask=StarLedger.Sanitize(StarLedger.JoinFromSave(state.stars,state.starsHigh),collectedMask,count);
+            failedMask=state.failedMask & albumMask;
+            // A completed older catalog saved its last picture as the frontier, even during a replay.
+            bool previousFrontier=state.unlocked==OriginalAlbumSize-1 || state.unlocked==PreviousAlbumSize-1;
+            bool previousAlbumComplete=previousFrontier && mask==(1<<(state.unlocked+1))-1 && state.level<=state.unlocked;
+            if((state.unlocked!=Unlocked && !previousAlbumComplete) || state.level<0 || state.level>Frontier)
                 throw new ArgumentException("Level");
         }
 
@@ -114,9 +115,10 @@ namespace MosaicBurrow
             foreach(var q in pending)trips.Add(CaptureTrip(q.Seat,Tray.Slots[q.Seat].Order,q.Trip,true,false,0));
             foreach(var w in workers)trips.Add(CaptureTrip(w.Slot,w.Order,w.Delivery,false,w.Actor.HasCargo,waveTime-w.Started));
             var arrivals=new int[delivered.Count];delivered.CopyTo(arrivals);
+            var (lowStars, highStars)=StarLedger.SplitForSave(starsMask);
             return new Snapshot{
                 version=SaveVersion,level=LevelIndex,unlocked=Unlocked,collection=collectedMask,preferred=Tray.Preferred,
-                turn=turn,stars=starsMask,failedMask=failedMask,fast=Fast,tutorialDone=tutorialDone,
+                turn=turn,stars=lowStars,starsHigh=highStars,failedMask=failedMask,fast=Fast,tutorialDone=tutorialDone,
                 hintUsed=hintUsed,hintsLeft=HintsLeft,speedBoostsLeft=SpeedBoostsLeft,countAtDeparture=true,
                 bonusSeatMask=Tray.BonusSeatMask,
                 nextLaunch=Mathf.Max(0,nextDispatch-waveTime),energyAnchorUtc=wallet.AnchorUtc,

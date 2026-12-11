@@ -51,6 +51,16 @@ namespace MosaicBurrow
             new LevelInfo("Clock Garden", BerryDeck.Rows18, 5, 5, BerryDeck.Deal18),
             new LevelInfo("Star Observatory", BerryDeck.Rows19, 5, 5, BerryDeck.Deal19),
             new LevelInfo("Dragon Tower", BerryDeck.Rows20, 5, 5, BerryDeck.Deal20),
+            new LevelInfo("Coral Turtle", BerryDeck.Rows21, 5, 5, BerryDeck.Deal21),
+            new LevelInfo("Autumn Express", BerryDeck.Rows22, 5, 5, BerryDeck.Deal22),
+            new LevelInfo("Aurora Lighthouse", BerryDeck.Rows23, 5, 5, BerryDeck.Deal23),
+            new LevelInfo("Desert Caravan", BerryDeck.Rows24, 5, 5, BerryDeck.Deal24),
+            new LevelInfo("Emerald Peacock", BerryDeck.Rows25, 5, 5, BerryDeck.Deal25),
+            new LevelInfo("Hanging Gardens", BerryDeck.Rows26, 5, 5, BerryDeck.Deal26),
+            new LevelInfo("Star Whale", BerryDeck.Rows27, 5, 5, BerryDeck.Deal27),
+            new LevelInfo("Lantern Bazaar", BerryDeck.Rows28, 5, 5, BerryDeck.Deal28),
+            new LevelInfo("Lightning Bridge", BerryDeck.Rows29, 5, 5, BerryDeck.Deal29),
+            new LevelInfo("Ember Phoenix", BerryDeck.Rows30, 5, 5, BerryDeck.Deal30),
         };
     }
 }

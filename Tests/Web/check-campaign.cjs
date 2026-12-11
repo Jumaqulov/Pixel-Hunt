@@ -188,10 +188,13 @@ async function endings(browser,start=3){
   const {g,tap,until,shot,read}=t;
   await tap(g.play);await tap(g.card(i,last(i).cards[0].lane));
   const s=inspect(await until(v=>v.collection===2**(i+1)-1,35000));
+  assert.equal(s.bonusSeatMask,0);
+  assert.equal(s.energyState.energy,5);
   assert.equal(s.delivered.length,levels[i].ids.length);await shot('postcard');await tap(g.album(180,539));
    if(i+1<levels.length){
     const next=await until(v=>v.level===i+1);assert.deepEqual(next.cards,levels[i+1].cards);
     assert.equal(next.fast,false);assert.equal(next.speedBoostsLeft,1);
+    await shot('next-board');
    }
   else{await shot('album');await t.reload();assert.equal((await read()).collection,2**levels.length-1)}
   console.log('LAST ONLY',levels[i].name);
@@ -219,69 +222,120 @@ async function tropical(browser,winning){
  });
 }
 
-async function albumExpansion(browser){
- const oldLevel=9,oldCollection=2**10-1,stars=2*4**oldLevel+3;
+async function albumExpansion(browser,oldSize=10){
+ const oldLevel=oldSize-1,oldCollection=2**oldSize-1,stars=2*4**oldLevel+3;
  const completed={...fresh(oldLevel),collection:oldCollection,stars,delivered:[...levels[oldLevel].ids],cards:[],fast:false};
- await play(browser,'album-expansion',390,{seed:{[K.game]:completed,[K.prefs]:{...prefs,reducedMotion:true}}},async t=>{
+ await play(browser,`album-after-${oldSize}`,390,{seed:{[K.game]:completed,[K.prefs]:{...prefs,reducedMotion:true}}},async t=>{
   const {g,tap,read,until,shot}=t;
   assert.deepEqual(await read(),completed);
   await tap(g.play);
-  const next=inspect(await until(s=>s.level===10));
+  const next=inspect(await until(s=>s.level===oldSize));
+  assert.equal(next.unlocked,oldSize);
   assert.equal(next.collection,oldCollection);
   assert.equal(next.stars,stars);
+  assert.equal(next.starsHigh,0);
   assert.equal(next.bonusSeatMask,0);
-  assert.deepEqual(next.cards,levels[10].cards);
-  await shot('level-11-from-v3');
+  assert.deepEqual(next.cards,levels[oldSize].cards);
+  await shot(`level-${oldSize+1}-from-v3`);
   await tap(g.tool(2));
-  const newPage=await shot('album-11-to-20');
+  const newPage=await shot(`album-${oldSize+1}-to-${oldSize+10}`);
   await tap(g.album(56,630));
-  const oldPage=await shot('album-1-to-10');
+  const oldPage=await shot(`album-${oldSize-9}-to-${oldSize}`);
   assert.ok(!oldPage.equals(newPage));
   await tap(g.album(261,548));
   assert.ok(!(await shot('old-level-detail')).equals(oldPage));
   await tap(g.album(180,606));
   await tap(g.album(304,630));
-  const playPage=await shot('album-play-level-11');
+  const playPage=await shot(`album-play-level-${oldSize+1}`);
   await tap(g.album(99,181));
-  assert.equal((await read()).level,10);
-  assert.ok(!(await shot('back-on-level-11')).equals(playPage));
+  assert.equal((await read()).level,oldSize);
+  assert.ok(!(await shot(`back-on-level-${oldSize+1}`)).equals(playPage));
+ });
+}
+
+async function albumReplayMigration(browser){
+ const index=9,collection=2**20-1,stars=3*4**19+2*4**index+1;
+ const earlierReplay={...fresh(index),unlocked:19,collection,stars,fast:false};
+ await play(browser,'album-replay-migration',390,{seed:{[K.game]:earlierReplay,[K.prefs]:prefs}},async t=>{
+  const {g,tap,until}=t;
+  await tap(g.play);
+  const saved=inspect(await until(s=>s.unlocked===20));
+  assert.equal(saved.level,index);
+  assert.equal(saved.collection,collection);
+  assert.equal(saved.stars,stars);
+  assert.equal(saved.starsHigh,0);
+  assert.deepEqual(saved.cards,earlierReplay.cards);
  });
 }
 
 async function campaignFinale(browser){
- const index=19,stars=2*4**15+3,finish={...last(index),stars,fast:false};
+ const index=levels.length-1,stars=2**52-1,starsHigh=2**((index-26)*2)-1;
+ const finish={...last(index),stars,starsHigh,fast:false};
  await play(browser,'campaign-finale',390,{seed:{[K.game]:finish,[K.prefs]:{...prefs,reducedMotion:true}}},async t=>{
-  const {g,tap,until,read,reload,shot}=t;
+  const {g,tap,until,reload,shot}=t;
   await tap(g.play);
   await tap(g.card(index,finish.cards[0].lane));
   const won=inspect(await until(s=>s.collection===2**levels.length-1,35000));
-  assert.equal(won.stars,stars+3*4**index);
+  assert.equal(won.stars,stars);
+  assert.equal(won.starsHigh,255);
   assert.equal(won.delivered.length,levels[index].ids.length);
   assert.equal(won.bonusSeatMask,0);
   await shot('campaign-complete');
   await tap(g.album(180,539));
-  await shot('complete-album-page-two');
+  const third=await shot('complete-album-page-three');
+  await tap(g.album(56,630));
+  const second=await shot('complete-album-page-two');
+  assert.ok(!second.equals(third));
+  await tap(g.album(56,630));
+  assert.ok(!(await shot('complete-album-page-one')).equals(second));
   await reload();
-  assert.equal((await read()).stars,won.stars);
+  await tap(g.play);
+  const replay=inspect(await until(s=>s.delivered.length===0));
+  assert.equal(replay.level,index);
+  assert.equal(replay.collection,won.collection);
+  assert.equal(replay.stars,won.stars);
+  assert.equal(replay.starsHigh,won.starsHigh);
  });
 }
 
-async function expansionClear(browser){
- const index=10,level=levels[index],orders=level.cards.map(c=>c.order).sort((a,b)=>a-b);
+function installReplayClock(){
+ const now=performance.now.bind(performance),nativeFrame=requestAnimationFrame.bind(window);
+ const NativeDate=Date,wall=Date.now(),first=now();
+ let rate=1,base=first,anchor=first;
+ const playback=()=>base+(now()-anchor)*rate;
+ const wallTime=()=>Math.floor(wall+playback()-first);
+ function ReplayDate(...args){
+  if(!new.target)return new NativeDate(wallTime()).toString();
+  return Reflect.construct(NativeDate,args.length?args:[wallTime()],new.target);
+ }
+ ReplayDate.prototype=NativeDate.prototype;
+ Object.setPrototypeOf(ReplayDate,NativeDate);
+ ReplayDate.now=wallTime;
+ window.Date=ReplayDate;
+ Object.defineProperty(performance,'now',{value:playback,configurable:true});
+ window.requestAnimationFrame=fn=>nativeFrame(()=>fn(playback()));
+ window.setPixelHuntPlaybackRate=next=>{base=playback();anchor=now();rate=next};
+}
+
+async function expansionClear(browser,index=10,clockRate=1){
+ const level=levels[index],orders=level.cards.map(c=>c.order).sort((a,b)=>a-b);
  const checkpoint={...fresh(index),fast:false};
- await play(browser,'five-slot-expansion-clear',390,{seed:{[K.game]:checkpoint,[K.prefs]:{...prefs,reducedMotion:true}}},async t=>{
-  const {g,tap,until,shot}=t;
+ const init=clockRate>1?p=>p.addInitScript(installReplayClock):undefined;
+ await play(browser,`five-slot-level-${index+1}`,390,{init,seed:{[K.game]:checkpoint,[K.prefs]:{...prefs,reducedMotion:true}}},async t=>{
+  const {p,g,tap,until,shot}=t;
   await tap(g.play);
   await tap(g.tool(1));
   await until(s=>s.fast&&s.speedBoostsLeft===0);
+  if(clockRate>1)await p.evaluate(rate=>window.setPixelHuntPlaybackRate(rate),clockRate);
   await shot('five-slot-opening');
- const {state,steps}=await playTrace(t,index,orders,{finish:true,overlapReturns:true});
+  const {state,steps}=await playTrace(t,index,orders,{finish:true,overlapReturns:true});
   assert.equal(state.bonusSeatMask,0);
   assert.equal(state.energyState.energy,5);
-  assert.equal(state.stars,3*4**index);
+  assert.equal(state.stars,index<26?3*4**index:0);
+  assert.equal(state.starsHigh,index<26?0:3*4**(index-26));
   assert.ok(steps.some(step=>step.occupiedOnSend===5));
  });
 }
 
 entry(module,async(browser,count=3)=>{await full(browser,+count);await endings(browser,+count)});
-Object.assign(module.exports,{full,berry,endings,tropical,albumExpansion,campaignFinale,expansionClear});
+Object.assign(module.exports,{full,berry,endings,tropical,albumExpansion,albumReplayMigration,campaignFinale,expansionClear});

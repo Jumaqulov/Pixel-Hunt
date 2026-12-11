@@ -8,8 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_PATH = ROOT / "Art3D" / "levels_10_data.json"
-LATER_DATA_PATH = ROOT / "Art3D" / "levels_11_20_data.json"
-LATER_DEALS_PATH = ROOT / "Art3D" / "levels_11_20_deals.json"
+AUTHORED_RANGES = ((11, 20), (21, 30))
 BURROW = ROOT / "Unity3D" / "Assets" / "Burrow"
 
 PALETTE = [
@@ -286,13 +285,19 @@ def build_later_deck(level: dict, authored: dict) -> list[tuple[int, str, int, i
 
 
 def main() -> None:
-    original_levels = json.loads(DATA_PATH.read_text(encoding="utf-8"))["levels"]
-    later_levels = json.loads(LATER_DATA_PATH.read_text(encoding="utf-8"))["levels"]
-    later_deals = json.loads(LATER_DEALS_PATH.read_text(encoding="utf-8"))["levels"]
-    levels = original_levels + later_levels
-    assert [level["id"] for level in levels] == list(range(1, 21))
-    assert [deal["id"] for deal in later_deals] == list(range(11, 21))
-    authored = {deal["id"]: deal for deal in later_deals}
+    levels = json.loads(DATA_PATH.read_text(encoding="utf-8"))["levels"]
+    assert [level["id"] for level in levels] == list(range(1, 11))
+    authored = {}
+    for first, last in AUTHORED_RANGES:
+        batch = DATA_PATH.with_name(f"levels_{first}_{last}_data.json")
+        deals = DATA_PATH.with_name(f"levels_{first}_{last}_deals.json")
+        batch_levels = json.loads(batch.read_text(encoding="utf-8"))["levels"]
+        batch_deals = json.loads(deals.read_text(encoding="utf-8"))["levels"]
+        expected = list(range(first, last + 1))
+        assert [level["id"] for level in batch_levels] == expected
+        assert [deal["id"] for deal in batch_deals] == expected
+        levels.extend(batch_levels)
+        authored.update({deal["id"]: deal for deal in batch_deals})
 
     # Verify each board is rectangular and uses the game palette.
     for lvl in levels:

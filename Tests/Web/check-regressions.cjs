@@ -32,6 +32,8 @@ function cases(){
  for(const w of [390,907]){add('rules'+w,'rules',[w]);add('sheen'+w,'postcard-sheen',[w])}
  add('campaign','campaign',[3],'full');add('endings','campaign',[3],'endings');
  add('album-expansion','campaign',[],'albumExpansion');add('campaign-finale','campaign',[],'campaignFinale');
+ add('album-expansion-30','campaign',[20],'albumExpansion');
+ add('album-replay-migration','campaign',[],'albumReplayMigration');
  add('expansion-five-slot-clear','campaign',[],'expansionClear');
  add('tropical-trap','campaign',[false],'tropical');add('tropical-win','campaign',[true],'tropical');
  add('energy-started','energy',[],'started');
@@ -53,6 +55,8 @@ async function main(){
  const all=cases(),failed=new Set();
  const selected=process.env.PIXELHUNT_TEST_CASES?.split(',') || [...all.keys()];
  all.set('berry-opening',b=>require('./check-campaign.cjs').berry(b));
+ all.set('late-endings',b=>require('./check-campaign.cjs').endings(b,20));
+ all.set('late-five-slot-clear',b=>require('./check-campaign.cjs').expansionClear(b,20,6));
  for(const name of selected)if(!all.has(name))throw Error('Unknown case '+name);
  stamp('guarded Chrome startup');
  await require('./test-browser.cjs').withChrome(async browser=>{

@@ -13,7 +13,7 @@ const levels=Array.from(src('LevelCatalog').matchAll(/new LevelInfo\("([^"]+)", 
   assert.equal(+seats,5);assert.equal(cards.reduce((n,c)=>n+c.size,0),ids.length);
   return {name,cols:+cols,width:picture[0].length,cells,ids,cards};
  });
-assert.equal(levels.length,20);assert.equal(palette.length,16);
+assert.equal(levels.length,30);assert.equal(palette.length,16);
 const K={game:'pixelhunt.progress.v3',old:'pixelhunt.progress.v1',prefs:'pixelhunt.settings.v1',lang:'pixelhunt.language.v1',energy:'pixelhunt.energy.v1'};
 const prefs={version:2,fast:true,reducedMotion:false,music:2,effects:3};
 const {levels:oldDeals,boardHashes}=require('./v3-2.2.4-deals.json');
@@ -48,6 +48,9 @@ function inspect(s,previous=false){
  assert.equal(s.version,3);
  const l=levels[s.level],seen=new Set(),occupied=new Map(),balance=Array(palette.length).fill(0);
  assert.ok(s.level<=s.unlocked&&s.unlocked<levels.length);
+ const stars=s.stars??0,starsHigh=s.starsHigh??0;
+ assert.ok(Number.isSafeInteger(stars)&&stars>=0&&stars<2**52);
+ assert.ok(Number.isInteger(starsHigh)&&starsHigh>=0&&starsHigh<=255);
  const bonus=s.bonusSeatMask??0;
  assert.ok(Number.isInteger(bonus)&&bonus>=0&&bonus<=(s.level>=10?3:0));
  const openSeat=seat=>seat>=0&&(seat<5||(seat<7&&!!(bonus&(1<<(seat-5)))));

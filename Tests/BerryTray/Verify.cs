@@ -35,7 +35,7 @@ internal static class Verify
     private static void ValidateCatalog()
     {
         var all = LevelCatalog.All;
-        Check(all.Length == 20, "Expected 20 mosaic levels.");
+        Check(all.Length == 30, "Expected 30 mosaic levels.");
         Check(BerryPicture.Symbols.Length == 16 && BerryPicture.Names.Length == 16 && BerryPicture.Hex.Length == 16,
             "Expected unified 16-color palette.");
         Check(all[0].ActiveCount == 322 && all[1].ActiveCount == 316, "Unexpected shaped silhouette active pixel count.");
@@ -46,14 +46,20 @@ internal static class Verify
             ("Lantern Hedgehog", 34, 36), ("Lily Bridge", 34, 38), ("Mushroom Village", 36, 38),
             ("Sunset Windmill", 36, 40), ("Seahorse Grotto", 36, 42), ("Crystal Mine", 38, 42),
             ("Cloudship", 38, 44), ("Clock Garden", 40, 44), ("Star Observatory", 40, 46),
-            ("Dragon Tower", 42, 46)
+            ("Dragon Tower", 42, 46),
+            ("Coral Turtle", 42, 47), ("Autumn Express", 43, 47), ("Aurora Lighthouse", 43, 48),
+            ("Desert Caravan", 44, 48), ("Emerald Peacock", 44, 49), ("Hanging Gardens", 45, 49),
+            ("Star Whale", 45, 50), ("Lantern Bazaar", 46, 50), ("Lightning Bridge", 46, 51),
+            ("Ember Phoenix", 47, 51)
         };
         for (int i = 0; i < newLevels.Length; i++)
         {
             var (name, width, height) = newLevels[i];
-            var level = all[i + 10];
+            int index = i + 10;
+            var level = all[index];
             Check(level.Name == name && level.Rows[0].Length == width && level.Rows.Length == height &&
-                level.ActiveCount == width * height, $"Unexpected picture on level {i + 11}.");
+                level.ActiveCount == width * height, $"Unexpected picture on level {index + 1}.");
+            Check(level.ActiveCount > all[index - 1].ActiveCount, $"Level {index + 1} must expand the previous board.");
         }
 
         for (int idx = 0; idx < all.Length; idx++)
@@ -606,6 +612,7 @@ internal static class Verify
     {
         Check(moves.Length == level.Deal.Length, $"{level.Name}: route must send every box.");
         var run = new SettledRun(level, ColorTray.SlotCount);
+        Check(run.Tray.Slots.Length == 5 && run.Tray.BonusSeatMask == 0, $"{level.Name}: replay is limited to five base seats.");
         var traps = new HashSet<int>();
         var readyTraps = new HashSet<int>();
         bool checkedOpening = false, checkedFifthSlot = false;
@@ -644,10 +651,12 @@ internal static class Verify
         return (traps.Count, readyTraps.Count);
     }
 
-    private static void VerifyNewDifficulty()
+    private static void VerifyCampaignDifficulty()
     {
         int[][] wins = { BerryDeck.Win11, BerryDeck.Win12, BerryDeck.Win13, BerryDeck.Win14, BerryDeck.Win15,
-            BerryDeck.Win16, BerryDeck.Win17, BerryDeck.Win18, BerryDeck.Win19, BerryDeck.Win20 };
+            BerryDeck.Win16, BerryDeck.Win17, BerryDeck.Win18, BerryDeck.Win19, BerryDeck.Win20,
+            BerryDeck.Win21, BerryDeck.Win22, BerryDeck.Win23, BerryDeck.Win24, BerryDeck.Win25,
+            BerryDeck.Win26, BerryDeck.Win27, BerryDeck.Win28, BerryDeck.Win29, BerryDeck.Win30 };
         var tropical = new List<int>(TropicalFork);
         tropical.AddRange(TropicalWin);
         int previous = VerifyFiveSlotRoute(LevelCatalog.All[9], tropical.ToArray(), useOrders: true).Traps;
@@ -940,7 +949,7 @@ internal static class Verify
         Check(StarLedger.ComputeEarned(true, false) == 2, "Win after energy loss without hint must earn 2 stars.");
         Check(StarLedger.ComputeEarned(true, true) == 1, "Win with both energy loss and hint must earn 1 star.");
 
-        int collected = (1 << 0) | (1 << 2) | (1 << 15) | (1 << 19);
+        int collected = (1 << 0) | (1 << 2) | (1 << 15) | (1 << 19) | (1 << 25) | (1 << 26) | (1 << 29);
         Check(StarLedger.Get(0, collected, 0) == 1 && StarLedger.Get(0, collected, 1) == 0 && StarLedger.Get(0, collected, 2) == 1,
             "Collected legacy bits without star data must default to 1 star, uncollected to 0.");
 
@@ -952,11 +961,26 @@ internal static class Verify
         stars = StarLedger.RecordClear(stars, 2, 2);
         stars = StarLedger.RecordClear(stars, 15, 2);
         stars = StarLedger.RecordClear(stars, 19, 3);
-        long dirty = stars | (3L << 2) | (3L << 36);
+        long legacy = stars;
+        stars = StarLedger.RecordClear(stars, 25, 3);
+        stars = StarLedger.RecordClear(stars, 26, 2);
+        stars = StarLedger.RecordClear(stars, 29, 3);
+        long dirty = stars | (3L << 2) | (3L << 36) | (3L << 56);
         long clean = StarLedger.Sanitize(dirty, collected, LevelCatalog.All.Length);
         Check(clean == stars && StarLedger.Get(clean, collected, 15) == 2 && StarLedger.Get(clean, collected, 19) == 3 &&
-            StarLedger.Total(clean, collected, LevelCatalog.All.Length) == 10,
-            "High level stars must survive sanitization without changing the original entries.");
+            StarLedger.Get(clean, collected, 25) == 3 && StarLedger.Get(clean, collected, 26) == 2 &&
+            StarLedger.Get(clean, collected, 29) == 3 && StarLedger.Total(clean, collected, LevelCatalog.All.Length) == 18,
+            "All 30 levels must retain their mastery without affecting other entries.");
+
+        var (low, high) = StarLedger.SplitForSave(clean);
+        Check(low == (legacy | (3L << 50)) && high == 194 && StarLedger.JoinFromSave(low, high) == clean,
+            "Level 26 must remain in the legacy field and levels 27 to 30 in the new field.");
+        Check(StarLedger.JoinFromSave(legacy, 0) == legacy, "Legacy stars must round-trip exactly.");
+
+        const int fullAlbum = (1 << 30) - 1;
+        long allStars = StarLedger.JoinFromSave((1L << 52) - 1, 255);
+        Check(allStars == (1L << 60) - 1 && StarLedger.Total(allStars, fullAlbum, LevelCatalog.All.Length) == 90,
+            "A complete 30-level album holds exactly 90 stars.");
     }
 
     public static void Main()
@@ -975,7 +999,7 @@ internal static class Verify
         VerifyBerryKitty();
         VerifyTropicalParrot();
         VerifyProgressiveDifficultyAndHints();
-        VerifyNewDifficulty();
+        VerifyCampaignDifficulty();
         VerifyBonusSeats();
     }
 }

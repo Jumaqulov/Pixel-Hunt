@@ -102,6 +102,16 @@ namespace MosaicBurrow
                 "Clock Garden"=>Pick("Soat bog‘i",name,"Часовой сад"),
                 "Star Observatory"=>Pick("Yulduz rasadxonasi",name,"Звёздная обсерватория"),
                 "Dragon Tower"=>Pick("Ajdar minorasi",name,"Башня дракона"),
+                "Coral Turtle"=>Pick("Marjon toshbaqasi",name,"Коралловая черепаха"),
+                "Autumn Express"=>Pick("Kuzgi poyezd",name,"Осенний экспресс"),
+                "Aurora Lighthouse"=>Pick("Qutb mayog‘i",name,"Полярный маяк"),
+                "Desert Caravan"=>Pick("Sahro karvoni",name,"Караван в пустыне"),
+                "Emerald Peacock"=>Pick("Zumrad tovus",name,"Изумрудный павлин"),
+                "Hanging Gardens"=>Pick("Osma bog‘lar",name,"Висячие сады"),
+                "Star Whale"=>Pick("Yulduz kiti",name,"Звёздный кит"),
+                "Lantern Bazaar"=>Pick("Chiroqlar bozori",name,"Базар фонарей"),
+                "Lightning Bridge"=>Pick("Chaqmoq ko‘prigi",name,"Мост молний"),
+                "Ember Phoenix"=>Pick("Olovli feniks",name,"Огненный феникс"),
                 _=>name
             };
         }

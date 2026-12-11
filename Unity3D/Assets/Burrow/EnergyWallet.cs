@@ -103,8 +103,17 @@ namespace MosaicBurrow
     internal static class StarLedger
     {
         internal const int MaxStarsPerLevel = 3;
-        // Keep the packed value exact when save JSON passes through JavaScript.
-        private const int MaxLevels = 26;
+        private const int MaxLevels = 30;
+        // The v3 stars field retains its original 52 bits. Both saved numbers are exact in JavaScript.
+        private const int LowBits = 52;
+        private const long LowMask = (1L << LowBits) - 1;
+        private const int HighMask = (1 << (MaxLevels * 2 - LowBits)) - 1;
+
+        internal static (long Low, int High) SplitForSave(long starsMask) =>
+            (starsMask & LowMask, (int)((starsMask >> LowBits) & HighMask));
+
+        internal static long JoinFromSave(long low, int high) =>
+            (low & LowMask) | ((long)(high & HighMask) << LowBits);
 
         internal static int ComputeEarned(bool lostEnergyBeforeClear, bool usedHint) =>
             1 + (lostEnergyBeforeClear ? 0 : 1) + (usedHint ? 0 : 1);
