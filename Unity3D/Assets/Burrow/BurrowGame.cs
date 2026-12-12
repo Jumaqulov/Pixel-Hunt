@@ -435,7 +435,9 @@ namespace MosaicBurrow
             Progress=0;waveTime=0;nextDispatch=0;turn=0;
             art.ApplyMood(LevelIndex,gladeCamera,trim,inset);
             ResetDeliveryPulse();InvalidateHighlights();lossPenalized=false;
-            navigation.Reset(tileColors);UpdateViewport();ApplyOpeningHint();
+            navigation.Reset(tileColors);
+            if(SupportsBonusSeats)Tray.PlanDispatch(navigation);
+            UpdateViewport();ApplyOpeningHint();
         }
         public void ResetBoard(){PrepareLevel(LevelIndex);Save();}
         internal bool Usable(int lane,int depth) => Tray.CanPlace(lane,depth,navigation);
@@ -581,15 +583,8 @@ namespace MosaicBurrow
                 if(pending.Count>0){
                     var first=pending.Dequeue();Dispatch(first.Seat,first.Trip,true);
                 }
-                else for(int i=0;i<Tray.Slots.Length;i++)
-                {
-                    int index=(turn+i)%Tray.Slots.Length;
-                    var slot=Tray.Slots[index];
-                    if(slot==null || slot.Left<=slot.Reserved || !navigation.TryReserve(slot.Pigment,out var target)) continue;
+                else if(Tray.TryDispatch(navigation,ref turn,out int index,out var target))
                     Dispatch(index,target);
-                    turn=(index+1)%Tray.Slots.Length;
-                    break;
-                }
             }
             TickParticles(delta);
             foreach(var batch in batches)batch?.Flush();

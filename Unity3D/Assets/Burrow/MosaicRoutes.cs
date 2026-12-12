@@ -55,6 +55,36 @@ namespace MosaicBurrow
         }
 
         internal bool Occupied(int row,int column) => colors[Index(row,column)]>=0;
+
+        // A dispatched or queued target already belongs to its ant, even before pickup.
+        internal int[,] UnclaimedBoard()
+        {
+            var board = new int[height, width];
+            for (int r = 0; r < height; r++)
+                for (int c = 0; c < width; c++)
+                {
+                    int cell = Index(r, c);
+                    board[r, c] = reserved[cell] ? -1 : colors[cell];
+                }
+            return board;
+        }
+
+        // Used only on a private forecast. Pick exactly the same bead as TryReserve,
+        // without building a path that may change before the ant can leave.
+        internal bool TakeNext(int crew, out int target)
+        {
+            Refresh();
+            int pixel = bestPixel[crew];
+            target = -1;
+            if (pixel < 0) return false;
+            var cell = Cell(pixel);
+            target = cell.Row * width + cell.Column;
+            colors[pixel] = -1;
+            dirty = true;
+            Revision++;
+            return true;
+        }
+
         internal bool Open(int row,int column,int pigment)
         {
             Refresh();
@@ -77,7 +107,17 @@ namespace MosaicBurrow
         internal bool TryReserve(int crew, out Delivery delivery)
         {
             Refresh();
-            int pixel = bestPixel[crew];
+            return Reserve(bestPixel[crew], crew, out delivery);
+        }
+        internal bool TryReserveTarget(int crew, int target, out Delivery delivery)
+        {
+            delivery = default;
+            if ((uint)target >= (uint)(width * height)) return false;
+            int row = target / width, column = target % width;
+            return Open(row, column, crew) && Reserve(Index(row, column), crew, out delivery);
+        }
+        private bool Reserve(int pixel, int crew, out Delivery delivery)
+        {
             if (pixel < 0)
             {
                 delivery = default;

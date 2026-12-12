@@ -136,10 +136,8 @@ namespace MosaicBurrow
                 Notify(()=>Words.Working);
                 return false;
             }
-            int[,] futureBoard=(int[,])tileColors.Clone();
-            foreach(int id in delivered)futureBoard[id/Width,id%Width]=-1;
-            foreach(var w in workers)futureBoard[w.Delivery.Row,w.Delivery.Column]=-1;
-            foreach(var item in pending)futureBoard[item.Trip.Row,item.Trip.Column]=-1;
+            // Use the same post-delivery board and logical seat order as the dispatch plan.
+            int[,] futureBoard=Tray.ForecastBoard() ?? navigation.UnclaimedBoard();
             var snapshot=new System.Collections.Generic.List<ColorTray.SavedCard>();
             for(int c=0;c<Level.Columns;c++)
                 for(int d=0;d<Tray.LaneCount(c);d++){
@@ -149,10 +147,11 @@ namespace MosaicBurrow
             int openSeats=0;
             for(int i=0;i<Tray.Slots.Length;i++){
                 if(!Tray.IsSeatOpen(i))continue;
-                var s=Tray.Slots[i];
-                // The future board already excludes queued targets. Live workers have used their stock.
-                if(s!=null && s.Left>s.Reserved)
-                    snapshot.Add(new ColorTray.SavedCard(s.Lane,s.Pigment,s.Left-s.Reserved,s.Order,openSeats));
+                var s=SupportsBonusSeats ? Tray.ForecastSlot(openSeats) : Tray.Slots[i];
+                if(s!=null){
+                    int left=s.Left-s.Reserved-System.Math.Max(0,s.Planned);
+                    if(left>0)snapshot.Add(new ColorTray.SavedCard(s.Lane,s.Pigment,left,s.Order,openSeats));
+                }
                 openSeats++;
             }
             var level=Level;

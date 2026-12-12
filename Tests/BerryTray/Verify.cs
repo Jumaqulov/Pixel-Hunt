@@ -686,6 +686,128 @@ internal static class Verify
         }
     }
 
+    private static void VerifyDispatchPlan()
+    {
+        var level = LevelCatalog.All[39];
+        var (original, live) = Fresh(level, ColorTray.BonusSeatCount);
+        original.PlanDispatch(live);
+        var queued = new Queue<(int Seat, MosaicRoutes.Delivery Trip)>();
+        var expected = new SettledRun(level, 5);
+        for (int i = 0; i < 4; i++)
+        {
+            int lane = BerryDeck.Win40[i];
+            Check(expected.TrySend(lane), "Missing settled Solar Eclipse prefix.");
+            Check(original.TryPlace(lane, 0, live, out int seat, out var first), "Rapid prefix rejected.");
+            if (first.Path != null) queued.Enqueue((seat, first));
+        }
+        Check(expected.Occupied == 4 && expected.Delivered == 7, "Solar Eclipse must have a fifth-slot fork.");
+        Check(queued.Count > 0, "Checkpoint must include queued trips.");
+        var plan = original.CapturePlan();
+        Check(plan.targets.Length > 0, "Checkpoint must include planned destinations.");
+
+        (ColorTray, MosaicRoutes) Resume(ColorTray.SavedPlan saved, bool departed = false, ColorTray source = null)
+        {
+            var (tray, routes) = Fresh(level, ColorTray.BonusSeatCount);
+            source ??= original;
+            tray.RestoreBonusSeats(source.BonusSeatMask);
+            tray.Restore(level, source.Capture(), source.Preferred);
+            foreach (var q in queued)
+            {
+                if (departed) tray.Depart(q.Seat);
+                else tray.Slots[q.Seat].Reserved++;
+                routes.RestoreReservation(q.Trip);
+            }
+            tray.PlanDispatch(routes, saved);
+            return (tray, routes);
+        }
+
+        int Finish(ColorTray tray, MosaicRoutes routes)
+        {
+            foreach (var q in queued)
+            {
+                if (tray.Slots[q.Seat]?.Reserved > 0) tray.Depart(q.Seat, reserved: true);
+                routes.Collect(q.Trip);
+            }
+            int turn = 0, delivered = queued.Count;
+            while (tray.TryDispatch(routes, ref turn, out int seat, out var trip))
+            {
+                tray.Depart(seat);
+                routes.Collect(trip);
+                delivered++;
+            }
+            Check(!tray.Working(routes), "A pending assignment became unreachable.");
+            return delivered;
+        }
+
+        var (restored, nav) = Resume(plan);
+        Check(Finish(restored, nav) == expected.Delivered, "Resuming lost or duplicated a planned bead.");
+        for (int r = 0; r < level.Rows.Length; r++)
+            for (int c = 0; c < level.Rows[0].Length; c++)
+                Check(nav.Occupied(r, c) == expected.Routes.Occupied(r, c), "Resuming changed a destination.");
+        for (int seat = 0; seat < level.Seats; seat++)
+            Check(restored.ForecastSlot(seat)?.Left == expected.Tray.Slots[seat]?.Left,
+                "Logical stock differs from settled play.");
+
+        // A pre-plan save still owns its exact queued and walking targets.
+        var (legacy, oldRoutes) = Resume(null, departed: true);
+        int delivered = Finish(legacy, oldRoutes);
+        int remaining = 0;
+        foreach (var card in legacy.Capture()) remaining += card.size;
+        Check(remaining + delivered == level.ActiveCount, "Adopting a legacy checkpoint changed stock.");
+        foreach (var missing in new[] {
+            new ColorTray.SavedPlan(),
+            new ColorTray.SavedPlan { seatOrder=Array.Empty<int>(), targets=Array.Empty<ColorTray.PlannedTarget>() }
+        })
+        {
+            var (oldTray, omitted) = Resume(missing, departed: true);
+            Check(Finish(oldTray, omitted) == delivered,
+                "An omitted JsonUtility plan must behave like a legacy checkpoint.");
+        }
+
+        // An ad can open the right seat before the left while the previous box is still queued.
+        var (bonus, _) = Resume(plan);
+        Check(bonus.UnlockBonusSeat(6), "Could not open the right seat.");
+        bonus.TapSlot(6);
+        var (upgraded, active) = Resume(bonus.CapturePlan(), source: bonus);
+        Check(upgraded.Preferred == 6 && !upgraded.IsSeatOpen(5) &&
+            upgraded.TryPlace(BerryDeck.Win40[4], 0, active, out int right, out _) && right == 6,
+            "Reload did not preserve the preferred right seat.");
+        Check(upgraded.UnlockBonusSeat(5), "Could not open the left seat during dispatch.");
+        upgraded.TapSlot(5);
+        Check(upgraded.TryPlace(BerryDeck.Win40[5], 0, active, out int left, out _) && left == 5,
+            "Preferred left seat was ignored.");
+        var reference = new SettledRun(level, expected);
+        Check(reference.TrySend(BerryDeck.Win40[4]) && reference.TrySend(BerryDeck.Win40[5]),
+            "Missing settled reference after the fork.");
+        var forecast = upgraded.ForecastBoard();
+        for (int r = 0; r < level.Rows.Length; r++)
+            for (int c = 0; c < level.Rows[0].Length; c++)
+                Check((forecast[r, c] >= 0) == reference.Routes.Occupied(r, c),
+                    "Preferred or newly unlocked seats changed the forecast.");
+
+        var invalid = original.CapturePlan();
+        invalid.targets[0].target = -1;
+        bool rejected = false;
+        try { Resume(invalid); }
+        catch (ArgumentException) { rejected = true; }
+        Check(rejected, "Invalid planned destinations must be rejected.");
+
+        int trapLane = -1;
+        for (int lane = 0; lane < level.Columns; lane++)
+        {
+            var branch = new SettledRun(level, expected);
+            if (branch.TrySend(lane) && branch.Occupied == 5) { trapLane = lane; break; }
+        }
+        Check(trapLane >= 0 && trapLane != BerryDeck.Win40[4], "Missing a real fifth-slot trap.");
+        Check(original.TryPlace(trapLane, 0, live, out int last, out var extra), "Trap must stay playable.");
+        if (extra.Path != null) queued.Enqueue((last, extra));
+        Finish(original, live);
+        Check(!original.HasPlacement(live) && !original.Working(live) && original.BonusSeatMask == 0,
+            "Scheduling must preserve losing choices and keep both bonus seats locked.");
+
+        Console.WriteLine("Solar Eclipse: preserved timed targets, legacy stock, preferred seats and a losing fifth choice.");
+    }
+
     private static void VerifyBonusSeats()
     {
         const int left = ColorTray.SlotCount, right = left + 1;
@@ -1008,6 +1130,7 @@ internal static class Verify
         DeparturesFreeSlots();
         FullSlots();
         LastTargetAndUnlock();
+        VerifyDispatchPlan();
         EnergyEconomy();
         VerifyStarLedger();
         Solve(LevelCatalog.All[0], LevelCatalog.All[0].Seats);

@@ -34,16 +34,43 @@ internal static class Pace
         return (outbound, inbound);
     }
 
-    static void Run(LevelInfo level, int[] orders, double gap, int cap, double speed, int multiplier)
+    // Restore stock before reserving the exact airborne targets, as the game does on reload.
+    static void Reload(LevelInfo level, ref ColorTray tray, ref MosaicRoutes nav, Queue<Trip> queued, List<Trip> live)
     {
         int height = level.Rows.Length, width = level.Rows[0].Length;
-        var tray = new ColorTray(level);
+        var cells = new int[height, width];
+        for (int r = 0; r < height; r++)
+            for (int c = 0; c < width; c++)
+                cells[r, c] = nav.Occupied(r, c) ? BerryPicture.Symbols.IndexOf(level.Rows[r][c]) : -1;
+        var saved = tray.CapturePlan();
+        var restored = new ColorTray(level, ColorTray.BonusSeatCount);
+        restored.RestoreBonusSeats(tray.BonusSeatMask);
+        restored.Restore(level, tray.Capture(), tray.Preferred);
+        nav = new MosaicRoutes(width, height, BerryPicture.Symbols.Length);
+        nav.Reset(cells);
+        foreach (var trip in queued)
+        {
+            restored.Slots[trip.seat].Reserved++;
+            nav.RestoreReservation(trip.d);
+        }
+        foreach (var trip in live)
+            if (!trip.carrying) nav.RestoreReservation(trip.d);
+        restored.PlanDispatch(nav, saved);
+        tray = restored;
+    }
+
+    static void Run(LevelInfo level, int[] orders, double gap, int cap, double speed, int multiplier,
+        int[] laneTrace = null, bool waitForIdle = false, bool report = true, bool reload = false)
+    {
+        int height = level.Rows.Length, width = level.Rows[0].Length;
+        var tray = new ColorTray(level, laneTrace == null ? 0 : ColorTray.BonusSeatCount);
         var nav = new MosaicRoutes(width, height, BerryPicture.Symbols.Length);
         var cells = new int[height, width];
         for (int r = 0; r < height; r++)
             for (int c = 0; c < width; c++)
                 cells[r, c] = BerryPicture.Symbols.IndexOf(level.Rows[r][c]);
         nav.Reset(cells);
+        if (laneTrace != null) tray.PlanDispatch(nav);
         var queued = new Queue<Trip>();
         var live = new List<Trip>();
         int move = 0, turn = 0, done = 0, full = 0;
@@ -51,15 +78,22 @@ internal static class Pace
         for (int frame = 0; frame < 300000; frame++)
         {
             double t = frame * multiplier / 60.0;
-            if (frame % 12 == 0 && move < orders.Length && tray.FreeSlot >= 0)
+            bool idle = live.Count == 0 && queued.Count == 0 && !tray.Working(nav);
+            if (idle && tray.FreeSlot < 0 && done < level.ActiveCount)
+                throw new Exception($"Stalled at {done}/{level.ActiveCount} pixels after {move}/{orders.Length} cards");
+            if (frame % 12 == 0 && move < orders.Length && tray.FreeSlot >= 0 && (!waitForIdle || idle))
             {
                 int lane = 0;
                 while (lane < level.Columns && tray.Peek(lane, 0)?.Order != orders[move]) lane++;
+                if (laneTrace != null && lane != laneTrace[move])
+                    throw new Exception($"Wrong lane {lane} at move {move + 1}, expected {laneTrace[move]}");
                 if (!tray.TryPlace(lane, 0, nav, out int seat, out var first))
                     throw new Exception($"Cannot play card {orders[move]} at move {move + 1}");
                 // A waiting card occupies a slot but has no queued departure yet.
                 if (first.Path != null) queued.Enqueue(new Trip { seat = seat, d = first });
                 move++;
+                if (reload && move == orders.Length / 2)
+                    Reload(level, ref tray, ref nav, queued, live);
             }
             for (int i = live.Count - 1; i >= 0; i--)
             {
@@ -69,9 +103,11 @@ internal static class Pace
             }
             if (done == level.ActiveCount)
             {
-                if (move != orders.Length || tray.Capture().Length != 0 || live.Count != 0 || queued.Count != 0)
+                if (move != orders.Length || tray.Capture().Length != 0 || live.Count != 0 || queued.Count != 0 ||
+                    tray.BonusSeatMask != 0)
                     throw new Exception("Completed before all cards and trips were consumed");
-                Console.WriteLine($"{multiplier}x gap {gap:F3}, cap {cap}, speed {speed:F4}: {done} pixels in {frame / 60.0:F1}s, at cap {100.0 * full / frame:F1}%, mean / max round trip {travel / done:F2} / {max:F2} game seconds.");
+                if (report)
+                    Console.WriteLine($"{multiplier}x gap {gap:F3}, cap {cap}, speed {speed:F4}: {done} pixels in {frame / 60.0:F1}s, at cap {100.0 * full / frame:F1}%, mean / max round trip {travel / done:F2} / {max:F2} game seconds.");
                 return;
             }
             if (live.Count >= cap) { full++; continue; }
@@ -79,14 +115,9 @@ internal static class Pace
             Trip worker = null;
             bool reserved = queued.Count > 0;
             if (reserved) worker = queued.Dequeue();
-            else for (int i = 0; i < level.Seats; i++)
+            else if (tray.TryDispatch(nav, ref turn, out int seatIndex, out var d))
             {
-                int j = (turn + i) % level.Seats;
-                var s = tray.Slots[j];
-                if (s == null || s.Left <= s.Reserved || !nav.TryReserve(s.Pigment, out var d)) continue;
-                worker = new Trip { seat = j, d = d };
-                turn = (j + 1) % level.Seats;
-                break;
+                worker = new Trip { seat = seatIndex, d = d };
             }
             if (worker == null) continue;
             tray.Depart(worker.seat, reserved);
@@ -100,6 +131,53 @@ internal static class Pace
             next = t + gap;
         }
         throw new Exception($"Stalled at {done}/{level.ActiveCount} pixels after {move}/{orders.Length} cards");
+    }
+
+    // Preserve the exact winning taps even when a new box is placed while earlier ants are walking.
+    static void ReplayCampaign()
+    {
+        int[][] lanes = { BerryDeck.Win11, BerryDeck.Win12, BerryDeck.Win13, BerryDeck.Win14, BerryDeck.Win15,
+            BerryDeck.Win16, BerryDeck.Win17, BerryDeck.Win18, BerryDeck.Win19, BerryDeck.Win20,
+            BerryDeck.Win21, BerryDeck.Win22, BerryDeck.Win23, BerryDeck.Win24, BerryDeck.Win25,
+            BerryDeck.Win26, BerryDeck.Win27, BerryDeck.Win28, BerryDeck.Win29, BerryDeck.Win30,
+            BerryDeck.Win31, BerryDeck.Win32, BerryDeck.Win33, BerryDeck.Win34, BerryDeck.Win35,
+            BerryDeck.Win36, BerryDeck.Win37, BerryDeck.Win38, BerryDeck.Win39, BerryDeck.Win40 };
+        int passed = 0, resumes = 0;
+        for (int i = 0; i < LevelCatalog.All.Length; i++)
+        {
+            var level = LevelCatalog.All[i];
+            int[] trace = i < 10 ? null : lanes[i - 10];
+            int[] orders;
+            if (trace != null)
+            {
+                orders = new int[trace.Length];
+                for (int j = 0; j < orders.Length; j++) orders[j] = j;
+            }
+            else if (!PuzzleSolver.TrySolve(level, out orders, out _))
+                throw new Exception($"Missing complete solution for {level.Name}");
+
+            int total = level.ActiveCount;
+            int cap = total >= 1000 ? 24 : total >= 400 ? 20 : 16;
+            double gap = total >= 1000 ? .12 : total >= 400 ? .17 : .23;
+            double speed = (total >= 1000 ? 2.10 : total >= 400 ? 1.90 : 1.72) * 1.12 * 1.05;
+            foreach (int x in new[] { 1, 2 })
+                foreach (bool wait in new[] { false, true })
+                {
+                    try { Run(level, orders, gap, cap, speed, x, trace, wait, report: false); }
+                    catch (Exception ex)
+                    {
+                        throw new Exception($"L{i + 1} {level.Name} {x}x wait={wait}: {ex.Message}", ex);
+                    }
+                    passed++;
+                }
+            if (trace != null)
+            {
+                Run(level, orders, gap, cap, speed, 2, trace, report: false, reload: true);
+                resumes++;
+            }
+        }
+        Console.WriteLine($"Campaign: {passed} timed routes cleared with five slots (rapid/idle at 1x/2x).");
+        Console.WriteLine($"Campaign: {resumes} additional timed routes cleared after a mid-level reload.");
     }
 
     public static void Main()
@@ -116,5 +194,6 @@ internal static class Pace
             Run(level, orders, .12, 24, 2.10, x);
             Run(level, orders, .12, 24, 2.10 * 1.12 * 1.05, x);
         }
+        ReplayCampaign();
     }
 }

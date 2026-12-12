@@ -11,6 +11,7 @@ namespace MosaicBurrow
         private readonly bool frontOnly;
         private readonly int baseSeatCount;
         private readonly List<Card>[] lanes=new List<Card>[Columns];
+        private DispatchPlan plan;
         internal int Preferred { get; private set; }=-1;
         internal int BonusSeatMask { get; private set; }
         internal int FreeSlot
@@ -40,6 +41,8 @@ namespace MosaicBurrow
             internal readonly int Pigment,Lane,Order;
             // Left includes reservations for ants that have not actually launched.
             internal int Left,Reserved;
+            // -1 for rounds without a forecast. Planned targets have not reserved a live path yet.
+            internal int Planned=-1;
             internal Slot(Card c,int lane) => (Pigment,Left,Lane,Order)=(c.Pigment,c.Size,lane,c.Order);
         }
         internal ColorTray() : this(LevelCatalog.All[^1]) {}
@@ -98,6 +101,7 @@ namespace MosaicBurrow
             if(preferred < -1 || (preferred>=0 && !IsSeatOpen(preferred)))throw new ArgumentException("Seat");
             foreach(var lane in lanes)lane.Clear();
             Array.Clear(Slots,0,Slots.Length);
+            plan=null;
             var budget=new Dictionary<int,int>();
             var colors=new Dictionary<int,int>();
             foreach(var box in level.Deal){budget.Add(box.Order,box.Size);colors.Add(box.Order,BerryPicture.Symbols.IndexOf(box.Symbol));}
@@ -131,7 +135,7 @@ namespace MosaicBurrow
         internal int OpenCount(int column,int depth,MosaicRoutes routes)
         {
             var card=Peek(column,depth);
-            return card==null ? 0 : Math.Min(card.Size,routes.Available(card.Pigment));
+            return card==null ? 0 : Math.Min(card.Size,(plan?.Forecast ?? routes).Available(card.Pigment));
         }
         private bool SelectableDepth(int depth) => depth>=0 && depth<VisibleRows && (!frontOnly || depth==0);
         internal bool CanPlace(int column,int depth,MosaicRoutes routes) =>
@@ -147,7 +151,7 @@ namespace MosaicBurrow
 
         // A reserved first trip stays active while it waits for dispatch.
         internal static bool IsWorking(Slot slot,MosaicRoutes routes) =>
-            slot!=null && (slot.Reserved>0 || routes.Available(slot.Pigment)>0);
+            slot!=null && (slot.Reserved>0 || (slot.Planned>=0 ? slot.Planned>0 : routes.Available(slot.Pigment)>0));
 
         internal bool Working(MosaicRoutes routes)
         {
@@ -167,12 +171,181 @@ namespace MosaicBurrow
             var card=Peek(column,depth);
             int free=FreeSlot;
             if(card==null || !SelectableDepth(depth) || free<0)return false;
-            bool hasTarget=routes.TryReserve(card.Pigment,out first);
             seat=Preferred>=0 && Slots[Preferred]==null ? Preferred : free;
-            Preferred=-1; Slots[seat]=new Slot(card,column){Reserved=hasTarget?1:0};
+            Preferred=-1; Slots[seat]=new Slot(card,column);
+            bool hasTarget=plan==null ? routes.TryReserve(card.Pigment,out first) : plan.Place(seat,routes,out first);
+            if(hasTarget)Slots[seat].Reserved++;
             lanes[column].RemoveAt(depth);
             return true;
         }
+
+        internal bool TryDispatch(MosaicRoutes routes,ref int turn,out int seat,out MosaicRoutes.Delivery delivery)
+        {
+            if(plan!=null)return plan.TryDispatch(routes,out seat,out delivery);
+            for(int i=0;i<Slots.Length;i++)
+            {
+                seat=(turn+i)%Slots.Length;
+                var slot=Slots[seat];
+                if(slot==null || slot.Left<=slot.Reserved || !routes.TryReserve(slot.Pigment,out delivery))continue;
+                turn=(seat+1)%Slots.Length;
+                return true;
+            }
+            seat=-1;delivery=default;
+            return false;
+        }
+
+        internal void PlanDispatch(MosaicRoutes routes,SavedPlan saved=null) => plan=new DispatchPlan(this,routes,saved);
+        internal SavedPlan CapturePlan() => plan?.Capture();
+        internal int[,] ForecastBoard() => plan?.Forecast.UnclaimedBoard();
+        internal Slot ForecastSlot(int logicalSeat) => plan.GetSlot(logicalSeat);
+
+        [Serializable] internal struct PlannedTarget
+        {
+            public int seat,target;
+        }
+        [Serializable] internal sealed class SavedPlan
+        {
+            public int[] seatOrder;
+            public PlannedTarget[] targets;
+
+            // JsonUtility can materialize an omitted inline object as two empty
+            // arrays. Even a new game with no jobs has one order entry per seat.
+            internal bool Empty => (seatOrder==null || seatOrder.Length==0) &&
+                                   (targets==null || targets.Length==0);
+        }
+
+        // Forecast the settled result of each tap in solver order. Ants can still travel in
+        // parallel, but a faster arrival cannot change which bead another box will take.
+        private sealed class DispatchPlan
+        {
+            internal readonly MosaicRoutes Forecast;
+            private readonly Slot[] slots;
+            private readonly List<PlannedTarget> targets=new();
+            // A logically finished box keeps its physical seat until its last departure.
+            // Reuse the first free logical seat regardless of which physical seat frees first.
+            private readonly int[] seatOrder;
+
+            internal DispatchPlan(ColorTray tray,MosaicRoutes live,SavedPlan saved)
+            {
+                slots=tray.Slots;
+                seatOrder=new int[slots.Length];
+                Array.Fill(seatOrder,-1);
+                var board=live.UnclaimedBoard();
+                Forecast=new MosaicRoutes(board.GetLength(1),board.GetLength(0),BerryPicture.Symbols.Length);
+                Forecast.Reset(board);
+                int open=0;
+                for(int i=0;i<slots.Length;i++)
+                {
+                    if(tray.IsSeatOpen(i))open++;
+                    if(slots[i]!=null)slots[i].Planned=0;
+                }
+                if(saved!=null && !saved.Empty)
+                {
+                    Restore(saved,open);
+                    return;
+                }
+                // Older saves already own all queued and walking trips. Forecast only unsent stock.
+                int logical=0;
+                for(int i=0;i<slots.Length;i++)
+                    if(slots[i]!=null && slots[i].Left>slots[i].Reserved)seatOrder[logical++]=i;
+                Settle();
+            }
+
+            internal Slot GetSlot(int index) => seatOrder[index]<0 ? null : slots[seatOrder[index]];
+            internal SavedPlan Capture() => new SavedPlan{seatOrder=(int[])seatOrder.Clone(),targets=targets.ToArray()};
+
+            private void Restore(SavedPlan saved,int open)
+            {
+                if(saved.seatOrder==null || saved.seatOrder.Length!=slots.Length || saved.targets==null)
+                    throw new ArgumentException("Dispatch plan");
+                foreach(var job in saved.targets)
+                {
+                    if((uint)job.seat>=(uint)slots.Length || slots[job.seat]==null)
+                        throw new ArgumentException("Planned seat");
+                    var slot=slots[job.seat];
+                    if(slot.Planned+slot.Reserved>=slot.Left || !Forecast.TryReserveTarget(slot.Pigment,job.target,out var trip))
+                        throw new ArgumentException("Planned target");
+                    Forecast.Collect(trip);
+                    slot.Planned++;
+                    targets.Add(job);
+                }
+                var assigned=new bool[slots.Length];
+                for(int i=0;i<seatOrder.Length;i++)
+                {
+                    int seat=saved.seatOrder[i];
+                    if(seat==-1)continue;
+                    if(i>=open || (uint)seat>=(uint)slots.Length || slots[seat]==null || assigned[seat])
+                        throw new ArgumentException("Planned order");
+                    assigned[seat]=true;
+                    seatOrder[i]=seat;
+                }
+                for(int i=0;i<slots.Length;i++)
+                {
+                    var slot=slots[i];
+                    if(slot==null)continue;
+                    if(assigned[i]!=(slot.Left>slot.Reserved+slot.Planned) ||
+                        (assigned[i] && Forecast.Available(slot.Pigment)>0))
+                        throw new ArgumentException("Unfinished dispatch plan");
+                }
+            }
+
+            internal bool Place(int seat,MosaicRoutes live,out MosaicRoutes.Delivery first)
+            {
+                first=default;
+                int logical=Array.IndexOf(seatOrder,-1);
+                seatOrder[logical]=seat;
+                slots[seat].Planned=0;
+                // Match TryPlace followed by the solver's full passes over all occupied seats.
+                int start=targets.Count;
+                bool hasFirst=Allocate(logical);
+                Settle();
+                return hasFirst && Reserve(start,live,out first);
+            }
+
+            private void Settle()
+            {
+                bool advanced;
+                do
+                {
+                    advanced=false;
+                    for(int i=0;i<seatOrder.Length;i++)if(Allocate(i))advanced=true;
+                }while(advanced);
+            }
+
+            private bool Allocate(int index)
+            {
+                var slot=GetSlot(index);
+                if(slot==null || !Forecast.TakeNext(slot.Pigment,out int target))return false;
+                targets.Add(new PlannedTarget{seat=seatOrder[index],target=target});
+                slot.Planned++;
+                if(slot.Planned+slot.Reserved==slot.Left)seatOrder[index]=-1;
+                return true;
+            }
+
+            private bool Reserve(int index,MosaicRoutes live,out MosaicRoutes.Delivery trip)
+            {
+                var job=targets[index];
+                var slot=slots[job.seat];
+                if(!live.TryReserveTarget(slot.Pigment,job.target,out trip))return false;
+                targets.RemoveAt(index);
+                slot.Planned--;
+                return true;
+            }
+
+            internal bool TryDispatch(MosaicRoutes live,out int seat,out MosaicRoutes.Delivery trip)
+            {
+                // A nearer planned bead may be hidden behind a worker's target. Other open
+                // destinations can launch now, but only by their originally assigned boxes.
+                for(int i=0;i<targets.Count;i++)
+                {
+                    seat=targets[i].seat;
+                    if(Reserve(i,live,out trip))return true;
+                }
+                seat=-1;trip=default;
+                return false;
+            }
+        }
+
         internal void TapSlot(int seat)
         {
             if(!IsSeatOpen(seat) || Slots[seat]!=null)return;

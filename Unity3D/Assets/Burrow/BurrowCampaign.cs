@@ -17,6 +17,7 @@ namespace MosaicBurrow
             public long collection, failedMask, stars, energyAnchorUtc;
             public int[] delivered;
             public ColorTray.SavedCard[] cards;
+            public ColorTray.SavedPlan dispatchPlan;
             public SavedTrip[] trips;
             public EnergySave energyState;
         }
@@ -130,6 +131,7 @@ namespace MosaicBurrow
                 turn=turn,stars=starLedger.Low,starsHigh=starLedger.High,failedMask=failedMask,fast=Fast,tutorialDone=tutorialDone,
                 hintUsed=hintUsed,hintsLeft=HintsLeft,speedBoostsLeft=SpeedBoostsLeft,countAtDeparture=true,
                 bonusSeatMask=Tray.BonusSeatMask,
+                dispatchPlan=Tray.CapturePlan(),
                 nextLaunch=Mathf.Max(0,nextDispatch-waveTime),energyAnchorUtc=wallet.AnchorUtc,
                 delivered=arrivals,cards=Tray.Capture(),trips=trips.ToArray(),energyState=CaptureEnergy()
             };
@@ -286,6 +288,8 @@ namespace MosaicBurrow
                 if(t.carrying)AttachCargo(w);
                 MoveAnt(w,1,restoring:true);
             }
+            // Rebuild the forecast only after restoring the precise queued and airborne targets.
+            if(SupportsBonusSeats)Tray.PlanDispatch(navigation,state.dispatchPlan);
             foreach(var batch in batches)batch?.Flush();
             if(tutorialDone)HintLane=-1;else ApplyOpeningHint();
             HintsLeft=UnlimitedHints ? FreeHintsPerLevel : Mathf.Clamp(state.hintsLeft,0,FreeHintsPerLevel);
