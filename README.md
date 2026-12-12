@@ -1,8 +1,15 @@
-# PixelHunt 2.13.5
+# PixelHunt 2.13.6
 
 Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yo‘l ochib, qirqta mozaika otkritkasini yig‘ing.
 
 [Lokal o‘yin](http://127.0.0.1:8523/) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
+
+## 2.13.6
+
+- Birinchi qutini yuborishdan oldin albomdan joriy rasmni yana ochsangiz, 2× tezlik, Yordam qoldig‘i, ochilgan bonus slotlar va avvalgi mag‘lubiyat belgisi saqlanadi. Raundni yangilash uchun **Qayta boshlash** tugmasidan foydalaning.
+- O‘yin yechimga olib boradigan yurishni topolmasa, **Yordam** sarflanmaydi va sabab ekranda ko‘rsatiladi.
+- Albom endi kichik rasmlarni alohida tayyorlaydi. Katta ko‘rinish va g‘alaba oynasi uchun bir vaqtda bitta to‘liq o‘lchamdagi rasm saqlanadi.
+- 10-darajaning tezlik sinovi qutilarning amaldagi tartibi va chumolilarning borish hamda qaytish yo‘llarini hisobga oladi. Brauzer sinovlari Playwright 1.62.1 bilan ishlashga moslandi.
 
 ## 2.13.5
 
@@ -78,7 +85,7 @@ Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi pi
 - Berry Kitty yoki Tropical Parrot eski saqlovdan davom ettirilganda, qutilar saqlangan tartibda ochiladi. Daraja yangidan boshlanganda 2.3.0 tartibi ishlatiladi.
 - Lokal serverda oddiy o‘yin brauzer xotirasidan foydalanadi. CrazyGames’da mehmon va hisobga kirgan o‘yinchining ma’lumotlari faqat [SDK Data Module](https://docs.crazygames.com/sdk/data/) orqali olinadi. Portalda **Progress Save** yoqilishi kerak. O‘qish amalga oshmasa, sahifani qayta oching.
 
-Lokal WebGL’da mukofotlar rasmiy CrazyGames SDK’sining sinov reklamalari bilan tekshirildi. Production oqimi SDK maketida sinaldi. Jonli sinov uchun WebGL paketi CrazyGames Developer Portal Preview’ga yuklanishi kerak. [2.13.5 sinov hisoboti](Builds/PixelHunt-QA.md)
+2.13.5 da lokal WebGL mukofotlari rasmiy CrazyGames SDK’sining sinov reklamalari bilan tekshirildi. Production oqimi SDK maketida sinaldi. Jonli sinov uchun WebGL paketi CrazyGames Developer Portal Preview’ga yuklanishi kerak. [2.13.6 sinov hisoboti](Builds/PixelHunt-QA.md)
 
 ## O‘yin
 
@@ -119,14 +126,19 @@ Server ishlamayotgan bo‘lsa, loyiha papkasida quyidagi buyruqni bajaring. Term
 python Tools/preview_pixelhunt.py
 ~~~
 
-Windows regressiyasi uchun Node.js, Playwright, Chrome, 64 bitli Python 3, Pillow, NumPy va mavjud Security jurnalini o‘qish huquqi kerak. Playwright odatiy modul yo‘lida bo‘lmasa, `PLAYWRIGHT_PATH` orqali uning manzilini bering. Server ishlab turganida boshqa terminaldan bajaring.
+## Sinovlar
+
+Unity bilan kelgan C# kompilyatori yordamida `Tools/test_rules.ps1` barcha 40 darajani tekshiradi. `Tools/test_rules.ps1 -Pace` 10-darajada 1× va 2× tezliklarni 60 Hz simulyatsiyada solishtiradi.
+
+Windows regressiyasi uchun Node.js 20 yoki yangirog‘i, Chrome, 64 bitli Python 3, Pillow, NumPy va Security jurnalini o‘qish huquqi kerak. Birinchi buyruq Playwright 1.62.1 ni faqat sinovlar papkasiga o‘rnatadi. `PLAYWRIGHT_PATH` berilgan bo‘lsa, o‘sha nusxa ustuvor. Server ishlab turganida boshqa terminaldan bajaring.
 
 ~~~powershell
+npm ci --prefix Tests/Web --ignore-scripts
 node Tests/Web/check-browser-config.cjs
 node Tests/Web/check-regressions.cjs
 ~~~
 
-Ikkinchi buyruq Windows’da qoidalar, paket, lokal HTTP va brauzer sinovlarini bajaradi. Dalillar yangi vaqtinchalik papkaga yoziladi. Boshqa joy kerak bo‘lsa, `PIXELHUNT_TEST_OUTPUT` uchun yangi papka tanlang. [Windows kuzatuvi](Tests/Web/Windows-Playwright.md) jurnalni o‘qiy olmasa yoki yangi 4625 yoki 4740 chiqsa, sinovni to‘xtatadi.
+Oxirgi buyruq Windows’da qoidalar, paket, lokal HTTP va brauzer sinovlarini bajaradi. Dalillar yangi vaqtinchalik papkaga yoziladi. Boshqa joy kerak bo‘lsa, `PIXELHUNT_TEST_OUTPUT` uchun yangi papka tanlang. [Windows kuzatuvi](Tests/Web/Windows-Playwright.md) jurnalni o‘qiy olmasa yoki yangi 4625 yoki 4740 chiqsa, sinovni to‘xtatadi.
 
 ## Loyiha xaritasi
 

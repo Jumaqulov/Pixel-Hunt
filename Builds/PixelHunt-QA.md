@@ -1,11 +1,26 @@
-# PixelHunt 2.13.5 QA & Build Manifest
+# PixelHunt 2.13.6 QA & Build Manifest
 
-- `productVersion: "2.13.5"`
-- `AndroidBundleVersionCode: 37`
+- `productVersion: "2.13.6"`
+- `AndroidBundleVersionCode: 38`
 - **Build Target** — WebGL (`MosaicBurrow.Editor.BurrowBuild.Web`)
-- **Archive** — `Builds/PixelHunt-Web.zip` (`8162694` bayt)
-- **Archive SHA-256** — `fa637ad3bb6133e15b0fb6003653c6793c7ee70ec9d08159b23ec9262a214904`
+- **Archive** — `Builds/PixelHunt-Web.zip` (`8164754` bayt)
+- **Archive SHA-256** — `d394cac6953e3bf528a35e1a40f76c00abf8762a739ccb3d15b4cf43972a49a1`
 - **Source Inventory** — `211` ta Unity manba fayli va `7` ta WebGL fayli
+
+## 2.13.6 o‘zgarishlari
+
+- Joriy, hali yig‘ilmagan otkritkani albomdan ochish avvalgi urinishni davom ettiradi. 2×, Yordam qoldig‘i, bonus slotlar va mag‘lubiyat belgisi saqlanadi. Yig‘ilgan rasmni qayta o‘ynash va raundni ataylab qayta boshlash alohida ishlaydi.
+- Yordam yechim topolmaganda qutini taxminan tanlamaydi. Xabar uch tilda chiqadi, zaxira va yulduzlar uchun `hintUsed` belgisi o‘zgarmaydi. C# testi 10-darajada 32-qutidan keyin qolgan besh tanlovning hammasi mag‘lubiyatga olib kelishini, undan oldin esa xavfsiz tavsiya borligini tekshiradi.
+- Albomdagi kichik rasmlarda har katak 3 × 3 piksel, katta rasmda 18 × 18 piksel. Piksel ma’lumotlari teksturaga to‘g‘ridan-to‘g‘ri yoziladi. Barcha 40 kichik rasm va eng katta otkritka uchun mip darajalari bilan hisoblangan hajm 8,50 MiB. Avval 40 ta katta rasm 93,93 MiB egallardi.
+- `Tools/test_rules.ps1` barcha 40 darajada o‘tdi. `Tools/test_rules.ps1 -Pace` 10-darajaning 39 ta qutisini yechim tartibida yubordi. 1× va 2× rejimlaridagi 10 ta sinovda 1 024 tadan piksel yig‘ildi. 60 Hz simulyatsiyada ekranga bog‘liq chiqish nuqtasi o‘rniga qutining standart koordinatalari ishlatildi.
+- `Tests/Web/package-lock.json` Playwright 1.62.1 ni belgilaydi. Chrome va Edge parametrlarini tekshirish 1.58.2 va 1.62.1 da o‘tdi. Jarayonlararo qulf, jurnal xatosi va kuzatuvchi uzilishi ham alohida sinovdan o‘tdi.
+
+### 2.13.6 sinov natijalari
+
+- Unity Play Mode’da 2-, 11- va 40-darajalarda albomdan joriy rasmga qaytilganda saqlov o‘zgarmadi. 10-darajada xavfsiz yurish bir martagina Yordam sarfladi. 32-qutidan keyin ikki marta bosilganda zaxira 3 ta bo‘lib qoldi, `hintUsed` belgisi yoqilmadi va uchala tilda ogohlantirish qaytdi. Yutuqli yo‘lda 1 024 piksel yig‘ildi.
+- Unity Editor’da 2.13.5 va 2.13.6 tekstura keshlarini bir xil qurilmada taqqosladik. Alohida loyiha nusxasida ekran chizmasdan rasm yaratish va kesh funksiyalari chaqirildi. `Profiler.GetRuntimeMemorySizeLong` bo‘yicha 40 ta eski tekstura 219,21 MiB, 40 ta kichik tekstura va 40-darajaning katta rasmi 17,12 MiB egalladi. To‘rt sahifa ikkinchi marta ochilganda yangi kichik tekstura qo‘shilmadi. Katta rasm almashtirilganda 41 ta, kesh bo‘shatilganda 0 ta tekstura qoldi. Bu o‘lchov faqat Unity Editor’dagi albom teksturalariga tegishli.
+- Chrome 158 da 59 ssenariydan 46 tasi o‘tdi. `album-resume` 2×, Yordam, mag‘lubiyat belgisi va bonus slotning saqlanishi, qayta yuklash va ataylab qayta boshlashni tekshirdi. Saqlov migratsiyasi, reklama maketlari, 40 otkritka va 120 yulduz, uch ekran o‘lchami, tillar, 390 va 907 piksel kenglikdagi otkritka kadrlari ham tekshirildi.
+- `campaign` ikkinchi darajaga yetganda Windows Security jurnalida 4625 hodisasi qayd etildi. Kuzatuvchi jarayonlarni yopdi. Bitta ssenariy uzildi, qolgan 12 tasi, jumladan `tropical-trap`, brauzerda boshlanmadi. To‘liq regressiya yakunlanmadi. Android va jonli CrazyGames portali bu versiyada sinovdan o‘tkazilmadi.
 
 ## 2.13.5 o‘zgarishlari
 
@@ -123,7 +138,7 @@ Chrome `158.0.8127.108` da 2.13.0 WebGL yig‘ilmasi orqali o‘nta yangi daraja
 ## Eksport tekshiruvi
 
 - Unity `6000.3.10f1` orqali `MosaicBurrow.Editor.BurrowBuild.Web` muvaffaqiyatli yakunlandi.
-- `Tools/package_pixelhunt.py --check --url http://127.0.0.1:8523/` ZIP, manifest va lokal server fayllarining mosligini tasdiqladi.
+- `Tools/package_pixelhunt.py --check --url http://127.0.0.1:28576/` 2.13.6 ZIP, manifest va lokal server fayllarining mosligini tasdiqladi.
 - `Tests/Web/check-browser-config.cjs` Chrome va Edge test sozlamalarini tekshirdi.
 - `Tests/Web/check-regressions.cjs` orqali 2.13.5 uchun tanlangan 14 ta Chrome ssenariysi o‘tdi. Reklama javobi kechikkanda o‘yin davom etdi va reklama paytida taymer bergan energiyaga +2 mukofot qo‘shildi.
 - `Tests/Web/check-regressions.cjs` orqali 2.13.1 uchun tanlangan 7/7 Chrome ssenariysi o‘tdi. Tezlik zaryadi, avtomatik tezlashish, yo‘ldagi saqlov, bonus slotlar va 40-darajalik albom tekshirildi.
@@ -131,14 +146,14 @@ Chrome `158.0.8127.108` da 2.13.0 WebGL yig‘ilmasi orqali o‘nta yangi daraja
 - `Tests/Web/check-regressions.cjs` orqali 2.12.0 uchun tanlangan Chrome ssenariylarining 12/12 tasi o‘tdi.
 - 2.11.1 uchun tanlangan Chrome ssenariylarining 9/9 tasi, jumladan bonus slotlar va albomning avvalgi ikki sahifasi o‘tgan.
 
-## WebGL File Hashes (`Builds/PixelHunt-manifest.json`, 2.13.5)
+## WebGL File Hashes (`Builds/PixelHunt-manifest.json`, 2.13.6)
 
 | File | SHA-256 |
 |---|---|
-| `Build/PixelHunt-Web.data.gz` | `6233061e23f3b30532dd761d82ec796b31169fa293bb2fbfc4fa65a32563f3b4` |
-| `Build/PixelHunt-Web.framework.js.gz` | `5155842c8d9ff96583bf60f21fce6241965b87600f2c437bfe73fc7a75148c54` |
-| `Build/PixelHunt-Web.loader.js` | `ddc8ee660cdb57a86d75730790148ff2aa4012ad584b5f382664b481f033116f` |
-| `Build/PixelHunt-Web.wasm.gz` | `0f6cb4dc7a28570e698734a73a1db57c7d36a326da7550c9b06bd40e38eaa2b7` |
-| `index.html` | `5ce5b1735a600e51fb12e36e09296ccb3f61969eb9f96ec0ebc1a83e3e120288` |
+| `Build/PixelHunt-Web.data.gz` | `e7ee9b44f30d9bf614491d50852dd8d191e00f95093d23117819fc7ebbd5ce97` |
+| `Build/PixelHunt-Web.framework.js.gz` | `786af4a3e7b3ca58e423619c1f1f19b13767044f14b7dfff9f42b1046ebe9a1a` |
+| `Build/PixelHunt-Web.loader.js` | `e6158f823a9ddc0cc9932fe94eeebe45697da5dd6dde0161c816d5a717643ba6` |
+| `Build/PixelHunt-Web.wasm.gz` | `677b2efd51608e6a736e7f7395afd171da4a56993b3e36a0f30cdbf7bdea7e2a` |
+| `index.html` | `565e9b59398d96e751197ac36999c5bcbcf926ef09c2e433bfd989519ec61034` |
 | `Licenses/LilitaOne-OFL.txt` | `255d5debbb80eb2ea762644311f266a279e8778f00156655a516e2b7781a63e1` |
 | `Licenses/Nunito-OFL.txt` | `580df76c95a1ec5ab878ceb25bb3d85c6a076804e9c970c8c6972aea775fdf65` |
