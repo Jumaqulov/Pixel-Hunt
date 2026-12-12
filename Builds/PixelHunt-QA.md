@@ -1,11 +1,19 @@
-# PixelHunt 2.13.7 QA & Build Manifest
+# PixelHunt 2.13.8 QA & Build Manifest
 
-- `productVersion: "2.13.7"`
-- `AndroidBundleVersionCode: 39`
+- `productVersion: "2.13.8"`
+- `AndroidBundleVersionCode: 40`
 - **Build Target** — WebGL (`MosaicBurrow.Editor.BurrowBuild.Web`)
-- **Archive** — `Builds/PixelHunt-Web.zip` (`8164762` bayt)
-- **Archive SHA-256** — `a5cea5c7f818d76d46979cf79076b2de2d9d048a0e9672a9ac8e81b754f433ed`
-- **Source Inventory** — `211` ta Unity manba fayli va `7` ta WebGL fayli
+- **Archive** — `Builds/PixelHunt-Web.zip` (`8146403` bayt)
+- **Archive SHA-256** — `3d6ea2c3d2b219b898d204448e271e8a689e1e1505418b6e5229579d7ba660ab`
+- **Source Inventory** — `200` ta Unity manba fayli va `7` ta WebGL fayli
+
+## 2.13.8 o‘zgarishlari va sinov natijalari
+
+- 17 ta fayl olib tashlandi. Unity loyihasidan bo‘sh `.gitkeep`, `CherryPicture.cs`, `gold_pill.png`, `pigment-marks.png`, `speed.png`, `speed_1x.png` va ularga tegishli beshta `.meta` fayli chiqarildi. HUD endi ishlatilmaydigan pigment belgilarini yuklamaydi. `Art3D` ichidan avvalgi to‘rtta skript va ikkita rasm olib tashlandi.
+- 94 ta `.meta` faylining har biri o‘z fayli yoki papkasiga mos keldi. Barcha GUID qiymatlari noyob. Unity yig‘ish hisoboti va Play Mode tekshiruvi 41 ta tekstura, 4 ta audio, 3 ta shader va 2 ta shrift borligini tasdiqladi. To‘rtta eski tekstura eksportga kirmadi.
+- Alohida nusxada 40 ta daraja ma’lumotlaridan qayta yaratilgan uchta C# fayli amaldagi manbaga mos keldi. `make_cobalt_ui.py` orqali qayta yaratilgan 37 ta rasm va `make_tray_art.py` dagi `lock.png` asl nusxalari bilan pikselma-piksel bir xil chiqdi.
+- `Tools/test_rules.ps1` 40 ta darajada, `-Pace` esa 10 ta tezlik sinovida o‘tdi. Unity Play Mode’da 1–3 va 10-darajalar yakunlandi. 2-darajada 16 ta chumoli yo‘lda bo‘lgan paytdagi saqlov qayta yuklanganda o‘zgarmadi. JavaScript tekshiruvi Unity yozgan 111 ta holatni brauzersiz tekshirdi.
+- Avvalgi sinovlarda Windows 4625 hodisasi takrorlangani uchun Chrome qayta ishga tushirilmadi. Brauzer sozlamalari va ishga tushirish qulfini tekshiruvchi ikki oflayn test o‘tdi. Android va jonli CrazyGames portalida sinov o‘tkazilmadi.
 
 ## 2.13.7 o‘zgarishlari va sinov natijalari
 
@@ -146,6 +154,7 @@ Chrome `158.0.8127.108` da 2.13.0 WebGL yig‘ilmasi orqali o‘nta yangi daraja
 ## Eksport tekshiruvi
 
 - Unity `6000.3.10f1` orqali `MosaicBurrow.Editor.BurrowBuild.Web` muvaffaqiyatli yakunlandi.
+- `Tools/package_pixelhunt.py --check` va `--check --url http://127.0.0.1:53570/` 2.13.8 manbalari, ZIP, manifest va lokal serverdagi 7 ta WebGL fayli mosligini tasdiqladi. ZIP hajmi 2.13.7 ga nisbatan 18 359 baytga kamaydi.
 - `Tools/package_pixelhunt.py --check --url http://127.0.0.1:28577/` 2.13.7 ZIP, manifest va lokal serverdagi 7 ta WebGL fayli mosligini tasdiqladi.
 - `Tools/package_pixelhunt.py --check --url http://127.0.0.1:28576/` 2.13.6 ZIP, manifest va lokal server fayllarining mosligini tasdiqladi.
 - `Tests/Web/check-browser-config.cjs` Chrome va Edge test sozlamalarini tekshirdi.
@@ -155,14 +164,14 @@ Chrome `158.0.8127.108` da 2.13.0 WebGL yig‘ilmasi orqali o‘nta yangi daraja
 - `Tests/Web/check-regressions.cjs` orqali 2.12.0 uchun tanlangan Chrome ssenariylarining 12/12 tasi o‘tdi.
 - 2.11.1 uchun tanlangan Chrome ssenariylarining 9/9 tasi, jumladan bonus slotlar va albomning avvalgi ikki sahifasi o‘tgan.
 
-## WebGL File Hashes (`Builds/PixelHunt-manifest.json`, 2.13.7)
+## WebGL File Hashes (`Builds/PixelHunt-manifest.json`, 2.13.8)
 
 | File | SHA-256 |
 |---|---|
-| `Build/PixelHunt-Web.data.gz` | `716dd451eb7fb4b97344b019cdf1890a2902baa311b95ce0bb36536d43cda0b4` |
-| `Build/PixelHunt-Web.framework.js.gz` | `690050e1219624268fbfb45773b673ab56c8b48b6dafdc41091a6f10332c0bc2` |
-| `Build/PixelHunt-Web.loader.js` | `e6158f823a9ddc0cc9932fe94eeebe45697da5dd6dde0161c816d5a717643ba6` |
-| `Build/PixelHunt-Web.wasm.gz` | `e2ff0e4787eb5b4507f0de22c3567d6d3972960911392e96307c0e3b4f6a9b73` |
-| `index.html` | `750857ed1939d8595caa45781f01097a9ac20908928fff55a7e584fe5b0b4e36` |
+| `Build/PixelHunt-Web.data.gz` | `fb425fc7dae9ec71a4631b16b432c4e9a373d30e1bd89ea88eaefcb810780a77` |
+| `Build/PixelHunt-Web.framework.js.gz` | `915e94cf6133a18ff3eee33b4053a29102df14647a3667a15fdc1ee31f0c98c2` |
+| `Build/PixelHunt-Web.loader.js` | `866a32389917fc48184d6d347cf3ccc54b5a7bc3046f642ab4cc6bdb550e1019` |
+| `Build/PixelHunt-Web.wasm.gz` | `ab2af290003feeb61778187690f19947f38655383038a71a081470abfe462e64` |
+| `index.html` | `f00cc40e215752e448e0a2b4a10f31a09e0c8ca440b54f8023b170df63a4929e` |
 | `Licenses/LilitaOne-OFL.txt` | `255d5debbb80eb2ea762644311f266a279e8778f00156655a516e2b7781a63e1` |
 | `Licenses/Nunito-OFL.txt` | `580df76c95a1ec5ab878ceb25bb3d85c6a076804e9c970c8c6972aea775fdf65` |

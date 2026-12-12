@@ -1,8 +1,13 @@
-# PixelHunt 2.13.7
+# PixelHunt 2.13.8
 
 Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yo‘l ochib, qirqta mozaika otkritkasini yig‘ing.
 
 [Lokal o‘yin](http://127.0.0.1:8523/) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
+
+## 2.13.8
+
+- Ishlatilmayotgan `CherryPicture` jadvali, to‘rtta eski tekstura va ularni yuklashga oid ortiqcha kod olib tashlandi. Endi grafik skriptlar o‘chirilgan rasmlarni qayta yaratmaydi.
+- Avvalgi daraja va menyu dizayniga tegishli to‘rtta eskirgan skript va ikkita rasm olib tashlandi. 40 ta daraja, o‘yin qoidalari va saqlov formati o‘zgarmadi.
 
 ## 2.13.7
 
@@ -89,7 +94,7 @@ Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi pi
 - Berry Kitty yoki Tropical Parrot eski saqlovdan davom ettirilganda, qutilar saqlangan tartibda ochiladi. Daraja yangidan boshlanganda 2.3.0 tartibi ishlatiladi.
 - Lokal serverda oddiy o‘yin brauzer xotirasidan foydalanadi. CrazyGames’da mehmon va hisobga kirgan o‘yinchining ma’lumotlari faqat [SDK Data Module](https://docs.crazygames.com/sdk/data/) orqali olinadi. Portalda **Progress Save** yoqilishi kerak. O‘qish amalga oshmasa, sahifani qayta oching.
 
-2.13.5 da lokal WebGL mukofotlari rasmiy CrazyGames SDK’sining sinov reklamalari bilan tekshirildi. Production oqimi SDK maketida sinaldi. Jonli sinov uchun WebGL paketi CrazyGames Developer Portal Preview’ga yuklanishi kerak. [2.13.7 sinov hisoboti](Builds/PixelHunt-QA.md)
+2.13.5 da lokal WebGL mukofotlari rasmiy CrazyGames SDK’sining sinov reklamalari bilan tekshirildi. Production oqimi SDK maketida sinaldi. Jonli sinov uchun WebGL paketi CrazyGames Developer Portal Preview’ga yuklanishi kerak. [2.13.8 sinov hisoboti](Builds/PixelHunt-QA.md)
 
 ## O‘yin
 
@@ -151,7 +156,7 @@ Git’da manba, sinovlar, hisobotlar va avval qo‘shilgan media saqlanadi. Yang
 | Joy | Vazifasi |
 |---|---|
 | [Unity3D](Unity3D/) | Unity 6.3 va C#. LanternGlade sahnasi, BurrowGame, HUD, chumoli modeli va animatsiyasi. WebGL eksporti uchun MosaicBurrow.Editor.BurrowBuild.Web ishlatiladi. |
-| [Art3D](Art3D/) | [Blender manbasi](Art3D/Copper%20Ant.blend), model, yog‘och, kartalar va Berry Swirl rasmini tayyorlash skriptlari. |
+| [Art3D](Art3D/) | [Blender manbasi](Art3D/Copper%20Ant.blend), [40 ta daraja generatori](Art3D/generate_10_levels.py), daraja ma’lumotlari va [interfeys grafikasi](Art3D/make_cobalt_ui.py). |
 | [Builds](Builds/) | Joriy eksport, ZIP, `Builds/PixelHunt-manifest.json`, QA hisobotlari va brauzer kadrlari. |
 | [Tests](Tests/) va [Tools](Tools/) | Qoidalar, temp, saqlov namunalari, brauzer sinovlari, lokal server, paket va taqqoslash sahifasini tayyorlash. |
 | [1.1.0 hisoboti](Builds/PixelHunt-1.1.0-QA.md) | Eski eksport Builds/QA-1.1.1/old ichida. Oldingi va yangi temp o‘lchovlari saqlandi. |
@@ -184,7 +189,7 @@ O‘yin matnlari [Words.cs](Unity3D/Assets/Burrow/Words.cs) ichida, yuklanish va
 
 ## 2026-12-07 inventari
 
-Unity Assets ichidagi 58 ta .meta GUID noyob. Fayl juftlari va loyiha ichidagi GUID bog‘lanishlari tekshirildi. Resources orqali nom bilan olinadigan 25 ta resurs, jumladan box00–14, Maple, shrift va belgilar saqlandi. WebGL shabloni, plaginlar va litsenziyalar ham eksportga kerak. CherryPicture.cs uchun faol chaqiriq topilmadi. U va .gitkeep manba manifestiga kirgani uchun joyida qoldi.
+Unity Assets ichidagi 58 ta .meta GUID noyob. Fayl juftlari va loyiha ichidagi GUID bog‘lanishlari tekshirildi. Resources orqali nom bilan olinadigan 25 ta resurs, jumladan box00–14, Maple, shrift va belgilar saqlandi. WebGL shabloni, plaginlar va litsenziyalar ham eksportga kerak. O‘sha paytda saqlangan `CherryPicture.cs` va `.gitkeep` fayllari 2.13.8 da olib tashlandi.
 
 Bir xil SHA-256 ga ega bo‘lgan versiya kadrlari, test namunalari va litsenziyalar alohida yo‘llardan ishlatiladi. Faqat mustaqil havolasi topilmagan 15 ta takroriy kadr arxivga olindi. Unity sozlamalari saqlandi. Bee keshi keyingi yig‘ishda yana yaratilishi mumkin.
 
