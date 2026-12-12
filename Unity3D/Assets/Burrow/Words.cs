@@ -61,16 +61,26 @@ namespace MosaicBurrow
             style.fontStyle=Language==Russian ? FontStyle.Normal : FontStyle.Bold;
         }
 
+        // IMGUI reads this content synchronously. Never return a shared measurement
+        // object to a caller that could retain it across labels or GUI events.
+        private static readonly GUIContent measurement = new GUIContent();
+
+        internal static float WrappedHeight(GUIStyle style,string text,float width)
+        {
+            measurement.text=text;
+            return style.CalcHeight(measurement,width);
+        }
+
         // Keep a translated single-line label inside its original touch target.
         internal static float Fit(GUIStyle style,string text,int size,float width)
         {
-            var content=new GUIContent(text);
+            measurement.text=text;
             style.fontSize=size;
-            float measured=style.CalcSize(content).x;
+            float measured=style.CalcSize(measurement).x;
             while(measured>width && style.fontSize>10)
             {
                 style.fontSize--;
-                measured=style.CalcSize(content).x;
+                measured=style.CalcSize(measurement).x;
             }
             return measured;
         }
@@ -146,6 +156,7 @@ namespace MosaicBurrow
         internal static string RewardUnsaved => Pick("Mukofot olindi, lekin saqlanmadi.", "Reward granted but not saved.", "Награда получена, но не сохранена.");
         internal static string AdTitle => Pick("Reklama mukofoti", "Ad reward", "Награда за рекламу");
         internal static string Watch => Pick("Reklama ko‘rish", "Watch ad", "Смотреть рекламу");
+        internal static string Skip => Pick("O‘tkazib yuborish", "Skip", "Пропустить");
         internal static string ThisRound => Pick("Shu urinish uchun", "For this attempt", "На эту попытку");
         internal static string NextRound => Pick("Keyingi urinish uchun", "For the next attempt", "На следующую попытку");
         internal static string Active => Pick("Faol", "Active", "Активно");
@@ -154,6 +165,8 @@ namespace MosaicBurrow
         internal static string RestartQuestion => Pick("Boshidan boshlaysizmi?", "Start over?", "Начать заново?");
         internal static string ResetCost(string items) => Pick(items+" bekor bo‘ladi", "You’ll lose "+items, "Вы потеряете "+items);
         internal static string SlotsStuck => Pick("Joylar band. Ranglarga yo‘l yopiq.", "Slots full. No color has an open path.", "Все ячейки заняты, пути к цветам нет.");
+        internal static string NoOpenChoice => Pick("Ochiq rang qolmadi.", "No exposed colors left.", "Нет доступных цветов.");
+        internal static string OnlyExposed => Pick("Faqat ochiq rangni tanlang.", "Choose an exposed color.", "Выберите открытый цвет.");
         internal static string Settings => Pick("Sozlamalar", "Settings", "Настройки");
         internal static string GameNotSaved => Pick("O‘yin saqlanmadi", "Game not saved", "Игра не сохранена");
         internal static string Pause => Pick("Pauza", "Pause", "Пауза");
@@ -230,6 +243,8 @@ namespace MosaicBurrow
         internal static string AdWaiting => Pick("Reklama kutilmoqda…", "Waiting for an ad…", "Ожидание рекламы…");
         internal static string AdPlaying => Pick("Reklama ko‘rsatilmoqda…", "Watching ad…", "Идёт реклама…");
         internal static string AdFailed => Pick("Reklama ochilmadi.", "Ad unavailable.", "Реклама недоступна.");
+        internal static string AdBlocked => Pick("Reklama bloklagichi yoqilgan.", "Ad blocker detected.", "Блокировщик рекламы включён.");
+        internal static string AdsDisabled => Pick("Bu seansda reklama o‘chiq.", "Ads are off for this session.", "Реклама отключена на сеанс.");
         internal static string CommercialBreak => Pick("Qisqa tanaffus…", "Short break…", "Короткая пауза…");
         internal static string EnergyReady => Pick("O‘ynash uchun energiya yetarli!", "You have energy ready to play!", "Энергии достаточно для игры!");
         internal static string SpeedBoost => Pick("2× tezlik", "2× boost", "Ускорение 2×");

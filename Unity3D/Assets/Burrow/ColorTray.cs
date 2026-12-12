@@ -22,6 +22,15 @@ namespace MosaicBurrow
                 return -1;
             }
         }
+        internal int FreePlaces
+        {
+            get
+            {
+                int count=0;
+                for(int i=0;i<Slots.Length;i++)if(Slots[i]==null && IsSeatOpen(i))count++;
+                return count;
+            }
+        }
         internal bool SupplyEmpty
         {
             get
@@ -137,6 +146,23 @@ namespace MosaicBurrow
             var card=Peek(column,depth);
             return card==null ? 0 : Math.Min(card.Size,(plan?.Forecast ?? routes).Available(card.Pigment));
         }
+
+        // With no work in flight and only one place left, a buried front cannot open
+        // a path or leave room to play the card behind it. Never generalize the reverse:
+        // exposed targets need not be enough to clear a box on the later pictures.
+        internal (bool Blocked,bool Teach,int Lane) LastSlotAdvice(MosaicRoutes routes,bool working,int levelIndex,int delivered)
+        {
+            if(working || !frontOnly || FreePlaces!=1 || SupplyEmpty)return (false,false,-1);
+            int ready=0,lane=-1;
+            for(int i=0;i<Columns;i++)
+                if(OpenCount(i,0,routes)>0){ready++;lane=i;}
+            if(ready==0)return (true,false,-1);
+            // Only the first five choices on Berry Kitty and Sunny Duckling have
+            // the verified property that any exposed front avoids immediate loss.
+            bool teach=delivered==0 && (levelIndex==2 || levelIndex==6);
+            return (false,teach,teach && ready==1 ? lane : -1);
+        }
+
         private bool SelectableDepth(int depth) => depth>=0 && depth<VisibleRows && (!frontOnly || depth==0);
         internal bool CanPlace(int column,int depth,MosaicRoutes routes) =>
             FreeSlot>=0 && SelectableDepth(depth) && Peek(column,depth)!=null;

@@ -73,12 +73,16 @@ namespace MosaicBurrow
                 }
         }
         internal int DenseHint => Total>=400 && HudTime>=messageUntil ? HighlightPigment : -1;
+        private (bool Blocked,bool Teach,int Lane) LastSlotAdvice =>
+            Tray.LastSlotAdvice(navigation,Working,LevelIndex,Progress);
 
         // Teach the strawberry pair and the first run of matching edge boxes.
         // Use queue state, since the count can still change in transit.
         internal int LessonLane
         {
             get {
+                if((LevelIndex==2 || LevelIndex==6) && Progress==0 && Tray.FreePlaces==1)
+                    return LastSlotAdvice.Lane;
                 if((LevelIndex!=1 && LevelIndex!=2) || Working || Tray.FreeSlot<0)return -1;
                 if(LevelIndex==2)
                 {
@@ -97,19 +101,10 @@ namespace MosaicBurrow
                 if(lane<0)return -1;
                 var first=Tray.Peek(lane,0);
                 if(first.Order==13 && first.Size==3 && Tray.Peek(lane,1)?.Order==9 &&
-                    OpenCount(lane,0)==0 && OpenCount(lane,1)>0 && FreePlaces>1)return lane;
+                    OpenCount(lane,0)==0 && OpenCount(lane,1)>0 && Tray.FreePlaces>1)return lane;
                 if(first.Order==9 && first.Size==33 && OpenCount(lane,0)>0)
                     foreach(var slot in Tray.Slots)if(slot?.Order==13)return lane;
                 return -1;
-            }
-        }
-        private int FreePlaces
-        {
-            get {
-                int n=0;
-                for(int i=0;i<Tray.Slots.Length;i++)
-                    if(Tray.IsSeatOpen(i) && Tray.Slots[i]==null)n++;
-                return n;
             }
         }
         internal (string title,string detail) Guidance()
@@ -118,12 +113,15 @@ namespace MosaicBurrow
             if(messageText!=null)return (messageText,null);
             if(Tutorial)return (Words.Tutorial,Words.Carry);
             if(Tray.SupplyEmpty)return (Words.Working,null);
+            var last=LastSlotAdvice;
+            if(last.Blocked)return (Words.LastPlace,Words.NoOpenChoice);
+            if(last.Teach && HighlightPigment<0)return (Words.LastPlace,Words.OnlyExposed);
             int lesson=LessonLane;
             if(lesson>=0 && LevelIndex==2)return (Words.GreenFirst,Words.Edges);
             if(lesson>=0)return Tray.Peek(lesson,0).Order==13 ?
                 (Words.WaitLesson,Words.RevealBrown) : (Words.BrownReady,Words.OpenPath);
             if(HighlightPigment>=0)return (Words.SendHint,OpenCount(HintLane,HintDepth)==0 ? Words.MakeRoom : null);
-            if(FreePlaces==1)return (Words.LastPlace,Working ? Words.Working : Words.OpenPath);
+            if(Tray.FreePlaces==1)return (Words.LastPlace,Working ? Words.Working : Words.OpenPath);
             if(Working)return LevelIndex==0 ? (Words.CountRule,Words.Delivered) : (null,null);
             bool ready=false;
             for(int lane=0;lane<Level.Columns;lane++)if(OpenCount(lane,0)>0){ready=true;break;}
@@ -148,6 +146,12 @@ namespace MosaicBurrow
             if(Tray.FreeSlot<0){
                 rewardAdNoticeUntil=0;
                 slotHintUntil=HudTime+4;
+                return;
+            }
+            // A rewarded hint would expire on restart without a single usable move.
+            if(LastSlotAdvice.Blocked){
+                rewardAdNoticeUntil=0;
+                Notify(()=>Words.NoSafeHint);
                 return;
             }
             if(LessonLane>=0){

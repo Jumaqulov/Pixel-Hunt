@@ -563,6 +563,78 @@ internal static class Verify
             Check(tray.Peek(c, 0) == null, $"{level.Name} ChooseHintLane left unplaced crate in lane {c}.");
     }
 
+    // Every legal front-card sequence has equal weight here. These are counts of inputs,
+    // not estimates of how frequently a player will take a path or finish a picture.
+    private static (int Choices, int Losses, int ExposedLosses, int NoProgress, int Blocked, int Taught, int Single)
+        OpeningChoices(int index, int length)
+    {
+        var level = LevelCatalog.All[index];
+        int choices = 0, losses = 0, exposedLosses = 0, noProgress = 0;
+        int blocked = 0, taught = 0, single = 0;
+        void Visit(SettledRun run, int depth)
+        {
+            var advice = run.Tray.LastSlotAdvice(run.Routes, false, index, run.Delivered);
+            if (advice.Blocked) blocked++;
+            if (advice.Teach) taught++;
+            if (advice.Lane >= 0) single++;
+            int escapes = 0;
+            for (int lane = 0; lane < level.Columns; lane++)
+            {
+                if (run.Tray.Peek(lane, 0) == null) continue;
+                var next = new SettledRun(level, run);
+                Check(next.TrySend(lane), "An opening choice must be legal.");
+                if (depth + 1 < length) { Visit(next, depth + 1); continue; }
+                bool exposed = run.Tray.OpenCount(lane, 0, run.Routes) > 0;
+                bool loss = next.Occupied == level.Seats && next.Delivered < level.ActiveCount;
+                choices++;
+                if (loss) losses++;
+                if (loss && exposed) exposedLosses++;
+                if (next.Delivered == 0) noProgress++;
+                if (!loss) escapes++;
+                if (advice.Blocked) Check(loss, "A blocked notice hid a playable exit.");
+                if (advice.Teach) Check(exposed == !loss, "The opening lesson recommended a losing move.");
+                if (advice.Lane >= 0) Check((lane == advice.Lane) == !loss, "Incorrect sole escape.");
+            }
+            if (depth + 1 == length && run.Occupied == 4 && (index == 2 || index == 6))
+            {
+                Check(advice.Blocked == (escapes == 0) && advice.Teach == (escapes > 0) &&
+                    (advice.Lane >= 0) == (escapes == 1), "Missing opening guidance at the last free place.");
+                Check(run.Tray.LastSlotAdvice(run.Routes, true, index, run.Delivered) == (false, false, -1),
+                    "A worker can still open another path.");
+            }
+        }
+        Visit(new SettledRun(level, level.Seats), 0);
+        return (choices, losses, exposedLosses, noProgress, blocked, taught, single);
+    }
+
+    private static void VerifyOpeningChoices()
+    {
+        foreach (var (index, expected) in new[] {
+            (0, (243, 0, 0, 0, 0, 0, 0)),
+            (1, (232, 0, 0, 0, 0, 0, 0)),
+            (2, (243, 32, 0, 32, 0, 16, 16)),
+            (6, (3125, 1250, 0, 1250, 12, 358, 140)),
+            // Later pictures can lose even with exposed targets. Keep the lesson specific.
+            (29, (3125, 420, 24, 360, 0, 0, 0))
+        })
+        {
+            var result = OpeningChoices(index, 5);
+            Check(result == expected, $"L{index + 1} five-tap openings changed: {result}.");
+            Console.WriteLine($"L{index + 1} five-tap openings: {result.Losses}/{result.Choices} stalled, " +
+                $"{result.ExposedLosses} despite exposed targets. Four-tap prefixes: {result.Blocked} blocked, " +
+                $"{result.Taught} lessons, {result.Single} with one escape.");
+        }
+        int pairs = 0, waiting = 0;
+        for (int index = 10; index < LevelCatalog.All.Length; index++)
+        {
+            var result = OpeningChoices(index, 2);
+            pairs += result.Choices;
+            waiting += result.NoProgress;
+        }
+        Check(pairs == 750 && waiting == 73, "Unexpected two-tap openings on pictures 11–40.");
+        Console.WriteLine($"L11–40 two-tap openings: {waiting}/{pairs} waiting for the first delivery.");
+    }
+
     private static void VerifyProgressiveDifficultyAndHints()
     {
         // Level 1 remains the 1-slot tutorial; L2, L3, L4, L6..L10 require multi-slot planning.
@@ -893,6 +965,8 @@ internal static class Verify
         var trap = new SettledRun(level, primary);
         PlayOrders(level, trap, new[] { 32 }, "Tropical Parrot long Cherry trap");
         Check(trap.Occupied == 4, "Long Cherry must consume the fourth slot.");
+        Check(trap.Tray.LastSlotAdvice(trap.Routes, false, 9, trap.Delivered).Blocked,
+            "Do not offer a rewarded hint when all five remaining fronts are buried.");
         Check(PuzzleSolver.ChooseHintLane(level, trap.CopyBoard(level), trap.Tray.Capture(), trap.Routes) == -1,
             "A free fifth slot cannot justify a hint if every choice loses.");
         for (int lane = 0; lane < level.Columns; lane++)
@@ -1138,6 +1212,7 @@ internal static class Verify
         Solve(LevelCatalog.All[1], LevelCatalog.All[1].Seats);
         VerifyBerryKitty();
         VerifyTropicalParrot();
+        VerifyOpeningChoices();
         VerifyProgressiveDifficultyAndHints();
         VerifyCampaignDifficulty();
         VerifyBonusSeats();
