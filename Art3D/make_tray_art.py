@@ -41,9 +41,7 @@ def icon(name,motif):
     d.arc((16,11,112,109),193,283,fill='#FFE093',width=4)
     def arrow(points):
         d.polygon([(x,y+4) for x,y in points],fill='#A2641F');d.polygon(points,fill='#FFF8DC')
-    if motif=='speed':
-        for x in [29,56]:arrow([(x,34),(x+35,60),(x,86)])
-    elif motif=='hint':
+    if motif=='hint':
         d.ellipse((42,27,87,73),fill='#835328');d.ellipse((41,23,86,69),fill='#FFF6D9')
         d.rounded_rectangle((50,61,76,82),5,fill='#FFF6D9');d.rounded_rectangle((52,85,74,90),3,fill='#82562F')
         for x1,y1,x2,y2 in [(29,38,24,34),(63,16,63,12),(99,36,104,32)]:d.line((x1,y1,x2,y2),fill='#FFF7D7',width=4)
@@ -51,7 +49,7 @@ def icon(name,motif):
         d.arc((33,32,93,90),-150,169,fill='#875A2C',width=10);d.arc((33,28,93,86),-150,169,fill='#FFF8DC',width=10)
         arrow([(23,34),(52,27),(45,51)])
     im.save(dest/(name+'.png'))
-for name in ['speed','hint','restart']:icon(name,name)
+for name in ['hint','restart']:icon(name,name)
 from PIL import ImageFont
 font=ImageFont.truetype(str(dest.parent/'LilitaOne-Regular.ttf'),49)
 sheet=Image.new('RGBA',(960,256));d=ImageDraw.Draw(sheet)

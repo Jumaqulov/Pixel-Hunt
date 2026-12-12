@@ -453,14 +453,13 @@ def make_medallions_and_chrome() -> None:
     hd.rounded_rectangle((100, 190, 156, 216), radius=10, fill=gold_lo, outline=navy, width=9)
     hint.resize((128, 128), Image.Resampling.LANCZOS).save(TRAY / "hint.png", optimize=True)
 
-    # 4. Speed "2x" and "1x" medallions text icons (matching Variant 2!)
+    # 4. The speed button shows 2x in both states.
     sfont = ImageFont.truetype(str(RES / "LilitaOne-Regular.ttf"), 142)
-    for fname, cap, fill_c in [("speed_2x.png", "2x", "#FFF9D6"), ("speed_1x.png", "1x", "#DCEEFF")]:
-        sp = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
-        sd = ImageDraw.Draw(sp)
-        sd.text((128, 134), cap, font=sfont, anchor="mm", fill=navy, stroke_width=16, stroke_fill=navy)
-        sd.text((128, 124), cap, font=sfont, anchor="mm", fill=fill_c, stroke_width=6, stroke_fill="#1547A8")
-        sp.resize((128, 128), Image.Resampling.LANCZOS).save(TRAY / fname, optimize=True)
+    sp = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(sp)
+    sd.text((128, 134), "2x", font=sfont, anchor="mm", fill=navy, stroke_width=16, stroke_fill=navy)
+    sd.text((128, 124), "2x", font=sfont, anchor="mm", fill="#FFF9D6", stroke_width=6, stroke_fill="#1547A8")
+    sp.resize((128, 128), Image.Resampling.LANCZOS).save(TRAY / "speed_2x.png", optimize=True)
 
     # 5. Album tilted stacked photo cards (both golden gameplay icon and silver menu tab icon)
     for fname, frame_col, sky_col in [
@@ -606,16 +605,8 @@ def make_medallions_and_chrome() -> None:
     cta.alpha_composite(green_hi_layer)
     cta.resize((640, 168), Image.Resampling.LANCZOS).save(TRAY / "cta_play.png", optimize=True)
 
-    # 11. Compact Separated 2-Pill Gameplay Header Plaque + Gold Pill (444x144 & 64x36)
+    # 11. Compact gameplay header plaque (444x144)
     make_hud_plaque()
-
-    # Gold Pill Indicator inside HUD track (64x36)
-    gp = Image.new("RGBA", (128, 72), (0, 0, 0, 0))
-    gpd = ImageDraw.Draw(gp)
-    gpd.rounded_rectangle((6, 12, 122, 66), radius=26, fill=gold_lo, outline=navy, width=4)
-    gpd.rounded_rectangle((8, 8, 120, 58), radius=24, fill=gold_mid)
-    gpd.rounded_rectangle((16, 13, 112, 32), radius=12, fill=gold_hi)
-    gp.resize((64, 36), Image.Resampling.LANCZOS).save(TRAY / "gold_pill.png", optimize=True)
 
     # 12. Curved Arch Bottom Navigation Bar (900x210)
     bw, bh = 1800, 420
