@@ -1,5 +1,6 @@
 'use strict';
 const {createRequire}=require('node:module');
+const fs=require('node:fs');
 const path=require('node:path');
 const {guardedStart}=require('./launch-lock.cjs');
 const disable='--disable-features=';
@@ -10,24 +11,46 @@ const allowed=new Set(['--enable-gpu','--use-angle=d3d11','--disable-background-
 // Resolve the exact core used by PLAYWRIGHT_PATH, including a non-local install.
 // Playwright has no public default-args API. Fail before spawning on an unknown
 // layout instead of hardcoding a stale list or dropping all default switches.
-function defaults(channel){
+let builder;
+function argumentBuilder(){
+ if(builder)return builder;
  const pw=createRequire(require.resolve(process.env.PLAYWRIGHT_PATH||'playwright'));
  const core=path.dirname(pw.resolve('playwright-core/package.json'));
- const {chromiumSwitches}=require(path.join(core,'lib/server/chromium/chromiumSwitches.js'));
- return chromiumSwitches(undefined,channel);
+ const legacy=path.join(core,'lib/server/chromium/chromiumSwitches.js');
+ if(fs.existsSync(legacy)){
+  // Unbundled Playwright (1.58.2).
+  const {chromiumSwitches}=require(legacy);
+  const {Chromium}=require(path.join(core,'lib/server/chromium/chromium.js'));
+  builder={switches:channel=>chromiumSwitches(undefined,channel),chromium:Chromium.prototype};
+ }else{
+  // The bundled server exposes its argument builder without starting Chromium.
+  const {server}=pw('playwright-core/lib/coreBundle');
+  const {chromium}=server.createPlaywright({sdkLanguage:'javascript'});
+  if(typeof chromium._innerDefaultArgs!=='function'||typeof chromium.defaultArgs!=='function')
+   throw Error('Unsupported Playwright layout. Run npm ci --prefix Tests/Web. No browser started.');
+  builder={switches:channel=>chromium._innerDefaultArgs({channel,headless:true}),chromium};
+ }
+ return builder;
+}
+function defaults(channel){return argumentBuilder().switches(channel)}
+function defaultArgs(options,profile){
+ return argumentBuilder().chromium.defaultArgs({...options,headless:true},false,profile);
 }
 function optionsFor({channel='chrome',args=[],...extra}={},platform=process.platform,readDefaults=defaults){
  if(!['chrome','msedge'].includes(channel)||Object.keys(extra).length ||
     !Array.isArray(args)||args.some(a=>!allowed.has(a)&&!/^--disable-features=[\w.,:<\/-]+$/.test(a)))
   throw Error('Unsupported PixelHunt browser option');
  if(platform!=='win32')return {channel,args};
- const original=readDefaults(channel).filter(a=>a.startsWith(disable));
+ const switches=readDefaults(channel);
+ const original=switches.filter(a=>a.startsWith(disable));
  if(!original.length || original.some(a=>a.length===disable.length))
   throw Error('Cannot determine Playwright disabled features. No browser started.');
  const features=[...original,...args.filter(a=>a.startsWith(disable))]
   .flatMap(a=>a.slice(disable.length).split(',')).filter(Boolean);
  const merged=disable+[...new Set([...features,...blocked])].join(',');
  const rest=args.filter(a=>!a.startsWith(disable));
+ // Browser.getBrowserCommandLine requires this flag even when Playwright omits it.
+ if(!switches.includes('--enable-automation'))rest.push('--enable-automation');
  // Playwright filters by exact string after adding our args. If a future
  // default already equals the merged flag, keep that one in place.
  if(original.filter(a=>a===merged).length>1)throw Error('Ambiguous Playwright feature defaults');
@@ -78,4 +101,4 @@ async function withChrome(run){
  const browser=await launchBrowser({channel:'chrome',args:['--enable-gpu','--use-angle=d3d11']});
  try{await run(browser)}finally{await browser.close()}
 }
-module.exports={launchBrowser,withChrome,optionsFor,defaults,verifyProcess};
+module.exports={launchBrowser,withChrome,optionsFor,defaults,defaultArgs,verifyProcess};

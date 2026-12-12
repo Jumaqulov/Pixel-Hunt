@@ -6,7 +6,9 @@
 
 [Umumiy modul](test-browser.cjs) Chrome va Edge’ni Playwright yaratadigan vaqtinchalik profilda ochadi. Windows’da faqat shu jarayon uchun `AutofillAiWalletPrivatePasses` va `AutofillAmbientAutofill` o‘chiriladi. Playwright’ning o‘rnatilgan nusxasidan standart parametrlar olinadi. Mavjud va qo‘shimcha nomlar bitta `--disable-features` ro‘yxatiga birlashadi. Boshqa standart parametrlar saqlanadi. Haqiqiy buyruq qatori va profil ishga tushgach CDP orqali tekshiriladi.
 
-Playwright 1.58.2 da standart ro‘yxat ichki moduldan olinadi. Yangi versiyada modul topilmasa yoki ro‘yxat aniqlanmasa, ishga tushirish to‘xtaydi. Playwright yoki brauzer yangilanganda avval brauzersiz tekshiruvni takrorlash kerak.
+Repo ildizida Node.js 20 yoki yangirog‘i bilan `npm ci --prefix Tests/Web --ignore-scripts` buyrug‘i [lock-fayldagi](package-lock.json) Playwright 1.62.1 ni o‘rnatadi. Modul 1.62.1 da Chromium parametrlarini `playwright-core/lib/coreBundle` orqali, 1.58.2 da alohida Chromium modulidan oladi. Parametrlarni aniqlab bo‘lmasa, brauzer ochilmaydi. Playwright yoki brauzer yangilanganda avval brauzersiz tekshiruvni takrorlash kerak.
+
+Windows’da jarayon parametrlarini `Browser.getBrowserCommandLine` bilan tekshirish uchun `--enable-automation` zarur. U Playwright standartlarida yo‘q bo‘lsa, sinov moduli uni qo‘shadi. `check-browser-config.cjs` ikkala kanalda ham parametr aynan bir marta berilganini tekshiradi.
 
 [Jurnal tekshiruvi](windows-logon-events.cjs) Security jurnalini faqat o‘qiydi. Joriy hisob uchun oxirgi 10 daqiqada kamida bitta 4625 yoki 4740 bo‘lsa, navbatdagi start rad etiladi. Jurnalni o‘qib bo‘lmasa ham start to‘xtaydi. Hisoblash jarayon nomi bilan cheklanmaydi.
 
