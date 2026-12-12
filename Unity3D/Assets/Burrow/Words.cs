@@ -133,13 +133,27 @@ namespace MosaicBurrow
         internal static string Preview(int size,int open)=>string.Format(
             Pick("{0} ta sig‘im · {1} ta hozir ochiq","Capacity {0} · Available now {1}","Запас {0} · Сейчас доступно {1}"),size,open);
         internal static string BoardCount(int open,int left,int size)=>string.Format(
-            Pick("Doskada {0}/{1} ochiq · Karta sig‘imi {2}",
+            Pick("Doskada {0}/{1} ochiq · Quti sig‘imi {2}",
                 "Board {0}/{1} available · Card holds {2}",
                 "На поле доступно {0}/{1} · Запас карты {2}"),open,left,size);
 
         internal static string Play => Pick("O‘ynash", "Play", "Играть");
         internal static string Continue => Pick("Davom etish", "Continue", "Продолжить");
         internal static string Album => Pick("Albom", "Album", "Альбом");
+        internal static string Best => Pick("Rekord", "Best", "Рекорд");
+        internal static string InProgress => Pick("O‘yinda", "In progress", "В игре");
+        internal static string SaveBeforeAd => Pick("Avval o‘yin saqlanishi kerak.", "Save required before an ad.", "Сначала нужно сохранить игру.");
+        internal static string RewardUnsaved => Pick("Mukofot olindi, lekin saqlanmadi.", "Reward granted but not saved.", "Награда получена, но не сохранена.");
+        internal static string AdTitle => Pick("Reklama mukofoti", "Ad reward", "Награда за рекламу");
+        internal static string Watch => Pick("Reklama ko‘rish", "Watch ad", "Смотреть рекламу");
+        internal static string ThisRound => Pick("Shu urinish uchun", "For this attempt", "На эту попытку");
+        internal static string NextRound => Pick("Keyingi urinish uchun", "For the next attempt", "На следующую попытку");
+        internal static string Active => Pick("Faol", "Active", "Активно");
+        internal static string SpeedStock => Pick("Zaxiraga qo‘shiladi. 2× ni bosing.", "Added to stock. Tap 2× to use.", "В запас. Нажмите 2× для запуска.");
+        internal static string CurrentSpeed => Pick("Joriy tezlik", "Current speed", "Сейчас");
+        internal static string RestartQuestion => Pick("Boshidan boshlaysizmi?", "Start over?", "Начать заново?");
+        internal static string ResetCost(string items) => Pick(items+" bekor bo‘ladi", "You’ll lose "+items, "Вы потеряете "+items);
+        internal static string SlotsStuck => Pick("Joylar band. Ranglarga yo‘l yopiq.", "Slots full. No color has an open path.", "Все ячейки заняты, пути к цветам нет.");
         internal static string Settings => Pick("Sozlamalar", "Settings", "Настройки");
         internal static string GameNotSaved => Pick("O‘yin saqlanmadi", "Game not saved", "Игра не сохранена");
         internal static string Pause => Pick("Pauza", "Pause", "Пауза");
@@ -162,31 +176,40 @@ namespace MosaicBurrow
         internal static string RestartBottom => Pick("boshlaysizmi?", "this picture?", "заново?");
         internal static string StartOver => Pick("Boshidan boshlash", "Start over", "Начать заново");
         internal static string DeviceError => Pick("Bu qurilmada natija saqlanmadi.", "Could not save on this device.", "Не удалось сохранить результат.");
-        internal static string AlbumFull => Pick("Kolleksiya to‘ldi!", "Album complete!", "Альбом собран!");
+        internal static string AlbumFull => Pick("Albom to‘ldi!", "Album complete!", "Альбом собран!");
         internal static string Complete => Pick("Rasm tayyor!", "Picture complete!", "Картинка готова!");
-        internal static string Added => Pick("Otkritka kolleksiyangizga qo‘shildi.", "A new postcard is in your album.", "В альбоме появилась новая открытка.");
-        internal static string OpenAlbum => Pick("Kolleksiyani ochish", "Open album", "Открыть альбом");
+        internal static string Added => Pick("Albomga yangi otkritka qo‘shildi.", "A new postcard is in your album.", "В альбоме появилась новая открытка.");
+        internal static string OpenAlbum => Pick("Albomni ochish", "Open album", "Открыть альбом");
         internal static string Next => Pick("Keyingi rasm", "Next picture", "Следующая картинка");
-        internal static string Collection => Pick("Kolleksiya", "Album", "Альбом");
+        internal static string Collection => Album;
         internal static string Replay => Pick("Qayta o‘ynash", "Play again", "Сыграть ещё");
         internal static string EmptyAlbum => Pick("Birinchi rasmni tugatib, otkritka oling.", "Finish a picture to earn your first postcard.", "Соберите картинку и получите открытку.");
         internal static string ViewCard => Pick("Kattalashtirish uchun otkritkani bosing.", "Tap a postcard to see it up close.", "Нажмите на открытку, чтобы увеличить её.");
-        internal static string BackToAlbum => Pick("Kolleksiyaga qaytish", "Back to album", "К альбому");
+        internal static string BackToAlbum => Pick("Albomga qaytish", "Back to album", "К альбому");
         internal static string Legend => Pick("Katta son = sig‘im · Doira = hozir ochiq", "Big number = capacity · Circle = available", "Число = запас · Круг = доступно сейчас");
-        internal static string WaitNote => Pick("Qolgan qismi slotda yo‘l ochilishini kutadi.", "The card waits in its slot until a path opens.", "Карта останется в ячейке, пока нет пути.");
-        internal static string FrontFirst => Pick("Avval shu ustunning oldingi kartasini yuboring.", "Choose the top card in this column first.", "Сначала выберите верхнюю карту столбца.");
+        internal static string WaitNote => Pick("Quti yo‘l ochilishini kutadi.", "A box can wait for a path.", "Ящик ждёт, пока откроется путь.");
+        internal static string FrontFirst => Pick("Avval ustunning yuqori qutisini bosing.", "Choose the top box in this column first.", "Сначала выберите верхний ящик столбца.");
         internal static string Working => Pick("Chumolilar ishlayapti", "The ants are working", "Муравьи работают");
         internal static string FreeSlot => Pick("Avval joy bo‘shating.", "Free a slot first.", "Сначала освободите ячейку.");
         internal static string NoSafeHint => Pick("Xavfsiz yurish topilmadi. Yordam sarflanmadi.", "No safe move found. Hint not used.", "Безопасный ход не найден. Подсказка сохранена.");
-        internal static string WaitForFreeSlot => Pick("Slotlar band. Bittasi bo‘shashini kuting.", "All slots are full. Wait for one to free up.", "Все ячейки заняты. Дождитесь свободной.");
+        internal static string WaitForFreeSlot => Pick("Joylar band. Biri bo‘shashini kuting.", "All slots are full. Wait for a free one.", "Все ячейки заняты. Дождитесь свободной.");
         internal static string Closed => Pick("Bu rangga hali yo‘l yo‘q.", "This color has no open path yet.", "К этому цвету пока нет пути.");
         internal static string Ready => Pick("Kartani yuborish mumkin.", "This card is ready to send.", "Карту можно отправить.");
         internal static string RecallFirst => Pick("Avval yoritilgan joydagi kartani qaytaring.", "Return the highlighted card from its slot.", "Верните выделенную карту из ячейки.");
         internal static string RecallNext => Pick("So‘ng pastdagi yorqin kartani yuboring.", "Then send the highlighted card below.", "Затем отправьте выделенную карту внизу.");
-        internal static string Tutorial => Pick("Yorqin kartani bosing.", "Tap the highlighted card.", "Нажмите на выделенную карту.");
-        internal static string SendHint => Pick("Yorqin kartani yuboring.", "Send the highlighted card.", "Отправьте выделенную карту.");
+        internal static string Tutorial => Pick("Qora qutini bosing.", "Tap the black box.", "Нажмите на чёрный ящик.");
+        internal static string Carry => Pick("Chumolilar ochiq qora piksellarni tashiydi.", "Ants carry the exposed black pixels.", "Муравьи унесут открытые чёрные пиксели.");
+        internal static string CountRule => Pick("Qutida qolgan yuk ko‘rinadi.", "The box shows how many are left.", "В ящике видно, сколько осталось.");
+        internal static string Delivered => Pick("Tepadagi hisob yetkazilgan yukni sanaydi.", "The top counter tracks deliveries.", "Вверху показано, сколько доставлено.");
+        internal static string WaitLesson => Pick("Yashil 3 ni qo‘ying. U kutib turadi.", "Place the green 3. It can wait.", "Поставьте зелёный ящик с 3. Он подождёт.");
+        internal static string RevealBrown => Pick("Ortidagi jigarrang 33 ochiladi.", "That reveals the brown 33.", "За ним откроется коричневый с 33.");
+        internal static string BrownReady => Pick("Endi jigarrang 33 ni yuboring.", "Now send the brown 33.", "Теперь отправьте коричневый с 33.");
+        internal static string GreenFirst => Pick("Chapdagi yashil qutini yuboring.", "Send the green box on the left.", "Отправьте зелёный ящик слева.");
+        internal static string LastPlace => Pick("1 joy qoldi", "1 slot left", "Осталась 1 ячейка");
+        internal static string MakeRoom => Pick("Old qutini qo‘yib, keyingisini oching.", "Place a top box to reveal the next one.", "Уберите верхний ящик, чтобы открыть следующий.");
+        internal static string SendHint => Pick("Yorqin qutini yuboring.", "Send the highlighted box.", "Отправьте выделенный ящик.");
         internal static string RecallHelp => Pick("Karta qaytarish kerak. Yordamni bosing.", "Return a card. Tap Hint to see which one.", "Верните карту. Нажмите «Подсказка».");
-        internal static string FrontOnly => Pick("Har ustundan faqat eng oldingi kartani yuboring.", "Only the top card in each column can be sent.", "Выбирайте только верхнюю карту столбца.");
+        internal static string FrontOnly => Pick("Har ustunning yuqori qutisini tanlang.", "Only top boxes can be sent.", "Выбирайте верхний ящик в столбце.");
         internal static string OpenPath => Pick("Boshqa rang bilan yo‘l oching.", "Use another color to open a path.", "Откройте путь с помощью другого цвета.");
         internal static string ChooseNext => Pick("Keyingi ochiq rangni o‘zingiz tanlang.", "Choose the next available color.", "Выберите следующий доступный цвет.");
         internal static string Alternate => Pick("Ranglarni navbat bilan oching.", "Switch colors to open new paths.", "Чередуйте цвета, чтобы открыть путь.");
@@ -214,6 +237,6 @@ namespace MosaicBurrow
         internal static string SpeedRewardNextRound => Pick("2× +1 · Keyingi raund uchun", "2× +1 · For the next round", "2× +1 · На следующий раунд");
         internal static string StarNote(int stars) => stars >= 3
             ? Pick("Ajoyib! Barcha 3 yulduz olindi.", "Perfect! All 3 stars earned.", "Отлично! Получены все 3 звезды.")
-            : Pick("3 yulduz: energiya yo‘qotmasdan va yordamsiz yuting.", "For 3 stars: win with full energy & no hints.", "Для 3 звёзд: без потери энергии и подсказок.");
+            : Pick("3 yulduz uchun energiya yo‘qotmay, yordamsiz yuting.", "Win 3 stars without losing energy or using hints.", "Три звезды без потери энергии и подсказок.");
     }
 }

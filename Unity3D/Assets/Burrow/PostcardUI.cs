@@ -22,7 +22,7 @@ namespace MosaicBurrow
         private static float[] beadAlphaStamp;
         private static float[] beadShadowStamp;
         private static int beadShadowSize;
-        private const int PicturesPerPage = 10;
+        private const int PicturesPerPage = AlbumLayout.PicturesPerPage;
         private static int selected = -1, albumPage;
         internal static bool DetailOpen => selected>=0;
         internal static void Open(int levelIndex)
@@ -81,21 +81,22 @@ namespace MosaicBurrow
             title.font=Words.Display;
             Words.Body(body);
 
-            // Same logical postcard size for a phone, an embedded desktop window, and a high-DPI canvas.
-            float scale = Mathf.Min(layout.Width / 360f, layout.Height / 680f);
+            var page = new AlbumLayout(game.CollectionOpen && !DetailOpen &&
+                BurrowLayout.IsWide(Screen.width, Screen.height));
+            float scale = Mathf.Min(layout.Width / page.Width, layout.Height / page.Height);
             Matrix4x4 prior = GUI.matrix;
-            GUI.matrix = prior * Matrix4x4.TRS(new Vector3((layout.Width - 360*scale)/2,
-                (layout.Height - 680*scale)/2, 0), Quaternion.identity, new Vector3(scale,scale,1));
+            GUI.matrix = prior * Matrix4x4.TRS(new Vector3((layout.Width - page.Width*scale)/2,
+                (layout.Height - page.Height*scale)/2, 0), Quaternion.identity, new Vector3(scale,scale,1));
             try
             {
                 int count = 0;
                 for (int i=0; i<LevelCatalog.All.Length; i++) if (game.Collected(i)) count++;
                 if(game.CollectionOpen)
                     Text(new Rect(19,11,112,30), Application.productName, 22, Gold, TextAnchor.MiddleLeft);
-                Rect countR = game.CollectionOpen ? new Rect(130,12,130,28) : new Rect(154,12,106,28);
+                Rect countR = game.CollectionOpen ? new Rect(page.Width-230,12,130,28) : new Rect(154,12,106,28);
                 Text(countR, Words.Postcards(count,LevelCatalog.All.Length), 13, Light,
                     TextAnchor.MiddleRight, true);
-                Rect starPill = new Rect(266, 12, 80, 29);
+                Rect starPill = new Rect(page.Width-94, 12, 80, 29);
                 Box(starPill, Gold, 14.5f);
                 Box(new Rect(starPill.x+1.5f, starPill.y+1.5f, starPill.width-3, starPill.height-3), Hex("#09235C"), 13f);
                 DrawStarIcon(new Rect(starPill.x+5, starPill.y+3.5f, 22, 22), true);
@@ -106,7 +107,7 @@ namespace MosaicBurrow
                     if (selected >= 0 && selected < LevelCatalog.All.Length && game.Collected(selected))
                         Detail(game, selected);
                     else
-                        Album(game, count);
+                        Album(game, count, page);
                 }
                 else
                 {
@@ -114,7 +115,7 @@ namespace MosaicBurrow
                     Complete(game, count);
                 }
                 if (game.SaveFailed)
-                    Text(new Rect(5,650,350,20), Words.DeviceError, 13, Gold, TextAnchor.MiddleCenter, true);
+                    Text(new Rect(5,page.Height-27,page.Width-10,20), Words.DeviceError, 13, Gold, TextAnchor.MiddleCenter, true);
             }
             finally { GUI.matrix = prior; }
         }
@@ -124,7 +125,10 @@ namespace MosaicBurrow
             bool last = game.NextMissing < 0;
             HeroHeading(count == LevelCatalog.All.Length ? Words.AlbumFull : Words.Complete,
                 game.LastEarnedStars, Words.StarNote(game.LastEarnedStars));
-            LargeCard(game, game.LevelIndex, game.PostcardSweep);
+            int best = game.Stars(game.LevelIndex);
+            if (best > game.LastEarnedStars)
+                Text(new Rect(255, 92, 80, 18), Words.Best + " " + best + "/3", 12, Gold);
+            LargeCard(game.LevelIndex, game.PostcardSweep);
             if (Button(new Rect(32,515,296,56), last ? Words.OpenAlbum : Words.Next, EnamelKey.Emerald, 22))
             {
                 if (last) game.OpenCollection();
@@ -170,17 +174,57 @@ namespace MosaicBurrow
             Text(new Rect(18f, 112f, 324f, 15f), sub, 12, Hex("#CFE2FF"), TextAnchor.MiddleCenter, true);
         }
 
-        private static void Album(BurrowGame game, int count)
+        // Long translations can exceed one line even at the smallest readable size.
+        // Wrap on word boundaries and leave the full-size postcard caption unchanged.
+        internal static void FitAlbumTitle(GUIStyle style, string name, Rect area)
         {
-            DrawRoyalCabinet(new Rect(10f, 62f, 340f, 606f), new Rect(58f, 46f, 244f, 43f), Words.Collection);
-            Text(new Rect(18f, 91f, 324f, 19f), count == 0 ? Words.EmptyAlbum : Words.ViewCard, 13, Hex("#CFE2FF"), TextAnchor.MiddleCenter, true);
+            style.wordWrap = false;
+            Words.Fit(style, name, 15, area.width - 4f);
+            if (style.fontSize >= 12) return;
+            style.wordWrap = true;
+            style.fontSize = 12;
+            var content = new GUIContent(name);
+            while (style.fontSize > 10 && style.CalcHeight(content, area.width - 4f) > area.height)
+                style.fontSize--;
+        }
+
+        private static void AlbumTitle(Rect area, int index)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            string name = Words.PictureName(index);
+            FitAlbumTitle(title, name, area);
+            title.alignment = TextAnchor.MiddleCenter;
+            title.normal.textColor = Ink;
+            GUI.Label(area, name, title);
+            title.wordWrap = false;
+        }
+
+        private static bool CurrentPicture(BurrowGame game, int index) =>
+            index == game.LevelIndex && !game.Cleared;
+
+        private static void PlayPicture(BurrowGame game, int index)
+        {
+            selected = -1;
+            game.CloseCollection();
+            // A resumed board can have pending deliveries or earned bonuses before
+            // its first arrival. Only switching pictures should prepare a new tray.
+            if (!CurrentPicture(game, index)) game.StartPicture(index);
+            else if (game.HomeOpen) game.PlayFromHome();
+            else if (game.PauseOpen) game.ResumePlay();
+        }
+
+        private static void Album(BurrowGame game, int count, AlbumLayout page)
+        {
+            DrawRoyalCabinet(new Rect(10f, 62f, page.Width-20, page.Height-74),
+                new Rect(page.Width*.5f-122, 46f, 244f, 43f), Words.Collection);
+            Text(new Rect(18f, 91f, page.Width-36, 19f), count == 0 ? Words.EmptyAlbum : Words.ViewCard, 13, Hex("#CFE2FF"), TextAnchor.MiddleCenter, true);
             int start = albumPage * PicturesPerPage;
             int end = Mathf.Min(start + PicturesPerPage, LevelCatalog.All.Length);
             for (int i=start; i<end; i++)
             {
-                int tile = i - start;
-                bool single = i==end-1 && tile%2==0;
-                Rect r = new Rect(single ? 107 : 26+(tile%2)*162, 115+(tile/2)*97, 146, 89);
+                Rect r = page.Tile(i-start);
+                bool current = CurrentPicture(game, i);
+                bool resume = current && game.HasStarted;
                 if (game.Collected(i))
                 {
                     bool held = r.Contains(Event.current.mousePosition) && Input.GetMouseButton(0);
@@ -188,8 +232,11 @@ namespace MosaicBurrow
                     Box(new Rect(card.x, card.y + 3.5f, card.width, card.height), Shadow, 12f);
                     Box(card, Gold, 12f);
                     Box(new Rect(card.x + 1.5f, card.y + 1.5f, card.width - 3f, card.height - 3f), Paper, 10.5f);
-                    Picture(i, new Rect(card.x + 10, card.y + 5, card.width - 20, 49), thumbnail: true);
-                    Text(new Rect(card.x + 6, card.y + 56, card.width - 12, 22), Words.PictureName(i), 15, Ink);
+                    Picture(i, new Rect(card.x+10, card.y+5, card.width-20, card.height-(resume?54:41)), thumbnail: true);
+                    if (resume)
+                        Text(new Rect(card.x+4,card.yMax-47,card.width-8,14),
+                            Words.InProgress+" · "+game.Progress+"/"+game.Total, 11, Cocoa);
+                    AlbumTitle(page.Title(card,true), i);
                     int earned = game.Stars(i);
                     Rect sPill = new Rect(card.xMax - 56, card.y + 3, 52, 18);
                     Box(sPill, Gold, 9f);
@@ -198,14 +245,18 @@ namespace MosaicBurrow
                         DrawStarIcon(new Rect(sPill.x+3.5f+s*15.5f, sPill.y+1.5f, 15, 15), s < earned);
                     if (MenuKeys.Button(r)) selected=i;
                 }
-                else if (game.CanStartPicture(i))
+                else if (current || game.CanStartPicture(i))
                 {
-                    Frame(r);
-                    Text(new Rect(r.x,r.y+7,r.width,16), Words.Picture(i+1), 12, Cocoa);
-                    Text(new Rect(r.x+3,r.y+22,r.width-6,18), Words.PictureName(i), 16, Ink);
-                    if (Button(new Rect(r.x+12,r.y+42,r.width-24,39),Words.Play,EnamelKey.Emerald,17))
+                    Frame(r, false);
+                    string label = Words.Picture(i+1);
+                    if (resume) label += " · "+game.Progress+"/"+game.Total;
+                    Rect name = page.Title(r,false);
+                    Text(new Rect(r.x+3,name.y-14,r.width-6,14), label, 12, Cocoa);
+                    AlbumTitle(name, i);
+                    if (Button(page.Play(r),
+                        resume ? Words.Continue : Words.Play, EnamelKey.Emerald, 17))
                     {
-                        game.StartPicture(i);
+                        PlayPicture(game, i);
                         return;
                     }
                 }
@@ -220,26 +271,28 @@ namespace MosaicBurrow
                 }
             }
             int pageCount = (LevelCatalog.All.Length + PicturesPerPage - 1) / PicturesPerPage;
-            Text(new Rect(140,595,80,15), (albumPage+1)+" / "+pageCount, 12, Light, plain:true);
-            if (albumPage > 0 && Button(new Rect(26,607,60,47), "<", EnamelKey.Sapphire, 22)) albumPage--;
-            if (albumPage + 1 < pageCount && Button(new Rect(274,607,60,47), ">", EnamelKey.Sapphire, 22)) albumPage++;
-            if (Button(new Rect(98,607,164,47), Words.Back, EnamelKey.Sapphire, 21)) game.CloseCollection();
+            Text(new Rect(page.Width*.5f-40,page.Height-85,80,15), (albumPage+1)+" / "+pageCount, 12, Light, plain:true);
+            if (albumPage > 0 && Button(page.Previous, "<", EnamelKey.Sapphire, 22)) albumPage--;
+            if (albumPage + 1 < pageCount && Button(page.Next, ">", EnamelKey.Sapphire, 22)) albumPage++;
+            if (Button(page.Back, Words.Back, EnamelKey.Sapphire, 21)) game.CloseCollection();
         }
 
         private static void Detail(BurrowGame game, int index)
         {
-            HeroHeading(Words.Collection, game.Stars(index), Words.Picture(index+1));
-            LargeCard(game, index);
-            if (game.CanStartPicture(index) && Button(new Rect(47,515,266,52),Words.Replay,EnamelKey.Amber,19))
+            int best = game.Stars(index);
+            HeroHeading(Words.Collection, best, best < 3 ? Words.StarNote(best) : Words.Picture(index+1));
+            LargeCard(index);
+            bool resume = CurrentPicture(game, index);
+            if ((resume || game.CanStartPicture(index)) && Button(new Rect(47,515,266,52),
+                resume ? Words.Continue : Words.Replay, resume ? EnamelKey.Emerald : EnamelKey.Amber, 19))
             {
-                selected=-1;
-                game.StartPicture(index);
+                PlayPicture(game, index);
                 return;
             }
             if (Button(new Rect(47,579,266,56), Words.BackToAlbum, EnamelKey.Emerald, 20)) selected=-1;
         }
 
-        private static void LargeCard(BurrowGame game, int index, float sweep = 1f)
+        private static void LargeCard(int index, float sweep = 1f)
         {
             Rect card = new Rect(31,128,298,361);
             Frame(card);
@@ -248,13 +301,7 @@ namespace MosaicBurrow
                 DrawSheen(card, sweep);
             Box(new Rect(48,421,264,1), Hex("#E4D6BA"));
             Text(new Rect(48,426,216,32), Words.PictureName(index), 23, Ink, TextAnchor.MiddleLeft);
-            int stars = game.Stars(index);
-            Rect badge = new Rect(48, 458, 82, 22);
-            Box(badge, Gold, 11);
-            Box(new Rect(badge.x+1.5f, badge.y+1.5f, badge.width-3, badge.height-3), Hex("#09235C"), 9.5f);
-            for (int s = 0; s < 3; s++)
-                DrawStarIcon(new Rect(badge.x + 5 + s * 24, badge.y + 1.5f, 19, 19), s < stars);
-            Text(new Rect(136,459,124,20), "PixelHunt", 13, Cocoa, TextAnchor.MiddleLeft, true);
+            Text(new Rect(48,459,216,20), "PixelHunt", 13, Cocoa, TextAnchor.MiddleLeft, true);
             Box(new Rect(268,431,43,43), Plum, 22);
             Box(new Rect(270,433,39,39), Paper, 20);
             Text(new Rect(270,433,39,39), (index+1).ToString("00"), 19, Plum);
@@ -287,11 +334,12 @@ namespace MosaicBurrow
             GUI.DrawTextureWithTexCoords(paper, sheen, new Rect(Mathf.Lerp(.91f,-.91f,phase),0,1,1));
         }
 
-        private static void Frame(Rect r)
+        private static void Frame(Rect r, bool envelope = true)
         {
             Box(new Rect(r.x+1,r.y+5,r.width,r.height),Shadow,11);
             Box(r, Border, 10);
             Box(new Rect(r.x+1,r.y+1,r.width-2,r.height-3), Paper, 9);
+            if (!envelope) return;
             // Short alternating enamel marks echo an airmail envelope.
             int strips = Mathf.FloorToInt((r.width-18)/15);
             float left = r.center.x - (strips*15-3)/2f;

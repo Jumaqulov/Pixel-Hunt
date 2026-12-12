@@ -74,22 +74,64 @@ namespace MosaicBurrow
         }
         internal int DenseHint => Total>=400 && HudTime>=messageUntil ? HighlightPigment : -1;
 
-        internal string Guidance
+        // Teach the strawberry pair and the first run of matching edge boxes.
+        // Use queue state, since the count can still change in transit.
+        internal int LessonLane
         {
             get {
-                if(HudTime<messageUntil && message!=null)return message();
-                int p=HighlightPigment;
-                if(p>=0){
-                    if(recallSeat>=0)return Words.RecallFirst+"\n"+Words.RecallNext;
-                    if(Tutorial)return Words.Tutorial;
-                    return Working?Words.Working:Words.SendHint;
+                if((LevelIndex!=1 && LevelIndex!=2) || Working || Tray.FreeSlot<0)return -1;
+                if(LevelIndex==2)
+                {
+                    var crate=Tray.Peek(0,0);
+                    if(crate==null || WaitingForEdge || BerryPicture.Symbols[crate.Pigment]!='L' ||
+                        OpenCount(0,0)<crate.Size || OpenCount(1,0)>0 || OpenCount(2,0)>0)return -1;
+                    return 0;
                 }
-                if(Working)return Words.Working;
-                if(FindRecall(out _,out _,out _))return Words.RecallHelp;
-                if(WaitingForEdge)return Words.OpenPath;
-                if(LevelIndex==0)return Words.ChooseNext;
-                return Words.FrontOnly;
+                int lane=-1;
+                for(int i=0;i<Level.Columns;i++){
+                    var top=Tray.Peek(i,0);
+                    if(top==null)continue;
+                    if(lane>=0)return -1;
+                    lane=i;
+                }
+                if(lane<0)return -1;
+                var first=Tray.Peek(lane,0);
+                if(first.Order==13 && first.Size==3 && Tray.Peek(lane,1)?.Order==9 &&
+                    OpenCount(lane,0)==0 && OpenCount(lane,1)>0 && FreePlaces>1)return lane;
+                if(first.Order==9 && first.Size==33 && OpenCount(lane,0)>0)
+                    foreach(var slot in Tray.Slots)if(slot?.Order==13)return lane;
+                return -1;
             }
+        }
+        private int FreePlaces
+        {
+            get {
+                int n=0;
+                for(int i=0;i<Tray.Slots.Length;i++)
+                    if(Tray.IsSeatOpen(i) && Tray.Slots[i]==null)n++;
+                return n;
+            }
+        }
+        internal (string title,string detail) Guidance()
+        {
+            var messageText=RewardAdNotice ?? CardHintText;
+            if(messageText!=null)return (messageText,null);
+            if(Tutorial)return (Words.Tutorial,Words.Carry);
+            if(Tray.SupplyEmpty)return (Words.Working,null);
+            int lesson=LessonLane;
+            if(lesson>=0 && LevelIndex==2)return (Words.GreenFirst,Words.Edges);
+            if(lesson>=0)return Tray.Peek(lesson,0).Order==13 ?
+                (Words.WaitLesson,Words.RevealBrown) : (Words.BrownReady,Words.OpenPath);
+            if(HighlightPigment>=0)return (Words.SendHint,OpenCount(HintLane,HintDepth)==0 ? Words.MakeRoom : null);
+            if(FreePlaces==1)return (Words.LastPlace,Working ? Words.Working : Words.OpenPath);
+            if(Working)return LevelIndex==0 ? (Words.CountRule,Words.Delivered) : (null,null);
+            bool ready=false;
+            for(int lane=0;lane<Level.Columns;lane++)if(OpenCount(lane,0)>0){ready=true;break;}
+            if(!ready)return (Words.WaitNote,Words.MakeRoom);
+            if(WaitingForEdge)return (Words.WaitNote,Words.OpenPath);
+            if(LevelIndex==0)return (Words.ChooseNext,Words.FrontOnly);
+            if(LevelIndex<=2)return (Words.Edges,Words.Spare);
+            return (null,null);
         }
         private void GrantAdHints()
         {
@@ -102,6 +144,16 @@ namespace MosaicBurrow
         internal void ShowHint()
         {
             if(!HasStarted || OverlayOpen || NoMoves)return;
+            if(Tray.SupplyEmpty){Notify(()=>Words.Working);return;}
+            if(Tray.FreeSlot<0){
+                rewardAdNoticeUntil=0;
+                slotHintUntil=HudTime+4;
+                return;
+            }
+            if(LessonLane>=0){
+                rewardAdNoticeUntil=messageUntil=0;
+                return;
+            }
             if(!UnlimitedHints && HintsLeft==0){
                 slotHintUntil=0;
                 RequestRewardedAd(AdPurpose.Hint);
@@ -122,18 +174,9 @@ namespace MosaicBurrow
         {
             rewardAdNoticeUntil=0;
             recallSeat=-1;
-            if(Tray.FreeSlot<0){
-                HintLane=-1;
-                slotHintUntil=HudTime+4;
-                return false;
-            }
             if(HighlightPigment>=0){
                 hintUntil=Tutorial?float.PositiveInfinity:Time.unscaledTime+6;
                 messageUntil=0;
-                return false;
-            }
-            if(Tray.SupplyEmpty){
-                Notify(()=>Words.Working);
                 return false;
             }
             // Use the same post-delivery board and logical seat order as the dispatch plan.

@@ -219,7 +219,7 @@ async function tropical(browser,winning){
  const i=9,fork=traceOrders('TropicalFork');
  const route=winning?[...fork,...traceOrders('TropicalWin')]:[...fork,32];
  await play(browser,winning?'parrot-escape':'parrot-trap',390,{seed:{[K.game]:fresh(i),[K.prefs]:{...prefs,reducedMotion:true}}},async t=>{
-  const {g,tap,until,shot,write,read,p,w,h}=t;
+  const {g,tap,until,shot,write,read,p}=t;
   await tap(g.play);await shot('opening');
   const {state,steps}=await playTrace(t,i,route,{finish:winning,captureAt:winning?[9,30]:[32]});
   assert.equal(steps[fork.length-1].slots.length,3);
@@ -231,9 +231,7 @@ async function tropical(browser,winning){
    // Every remaining choice loses. Hint must show a notice without debiting stock or mastery.
    assert.equal(state.hintsLeft,3);
    assert.equal(state.hintUsed,false);
-   const scale=Math.min(w/358,h/692);
-   const notice=()=>p.screenshot({clip:{x:Math.round(w*.16),y:Math.round(h-319*scale),
-    width:Math.round(w*.68),height:Math.round(24*scale)}});
+   const notice=()=>p.screenshot({clip:g.notice});
    const before=await notice();
    await tap(g.tool(0));
    assert.ok(!before.equals(await notice()),'Hint must explain why it cannot recommend a safe move');
@@ -271,15 +269,15 @@ async function albumExpansion(browser,oldSize=10){
   await shot(`level-${oldSize+1}-from-v3`);
   await tap(g.tool(2));
   const newPage=await shot(`album-${oldSize+1}-to-${oldSize+10}`);
-  await tap(g.album(56,630));
+  await tap(g.albumPrev);
   const oldPage=await shot(`album-${oldSize-9}-to-${oldSize}`);
   assert.ok(!oldPage.equals(newPage));
-  await tap(g.album(261,548));
+  await tap(g.albumCard(oldLevel));
   assert.ok(!(await shot('old-level-detail')).equals(oldPage));
   await tap(g.album(180,606));
-  await tap(g.album(304,630));
+  await tap(g.albumNext);
   const playPage=await shot(`album-play-level-${oldSize+1}`);
-  await tap(g.album(99,181));
+  await tap(g.albumCard(oldSize,true));
   assert.equal((await read()).level,oldSize);
   assert.ok(!(await shot(`back-on-level-${oldSize+1}`)).equals(playPage));
  });
@@ -324,7 +322,7 @@ async function campaignFinale(browser){
    const picture=await shot(`complete-album-page-${page}`);
    if(preceding)assert.ok(!picture.equals(preceding));
    preceding=picture;
-   if(page>1)await tap(g.album(56,630));
+   if(page>1)await tap(g.albumPrev);
   }
   await reload();
   await tap(g.play);

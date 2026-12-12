@@ -7,37 +7,59 @@ namespace MosaicBurrow
     internal readonly struct BurrowLayout
     {
         internal readonly float Scale, Width, Height, Header, RowHeight;
-        internal readonly Rect Stage, Panel, SeatRow;
+        internal readonly Rect Stage, Panel, SeatRow, Notice;
+        internal readonly bool Landscape;
         internal readonly int Rows;
         private readonly int baseSeatCount, seatCount;
-        private readonly float seatWidth, seatHeight;
-        private const float GapHeight=10f, SupplyWindowHeight=143f, ToolGap=6f, ToolHeight=72f;
+        private readonly float seatWidth, supplyTop;
+        private const float CardHeight=52f, SupplyWindowHeight=3*CardHeight+4f, ToolHeight=72f;
 
+        internal static bool IsWide(float w, float h) => w >= h*1.2f;
+
+        // Home and its dialogs retain the original menu scale in both orientations.
         internal BurrowLayout(int w,int h) : this(w,h,null) {}
 
         internal BurrowLayout(int w,int h,LevelInfo level,int bonusSeatCount=0)
         {
             w=Mathf.Max(1,w); h=Mathf.Max(1,h);
-            Scale=Mathf.Min(w/358f,h/692f);
+            Landscape=level!=null && IsWide(w,h);
+            Scale=Landscape ? Mathf.Min(w/760f,h/436f) : Mathf.Min(w/358f,h/692f);
             Width=w/Scale; Height=h/Scale;
-            float total=Mathf.Min(Height,Width*2.14f);
-            float top=(Height-total)/2;
-            float col=Mathf.Min(Width-8,total*.525f);
             Rows=ColorTray.VisibleRows;
             baseSeatCount=level?.Seats ?? ColorTray.SlotCount;
             seatCount=baseSeatCount+bonusSeatCount;
-            seatHeight=baseSeatCount<=3?56f:52f;
-            RowHeight=52f;
-            float panelHeight=seatHeight+GapHeight+SupplyWindowHeight+ToolGap+ToolHeight;
-            Header=top+52f;
-            float left=(Width-col)/2f;
-            Panel=new Rect(left,top+total-panelHeight,col,panelHeight);
-            Stage=new Rect(left,Header,col,Panel.y-Header);
+            float seatHeight=baseSeatCount<=3?56f:52f;
+            RowHeight=CardHeight;
+            if(Landscape)
+            {
+                // Keep the ants' departure slots below the mosaic. Only the selection
+                // controls move to the right, so active routes still meet the same edge.
+                float left=(Width-760f)*.5f+4f, boardHeight=Mathf.Min(Height,480f);
+                Stage=new Rect(left,(Height-boardHeight)*.5f+8f,388f,boardHeight-seatHeight-20f);
+                const float panelHeight=4f+44f+8f+SupplyWindowHeight+16f+ToolHeight;
+                Header=(Height-panelHeight-52f)*.5f+52f;
+                Panel=new Rect(Stage.xMax+14f,Header,350f,panelHeight);
+                Notice=new Rect(Panel.x+4f,Header+4f,Panel.width-8f,44f);
+                supplyTop=Notice.yMax+8f;
+            }
+            else
+            {
+                float total=Mathf.Min(Height,Width*2.14f);
+                float top=(Height-total)*.5f;
+                float col=Mathf.Min(Width-8f,total*.525f);
+                float panelHeight=seatHeight+10f+SupplyWindowHeight+6f+ToolHeight;
+                Header=top+52f;
+                float left=(Width-col)*.5f;
+                Panel=new Rect(left,top+total-panelHeight,col,panelHeight);
+                Stage=new Rect(left,Header,col,Panel.y-Header);
+                Notice=new Rect(left+10f,Stage.yMax-52f,col-20f,44f);
+                supplyTop=Panel.y+seatHeight+10f;
+            }
             bool expanded=bonusSeatCount>0;
-            seatWidth=Mathf.Min(expanded?46f:50f,(col-(expanded?44f:58f))/seatCount);
+            seatWidth=Mathf.Min(expanded?46f:50f,(Stage.width-(expanded?44f:58f))/seatCount);
             float faceHeight=expanded?seatWidth:seatHeight;
             float rowWidth=seatCount*seatWidth;
-            SeatRow=new Rect((Width-rowWidth)*.5f,Panel.y+(seatHeight-faceHeight)*.5f,rowWidth,faceHeight);
+            SeatRow=new Rect(Stage.center.x-rowWidth*.5f,Stage.yMax+(seatHeight-faceHeight)*.5f,rowWidth,faceHeight);
         }
 
         internal Rect Seat(int index)
@@ -49,23 +71,50 @@ namespace MosaicBurrow
             return new Rect(SeatRow.x+column*seatWidth,SeatRow.y,seatWidth,SeatRow.height);
         }
 
-        internal Rect Guidance=>new Rect(Panel.x+3,Panel.y+seatHeight,Panel.width-6,GapHeight);
         private float ColumnWidth(int count)=>
             count<=3?Mathf.Min(68f,(Panel.width-38f)/count):Mathf.Min(62f,(Panel.width-16f)/count);
         internal Rect SupplyWell(int count)
         {
             float gridW=count*ColumnWidth(count)+14f;
-            return new Rect(Panel.center.x-gridW*.5f,Guidance.yMax,gridW,SupplyWindowHeight);
+            return new Rect(Panel.center.x-gridW*.5f,supplyTop,gridW,SupplyWindowHeight);
         }
         internal Rect Supply(int col,int row,int count)
         {
             float w=ColumnWidth(count);
-            return new Rect(Panel.center.x+(col-count*.5f)*w,Guidance.yMax+2f+row*RowHeight,w,RowHeight);
+            return new Rect(Panel.center.x+(col-count*.5f)*w,supplyTop+2f+row*RowHeight,w,RowHeight);
         }
         internal Rect Tool(int index)
         {
             float w=Panel.width/4;
             return new Rect(Panel.x+index*w,Panel.yMax-ToolHeight,w,ToolHeight);
         }
+    }
+
+    // Album pages retain their ten picture IDs through rotation. Result and detail
+    // keep the upright postcard size, including the area sampled by the sheen.
+    internal readonly struct AlbumLayout
+    {
+        internal const int PicturesPerPage = 10;
+        internal readonly bool Wide;
+        internal readonly float Width, Height;
+        internal AlbumLayout(bool wide)
+        {
+            Wide=wide;
+            Width=wide?864f:360f;
+            Height=wide?452f:680f;
+        }
+        internal Rect Tile(int tile)
+        {
+            int columns=Wide?5:2;
+            return new Rect(26+(tile%columns)*(Wide?164:162),
+                (Wide?112:115)+(tile/columns)*(Wide?126:97),Wide?156:146,Wide?116:89);
+        }
+        internal Rect Title(Rect card, bool collected) => collected
+            ? new Rect(card.x+6,card.yMax-33,card.width-12,30)
+            : new Rect(card.x+4,card.y+(Wide?27:18),card.width-8,30);
+        internal Rect Play(Rect r) => new Rect(r.x+9,r.y+(Wide?66:49),r.width-18,Wide?42:34);
+        internal Rect Previous => new Rect(Width*.5f-154,Height-73,60,47);
+        internal Rect Back => new Rect(Width*.5f-82,Height-73,164,47);
+        internal Rect Next => new Rect(Width*.5f+94,Height-73,60,47);
     }
 }

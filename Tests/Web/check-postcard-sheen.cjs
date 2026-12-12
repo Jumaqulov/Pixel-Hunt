@@ -63,12 +63,11 @@ async function test(browser,w){
   }
   await win(false);await wait(1060);await dump('win');await shot('settled');
   await win(true);await tap(g.album(96,602));await wait(420);await dump('replay');
-  await arm(false);await tap(g.album(99,150));await wait(480);await dump('detail');
-  await tap(g.album(180,600));await arm(false);await tap(g.album(180,632));await wait(480);await dump('back');
+  await arm(false);await tap(g.albumCard(0));await wait(480);await dump('detail');
+  await tap(g.album(180,600));await arm(false);await tap(g.albumBack);await wait(480);await dump('back');
   await reload();
-  // Album tab is centred one navigation cell to the left of Play.
-  await tap([w/2-Math.min(w,360*Math.min(w/358,t.h/692))/3,t.h-30]);
-  await arm(false);await tap(g.album(99,150));await wait(480);await dump('reload');
+  await tap(g.albumTab);
+  await arm(false);await tap(g.albumCard(0));await wait(480);await dump('reload');
   await win(true);await tap(g.album(180,539));await wait(420);await dump('next');assert.equal((await read()).level,1);
   await reload();await tap(g.gear);await tap(g.panel(280,342));assert.equal((await read(K.prefs)).reducedMotion,true);
   await win(true);await wait(1050);await dump('reduced');

@@ -22,8 +22,11 @@ entry(module,async(browser,width)=>{
   assert.ok(active.cards.some(c=>c.order===0&&c.seat===0));
   await wait(310);await shot('promoted');
   await tap(g.card(0,0));assert.ok((await read()).cards.some(c=>c.order===3&&c.seat>=0));
-  await tap(g.tool(2));await shot('album');await tap(g.album(180,632));
+  // Continue from the active card while the first workers are in flight.
+  await tap(g.tool(2));await shot('album');await tap(g.albumCard(0,true));
   await tap(g.tool(1));const boosted=await read();
   assert.equal(boosted.fast,true);assert.equal(boosted.speedBoostsLeft,0);
+  for(const order of [0,3])assert.ok(boosted.cards.some(c=>c.order===order&&c.seat>=0),
+   'Continuing a picture from its album card must keep the placed crates');
  });
 });

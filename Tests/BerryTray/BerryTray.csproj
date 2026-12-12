@@ -11,5 +11,7 @@
     <Compile Include="../../Unity3D/Assets/Burrow/PuzzleSolver.cs" Link="PuzzleSolver.cs" />
     <Compile Include="../../Unity3D/Assets/Burrow/EnergyWallet.cs" Link="EnergyWallet.cs" />
     <Compile Include="../../Unity3D/Assets/Burrow/MosaicRoutes.cs" Link="MosaicRoutes.cs" />
+    <Compile Include="../../Unity3D/Assets/Burrow/BurrowLayout.cs" Link="BurrowLayout.cs" />
+    <Compile Include="../Layout.cs" Link="Layout.cs" />
   </ItemGroup>
 </Project>

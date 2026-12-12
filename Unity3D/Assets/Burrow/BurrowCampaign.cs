@@ -80,7 +80,10 @@ namespace MosaicBurrow
         {
             get
             {
-                if (Tray == null || Progress != 0 || Working) return false;
+                // A player can already have spent a boost or earned a seat before
+                // the first card leaves. Neither restart nor Album may discard it.
+                if (Tray == null || Progress != 0 || Working || Fast || hintUsed ||
+                    HintsLeft != FreeHintsPerLevel || Tray.BonusSeatMask != 0) return false;
                 for (int i = 0; i < Tray.Slots.Length; i++)
                     if (Tray.Slots[i] != null) return false;
                 return true;

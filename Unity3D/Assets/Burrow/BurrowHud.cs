@@ -16,6 +16,8 @@ namespace MosaicBurrow
         private float rejectedAt=-1, shownProgress;
         private ColorTray.Card pressedCard;
         private int pressedColumn,pressedRow;
+        private Rect pressedHit;
+        private Vector2 pressedAt;
         private int lastProg=-1, lastTot=-1, lastEnergy=-1, lastMaxEnergy=-1, lastLvl=-1;
         private string lastLang, lastTimerSrc, cachedProgress="", cachedEnergy="", cachedLevel="", cachedHudTimer="";
         private static readonly Vector2[] StrokeOffsets={new(-1,0),new(1,0),new(0,-1),new(0,1),new(0,1.5f)};
@@ -84,7 +86,9 @@ namespace MosaicBurrow
             }
             if(e.type!=EventType.MouseUp || e.button!=0)return;
             Rect hit=l.Supply(pressedColumn,pressedRow,game.Level.Columns);
-            bool inside=hit.Contains(e.mousePosition);
+            // During a rise the box can move away from a stationary fingertip.
+            bool inside=hit.Contains(e.mousePosition) || (pressedHit.Contains(e.mousePosition) &&
+                (e.mousePosition-pressedAt).sqrMagnitude<=12*12);
             e.Use();
             CancelCard();
             if(!inside)return;
@@ -121,7 +125,7 @@ namespace MosaicBurrow
                     return;
                 }
             }
-            var l=game.Layout;
+            var l=game.HomeOpen ? new BurrowLayout(Screen.width,Screen.height) : game.Layout;
             var original=GUI.matrix;
             GUI.matrix=Matrix4x4.Scale(new Vector3(l.Scale,l.Scale,1));
             int view=game.AdWatching?9:game.EnergyOpen?10:game.RestartOpen?1:game.CollectionOpen?(PostcardUI.DetailOpen?3:2):
@@ -169,19 +173,24 @@ namespace MosaicBurrow
                 Supply(l,true);
                 Seats(l,true);
                 Tools(l,true);
-                string noticeText=game.RewardAdNotice ?? game.CardHintText;
-                if(noticeText!=null)
-                {
-                    float maxW=Mathf.Max(160f,l.Stage.width-48f);
-                    float fitW=Words.Fit(display,noticeText,13,maxW-24f);
-                    float pillW=Mathf.Clamp(fitW+26f,168f,maxW);
-                    Rect notice=new(l.Stage.center.x-pillW*.5f,l.Stage.yMax-36f,pillW,24f);
-                    Box(notice,DockRim,12f);
-                    Box(Inset(notice,1.4f,1.4f),Deep,10.6f);
-                    StrokedLabel(Inset(notice,8f,0f),noticeText,13,Color.white,Navy);
-                }
+                if(e.type==EventType.Repaint)DrawGuidance(l.Notice);
             }
             finally {MenuKeys.End();GUI.matrix=original;}
+        }
+
+        private void DrawGuidance(Rect area)
+        {
+            var (title,detail)=game.Guidance();
+            if(string.IsNullOrEmpty(title))return;
+            float w=Words.Fit(display,title,15,area.width-20);
+            if(detail!=null)w=Mathf.Max(w,Words.Fit(display,detail,13,area.width-20));
+            float width=Mathf.Clamp(w+24,160,area.width),height=detail==null?26:42;
+            Rect pill=new(area.center.x-width/2,area.yMax-height,width,height);
+            Box(pill,DockRim,12);
+            Box(Inset(pill,1.4f,1.4f),Deep,10.6f);
+            StrokedLabel(new(pill.x+8,pill.y+1,width-16,detail==null?24:21),title,15,
+                detail==null?Color.white:Gold,Navy);
+            if(detail!=null)StrokedLabel(new(pill.x+8,pill.y+20,width-16,20),detail,13,Color.white,Navy);
         }
 
         private void DrawBlurredGameplayBackground(BurrowLayout l)
@@ -235,14 +244,14 @@ namespace MosaicBurrow
                 finally { GUI.EndGroup(); }
             }
 
-            Texture2D[] icons={hint,speed2x,album,restart};
             for(int i=0;i<4;i++)
             {
+                var icon=i switch { 0=>hint,1=>speed2x,2=>album,_=>restart };
                 Rect hit=l.Tool(i);
                 Rect ring=new(hit.center.x-28f,hit.y+2f,56f,56f);
                 MenuUI.DrawBlurredSprite(ring,medallion,3.6f,0.85f);
                 float ico=i==1?34f:30f;
-                MenuUI.DrawBlurredSprite(new(ring.center.x-ico*.5f,ring.center.y-ico*.54f,ico,ico),icons[i],3.2f,0.75f);
+                MenuUI.DrawBlurredSprite(new(ring.center.x-ico*.5f,ring.center.y-ico*.54f,ico,ico),icon,3.2f,0.75f);
             }
             MenuUI.DrawModalCurtain(l);
         }
@@ -294,6 +303,7 @@ namespace MosaicBurrow
             Rect tag=new(plaque.x+38f,plaque.y+1.75f,72f,15f);
             if(game.SaveFailed)
             {
+                tag=Inset(tag,-6f,0);
                 Box(Inset(tag,1f,1f),Red,6.5f);
                 Label(tag,Words.Unsaved,11,Color.white);
             }
@@ -401,6 +411,7 @@ namespace MosaicBurrow
         {
             int cols=game.Level.Columns;
             bool full=game.Tray.FreeSlot<0;
+            int lesson=game.LessonLane;
             Rect well=l.SupplyWell(cols);
             Box(new(well.x,well.y+3f,well.width,well.height),new Color(.02f,.07f,.20f,.42f),12f);
             Box(well,new Color(.24f,.38f,.58f,.70f),12f);
@@ -425,7 +436,7 @@ namespace MosaicBurrow
                         float sideH=hit.height-4f;
                         Rect r=new(hit.center.x-sideW*.5f,hit.center.y-sideH*.5f,sideW,sideH);
                         int id=col*ColorTray.VisibleRows+row;
-                        bool ok=game.Usable(col,row),show=game.HintOn(col,row);
+                        bool ok=game.Usable(col,row),show=game.HintOn(col,row) || (row==0 && col==lesson);
                         float age=(game.HudTime-rejectedAt)/.23f;
                         if(rejected==id && age>=0 && age<1)
                         {
@@ -447,20 +458,20 @@ namespace MosaicBurrow
                             e.mousePosition.y>=0f && e.mousePosition.y<clip.height && hit.Contains(e.mousePosition))
                         {
                             pressedCard=card;pressedColumn=col;pressedRow=row;
+                            pressedAt=e.mousePosition+clip.position;pressedHit=hitWorld;
                             e.Use();
                         }
                     }
                 }
             }
             finally { GUI.EndGroup(); }
-            Box(new(clip.x,well.yMax-10f,clip.width,8.5f),new Color(.04f,.10f,.22f,.42f),6f);
         }
 
         private void Tools(BurrowLayout l,bool interactive)
         {
             int? hintStock=game.UnlimitedHints?null:game.HintsLeft;
-            if(Tool(l.Tool(0),hint,Words.Hint,interactive,hintStock))game.ShowHint();
-            if(Tool(l.Tool(1),speed2x,null,interactive,game.SpeedBoostsLeft,highlightRim:game.EffectiveFast))
+            if(Tool(l.Tool(0),hint,Words.Hint,interactive && !game.Tray.SupplyEmpty,hintStock))game.ShowHint();
+            if(Tool(l.Tool(1),speed2x,game.EffectiveFast?Words.Active:Words.Speed,interactive,game.SpeedBoostsLeft,highlightRim:game.EffectiveFast))
                 game.UseSpeedBoost();
             if(Tool(l.Tool(2),album,Words.Album,true))game.OpenCollection();
             if(Tool(l.Tool(3),restart,Words.Retry,true))game.RequestRestart();
@@ -483,14 +494,15 @@ namespace MosaicBurrow
             }
             StrokedLabel(new(rib.x+16f,rib.y+2f,rib.width-32f,rib.height-8f),Words.NoMoves.ToUpper(),19,Color.white,Navy);
 
-            Rect card=new(cx-132f,cab.y+40f,264f,44f);
+            Rect card=new(cx-132f,cab.y+34f,264f,54f);
             Box(card,Hex("#B2CCF3"),13f);
             Box(Inset(card,1.2f,1.2f),Hex("#D5E6FE"),11.8f);
-            Rect ePill=new(cx-88f,cab.y+48f,176f,28f);
+            Label(new(cx-127f,cab.y+35f,254f,20f),Words.SlotsStuck,13,Ink);
+            Rect ePill=new(cx-118f,cab.y+56f,236f,27f);
             Box(ePill,empty?Hex("#FF647C"):DockRim,14);
             Box(Inset(ePill,1.5f,1.5f),empty?Hex("#5A1428"):Hex("#102754"),12.5f);
-            if(empty && game.AdErrorNotice)
-                StrokedLabel(Inset(ePill,6,0),Words.AdFailed,13,Color.white,Deep);
+            if(empty && (game.SaveFailed || game.AdErrorNotice))
+                StrokedLabel(Inset(ePill,6,0),game.SaveFailed?Words.SaveBeforeAd:Words.AdFailed,13,Color.white,Deep);
             else
                 DrawBoltLabel(ePill,"-1   ·   "+game.Energy+"/"+game.MaxEnergy,14,18f,5f);
 

@@ -86,15 +86,36 @@ function inspect(s,previous=false){
  return s;
 }
 function geometry(w,h){
- const s=Math.min(w/358,h/692),col=Math.min(w/s-8,692*.525);
+ const menuScale=Math.min(w/358,h/692),wide=w>=1.2*h;
+ const s=wide?Math.min(w/760,h/436):menuScale,W=w/s,H=h/s;
+ // Match BurrowLayout. The dock stays under the board while the header,
+ // notices, cards and tools share a separate column on wide screens.
+ const total=wide?Math.min(H,480):Math.min(H,W*2.14),top=(H-total)/2;
+ const col=wide?350:Math.min(W-8,total*.525);
+ const controls=wide?W/2+201:W/2,board=wide?W/2-182:W/2;
+ const header=wide?(H-356)/2:top,dock=top+total-(wide?64:300);
+ const supply=wide?header+108:dock+62,tools=supply+160+(wide?16:6);
+ const notice={x:Math.round((controls-col/2+(wide?4:10))*s),y:Math.round((wide?header+56:dock-52)*s),
+  width:Math.round((col-(wide?8:20))*s),height:Math.round(44*s)};
  const fit=(W,H,x,y,k=Math.min(w/W,h/H),cy=h/2)=>[w/2+(x-W/2)*k,cy+(y-H/2)*k];
- const home=(x,y)=>fit(360,620,x,y,Math.min(w/360,(h-74*s)/620),(h-74*s)/2);
+ const home=(x,y)=>fit(360,620,x,y,Math.min(w/360,(h-74*menuScale)/620),(h-74*menuScale)/2);
+ const aw=wide?864:360,ah=wide?452:680;
+ const albumFooter=offset=>fit(aw,ah,aw/2+offset,ah-49.5);
+ const albumCard=(index,play=false)=>{
+  const tile=index%10,cols=wide?5:2;
+  const x=26+(tile%cols)*(wide?164:162)+(wide?78:73);
+  const y=(wide?112:115)+Math.floor(tile/cols)*(wide?126:97)+(play?(wide?87:66):(wide?58:44.5));
+  return fit(aw,ah,x,y);
+ };
  return {home,play:home(180,506),gear:home(330,32),panel:(x,y)=>fit(360,500,x,y),album:(x,y)=>fit(360,680,x,y),
-  restart:yes=>[w/2,h/2+s*(yes?68:4)],loss:[w/2,h/2+18*s],pause:[w/2+(30-col/2)*s,28*s],
-  tool:i=>[w/2+(i-1.5)*col*s/4,h-36*s],seat:i=>[w/2+(i-2)*50*s,h-257*s],
-  bonusSeat:side=>[w/2+(side===0?-3:3)*Math.min(46,(col-44)/7)*s,h-257*s],
+  albumTab:[w/2-Math.min(w,460*menuScale)/3,h-37*menuScale],notice,
+  albumCard,albumBack:albumFooter(0),albumPrev:albumFooter(-124),albumNext:albumFooter(124),
+  restart:yes=>[w/2,h/2+s*(yes?68:4)],loss:[w/2,h/2+18*s],rewardOffer:watch=>[w/2,h/2+s*(watch?9:71)],
+  pause:[(controls+30-col/2)*s,(header+26)*s],
+  tool:i=>[(controls+(i-1.5)*col/4)*s,(tools+36)*s],seat:i=>[(board+(i-2)*50)*s,(dock+26)*s],
+  bonusSeat:side=>[(board+(side===0?-3:3)*Math.min(46,((wide?388:col)-44)/7))*s,(dock+26)*s],
   card:(level,i,row=0)=>{const n=levels[level].cols,dx=n===3?Math.min(68,(col-38)/n):Math.min(62,(col-16)/n);
-   return [w/2+(i+.5-n/2)*dx*s,h-(193-52*row)*s]}};
+   return [(controls+(i+.5-n/2)*dx)*s,(supply+28+52*row)*s]}};
 }
 async function play(browser,name,w,options,fn){
  const h=sizes[w],touch=w<h,dir=folder(name+'-'+w),g=geometry(w,h),errors=[];
@@ -137,4 +158,4 @@ function entry(mod,run){
  mod.exports=run;
  if(require.main===mod)require('./test-browser.cjs').withChrome(b=>run(b,...process.argv.slice(2))).catch(e=>{console.error(e);process.exitCode=1});
 }
-module.exports={assert,fs,path,levels,palette,K,prefs,sizes,root,folder,fresh,previousDeal,validatePreviousDeals,last,inspect,play,entry};
+module.exports={assert,fs,path,levels,palette,K,prefs,sizes,root,folder,fresh,previousDeal,validatePreviousDeals,last,inspect,geometry,play,entry};

@@ -595,6 +595,13 @@ namespace MosaicBurrow
         {
             if (!Ready) return;
             SyncDock3D();
+            // Home and its child dialogs draw an opaque full-screen backdrop.
+            if (HomeOpen)
+            {
+                blurCached = false;
+                if (gladeCamera != null && gladeCamera.enabled) gladeCamera.enabled = false;
+                return;
+            }
             if (!GameplayModalOpen)
             {
                 blurCached = false;

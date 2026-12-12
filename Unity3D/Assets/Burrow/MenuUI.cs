@@ -280,7 +280,7 @@ namespace MosaicBurrow
                     else if(t==2 && tabGear!=null)
                         GUI.DrawTexture(new Rect(tab.center.x-15,barY+10,30,30),tabGear);
                 }
-                string label=t==0?Words.Album:t==1?Words.Play:Words.Settings;
+                string label=t==0?Words.Album:t==1?(g.HasStarted?Words.Continue:Words.Play):Words.Settings;
                 Color capCol=t==1?Hex("#FFD946"):Hex("#DCEBFF");
                 StrokedText(new Rect(tab.x+4,l.Height-25,tab.width-8,20),label,14,capCol,Hex("#071D4E"));
                 if(MenuKeys.Button(tab))
@@ -344,6 +344,8 @@ namespace MosaicBurrow
             if(Key(new(40,223,280,58),Words.Settings,EnamelKey.Sapphire,21,Symbol.Settings)){g.OpenSettings();return;}
             if(Key(new(40,292,280,58),Words.Restart,EnamelKey.Sapphire,21,Symbol.Restart)){g.RequestRestart();return;}
             if(Key(new(40,361,280,58),Words.Home,EnamelKey.Amber,21,Symbol.Home))g.GoHome();
+            Text(new(34,422,292,22),g.SaveFailed?Words.GameNotSaved:Words.StarNote(0),14,
+                g.SaveFailed?Hex("#AE1836"):SubInk);
         }
 
         private static void DrawBoltLabel(Rect box,string label,int fontSize,float iconSize,float gap,Color fill,Color stroke)
@@ -378,7 +380,8 @@ namespace MosaicBurrow
             Rect card=full?new(40,156+dy,280,92):new(40,162+dy,280,92);
             Card(card);
             Text(new(54,card.y+7,252,24),empty?Words.FreeRetryPrompt:Words.EnergyReady,15,Ink);
-            NoteText(new(54,card.y+33,252,52),empty && g.AdErrorNotice?Words.AdFailed:Words.EnergyRule,13,empty && g.AdErrorNotice?Hex("#C92A42"):SubInk);
+            bool warn=empty && (g.SaveFailed || g.AdErrorNotice);
+            NoteText(new(54,card.y+33,252,52),warn?(g.SaveFailed?Words.SaveBeforeAd:Words.AdFailed):Words.EnergyRule,13,warn?Hex("#C92A42"):SubInk);
 
             if(empty)
             {
@@ -463,8 +466,8 @@ namespace MosaicBurrow
             LanguageKey(232,Words.Russian,"Русский");
 
             Card(new(28,130,304,56));
-            Text(new(38,130,96,56),Words.Speed,19,Ink);
-            Text(new(140,130,182,56),g.EffectiveFast?"2×":"1×",23,SubInk);
+            Text(new(38,130,178,56),Words.CurrentSpeed,19,Ink);
+            Text(new(216,130,106,56),g.EffectiveFast?"2×":"1×",23,SubInk);
 
             Volume(g,192,true);
             Volume(g,254,false);
@@ -511,8 +514,19 @@ namespace MosaicBurrow
             Card(new(28,y,304,56));
             Text(new(38,y,96,56),music?Words.Music:Words.Effects,19,Ink);
             if(SoundKey(new(140,y+5,48,46),"-",EnamelKey.Slate,24))g.SetSound(music,-1);
-            if(SoundKey(new(194,y+5,76,46),level>0?(25*level)+"%":Words.Off,
-                level>0?EnamelKey.Sapphire:EnamelKey.Slate,16))g.SetSound(music,0);
+            Rect toggle=new(194,y+5,76,46);
+            var tint=level>0?EnamelKey.Sapphire:EnamelKey.Slate;
+            var cap=EnamelKey.Draw(toggle,tint);
+            if(Event.current.type==EventType.Repaint)
+            {
+                float x=cap.x+9,cy=cap.center.y;
+                Box(new(x,cy-3,4,6),Color.white,1);
+                for(int i=0;i<5;i++)Box(new(x+3+i,cy-3-i,1.3f,6+2*i),Color.white,0);
+                if(level>0)Box(new(x+10,cy-4,2,8),Color.white,1);
+                else Box(new(x-1,cy-1,14,2),Hex("#FC5F73"),1);
+                StrokedText(new(cap.x+23,cap.y,cap.width-26,cap.height),level>0?(25*level)+"%":Words.Off,15,Color.white,EnamelKey.StrokeFor(tint));
+            }
+            if(MenuKeys.Button(toggle))g.SetSound(music,0);
             if(SoundKey(new(276,y+5,46,46),"+",EnamelKey.Slate,24))g.SetSound(music,1);
         }
 

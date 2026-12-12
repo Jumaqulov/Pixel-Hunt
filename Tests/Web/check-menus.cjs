@@ -9,7 +9,11 @@ entry(module,async(browser,width)=>{
   const prefs=await read(K.prefs);
   assert.deepEqual(prefs,{version:2,fast:false,reducedMotion:true,music:-2,effects:-3});
   await tap(g.panel(180,430));await reload();assert.equal(await read(),null);
-  await tap(g.play);const initial=inspect(await read());
+  // A new player can enter the first picture from the album without making
+  // browsing itself create a campaign.
+  await tap(g.albumTab);await shot('first-album');assert.equal(await read(),null);
+  await tap(g.albumCard(0,true));const initial=inspect(await read());
+  assert.equal(initial.level,0);
   assert.equal(initial.fast,false);assert.equal(initial.speedBoostsLeft,1);
   if(w===907)await key('1');else await tap(g.card(0,0));
   await until(s=>s.trips.some(t=>t.carrying));

@@ -1124,6 +1124,7 @@ internal static class Verify
     public static void Main()
     {
         ValidateCatalog();
+        VerifyLayout.Validate();
         ShapedSilhouetteRouting();
         FrontRowAndWaitingSlots();
         RoundTripAndPreferences();
