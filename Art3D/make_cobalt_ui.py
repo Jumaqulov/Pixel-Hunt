@@ -1,6 +1,7 @@
 """Generate Variant-2 Cobalt-Blue & Metallic-Gold UI textures and 3D wooden crates."""
 from __future__ import annotations
 
+import argparse
 from math import cos, pi, sin, sqrt
 from pathlib import Path
 import re
@@ -188,11 +189,12 @@ def make_title_logo() -> None:
 def extract_mascot_island(source_path: Path | None = None) -> None:
     """Border flood-fill chroma-key isolated 3D Corgi-on-island onto transparent MenuDiorama.png."""
     if source_path is None:
-        source_path = Path(
-            r"C:\Users\Developartwo\.gemini\antigravity\brain\c659cf10-2b61-4ede-bd7c-92c678ffb18c\corgi_island_centerpiece_magenta_v2_1796811063108.jpg"
-        )
-    if not source_path.exists():
+        if not (RES / "MenuDiorama.png").is_file():
+            raise FileNotFoundError("Restore MenuDiorama.png or supply --mascot-source PATH.")
+        print("Keeping the checked-in MenuDiorama.png. Pass --mascot-source PATH to regenerate it.")
         return
+    if not source_path.is_file():
+        raise FileNotFoundError(f"Mascot source not found: {source_path}")
     im = Image.open(source_path).convert("RGBA")
     arr = np.array(im, dtype=np.float32)
     h_src, w_src = arr.shape[:2]
@@ -940,9 +942,16 @@ def make_hud_plaque() -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mascot-source", type=Path, help="Optional magenta-background Corgi image")
+    args = parser.parse_args()
+    # Validate inputs before overwriting any generated textures.
+    try:
+        extract_mascot_island(args.mascot_source)
+    except OSError as error:
+        parser.error(str(error))
     make_cobalt_backdrop()
     make_title_logo()
-    extract_mascot_island()
     make_wooden_crates()
     make_numbers_sheet()
     make_medallions_and_chrome()

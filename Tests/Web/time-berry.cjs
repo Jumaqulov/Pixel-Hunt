@@ -1,11 +1,15 @@
 /* Two release builds, identical 2x input schedule. Seed only an untouched unlocked
    board. All 70 selections go through Chrome's normal mouse input. */
 const fs=require('fs'),path=require('path'),assert=require('assert/strict');
-const {launchBrowser}=require('./test-browser.cjs');
 const file=n=>fs.readFileSync(path.join(__dirname,'../../Unity3D/Assets/Burrow',n+'.cs'),'utf8');
 const palette=file('BerryPicture').match(/Symbols = "(\w+)"/)[1];
 const cells=[...file('BerryPicture').matchAll(/"([A-Z]{36})"/g)].map(m=>m[1]).join('');
 const cards=[...file('BerryDeck').matchAll(/\((\d+), '(.)', (\d+), (\d+)\)/g)].map(([,l,c,n,i])=>({lane:+l,pigment:palette.indexOf(c),size:+n,order:+i,seat:-1}));
+if(cells.length!==36*44 || cards.length!==70){
+ console.error('Historical 1.1.0 / 1.1.1 timing fixture requires the original 36x44 berry and 70 cards. For the current catalog use Tools/test_rules.ps1 -Pace.');
+ process.exit(2);
+}
+const {launchBrowser}=require('./test-browser.cjs');
 const key='pixelhunt.progress.v1',old=process.argv[2]==='old',name=old?'old':'new';
 const url=process.env.PIXELHUNT_ORIGIN||'http://127.0.0.1:'+(old?8524:8523);
 const out=process.env.PIXELHUNT_TEST_OUTPUT||require('os').tmpdir();

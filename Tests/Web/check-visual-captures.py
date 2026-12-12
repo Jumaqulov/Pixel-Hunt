@@ -1,10 +1,14 @@
 """Check actual 390px captures against projected top faces, not just game state."""
 import json
 import math
+import re
 from pathlib import Path
 from PIL import Image
 
 base=Path(__file__).resolve().parents[2]/'Builds'/'Visual'
+rows=re.findall(r'"([A-Z]{36})"',(base.parents[1]/'Unity3D/Assets/Burrow/BerryPicture.cs').read_text())
+if len(rows)!=44:
+    raise SystemExit("Historical 1.2.0 capture check requires its original 36x44 BerryPicture.cs and Builds/Visual captures.")
 for tag in ('before','after','overhead'):
     for speed in (1,2):
         stem=f'heart-390-{speed}x-'
@@ -33,8 +37,6 @@ for tag,pitch in [('after',72),('overhead',86)]:
                     (32+692-panel-1)*scale/2+(((r-(h-1)/2)*cell-(top+bottom)/2)*si-.075*co)*px)
         if dense:
             # Deduce open violet cells from the actual snapshot, excluding reservations.
-            import re
-            rows=re.findall(r'"([A-Z]{36})"',(base.parents[1]/'Unity3D/Assets/Burrow/BerryPicture.cs').read_text())
             s=json.loads((base/tag/'berry-390-1x-state.json').read_text())['hint']
             empty=set(s['delivered'])|{t['target'] for t in s['trips'] if t['carrying']}
             busy={t['target'] for t in s['trips']}
