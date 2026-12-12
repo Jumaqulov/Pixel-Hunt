@@ -177,6 +177,7 @@ namespace MosaicBurrow
         internal static string FrontFirst => Pick("Avval shu ustunning oldingi kartasini yuboring.", "Choose the top card in this column first.", "Сначала выберите верхнюю карту столбца.");
         internal static string Working => Pick("Chumolilar ishlayapti", "The ants are working", "Муравьи работают");
         internal static string FreeSlot => Pick("Avval joy bo‘shating.", "Free a slot first.", "Сначала освободите ячейку.");
+        internal static string NoSafeHint => Pick("Xavfsiz yurish topilmadi. Yordam sarflanmadi.", "No safe move found. Hint not used.", "Безопасный ход не найден. Подсказка сохранена.");
         internal static string WaitForFreeSlot => Pick("Slotlar band. Bittasi bo‘shashini kuting.", "All slots are full. Wait for one to free up.", "Все ячейки заняты. Дождитесь свободной.");
         internal static string Closed => Pick("Bu rangga hali yo‘l yo‘q.", "This color has no open path yet.", "К этому цвету пока нет пути.");
         internal static string Ready => Pick("Kartani yuborish mumkin.", "This card is ready to send.", "Карту можно отправить.");

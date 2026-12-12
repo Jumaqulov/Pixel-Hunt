@@ -766,6 +766,21 @@ internal static class Verify
               primary.Tray.Peek(2, 0)?.Order == 9 && primary.Tray.OpenCount(0, 0, primary.Routes) > 0 &&
               primary.Tray.OpenCount(2, 0, primary.Routes) > 0,
             "Tropical Parrot fork must offer two ready Cherry cards with two slots left.");
+        int hint = PuzzleSolver.ChooseHintLane(level, primary.CopyBoard(level), primary.Tray.Capture(), primary.Routes);
+        Check(hint > 0, "The hint must find a continuation and avoid the long Cherry in lane 0.");
+        var trap = new SettledRun(level, primary);
+        PlayOrders(level, trap, new[] { 32 }, "Tropical Parrot long Cherry trap");
+        Check(trap.Occupied == 4, "Long Cherry must consume the fourth slot.");
+        Check(PuzzleSolver.ChooseHintLane(level, trap.CopyBoard(level), trap.Tray.Capture(), trap.Routes) == -1,
+            "A free fifth slot cannot justify a hint if every choice loses.");
+        for (int lane = 0; lane < level.Columns; lane++)
+        {
+            Check(trap.Tray.OpenCount(lane, 0, trap.Routes) == 0, "Long Cherry trap has a ready out.");
+            var loss = new SettledRun(level, trap);
+            Check(loss.TrySend(lane) && loss.Delivered == trap.Delivered && loss.Tray.FreeSlot < 0 && !loss.Tray.Working(loss.Routes),
+                "Each remaining legal choice must turn the trap into a full stalling loss.");
+        }
+
         PlayOrders(level, primary, TropicalWin, "Tropical Parrot short Cherry and Sunny escape");
         CheckClear(level, primary, "Tropical Parrot short Cherry solution");
 
@@ -774,19 +789,6 @@ internal static class Verify
         var alternateSolution = RunGreedy(level, alternate, MinOrder);
         CheckClear(level, alternate, "Tropical Parrot Tan-first solution");
         Console.WriteLine($"Tropical Parrot alternate continuation: {string.Join(",", alternateSolution)}.");
-
-        for (int lane = 0; lane < level.Columns; lane++)
-        {
-            var trap = new SettledRun(level, 5);
-            PlayOrders(level, trap, TropicalFork, "Tropical Parrot shared opening");
-            PlayOrders(level, trap, new[] { 32 }, "Tropical Parrot long Cherry trap");
-            Check(trap.Occupied == 4, "Long Cherry must consume the fourth slot.");
-            for (int c = 0; c < level.Columns; c++)
-                Check(trap.Tray.OpenCount(c, 0, trap.Routes) == 0, "Long Cherry trap has a ready out.");
-            int before = trap.Delivered;
-            Check(trap.TrySend(lane) && trap.Delivered == before && trap.Tray.FreeSlot < 0 && !trap.Tray.Working(trap.Routes),
-                "Each remaining legal choice must turn the trap into a full stalling loss.");
-        }
 
         var first = new SettledRun(level, 5);
         RunGreedy(level, first, (_, ready) => ready[0]);

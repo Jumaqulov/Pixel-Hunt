@@ -10,7 +10,8 @@ namespace MosaicBurrow
         private float slotHintUntil;
         internal int HintsLeft { get; private set; } = FreeHintsPerLevel;
         internal bool UnlimitedHints => LevelIndex == 0;
-        internal string CardHintText => Tray.FreeSlot<0 && HudTime<slotHintUntil ? Words.WaitForFreeSlot : null;
+        internal string CardHintText => Tray.FreeSlot<0 && HudTime<slotHintUntil ? Words.WaitForFreeSlot :
+            HudTime<messageUntil ? message?.Invoke() : null;
         private ColorTray.Card nextAfterRecall;
         private int recallLane;
         private bool inspectingBoard;
@@ -119,6 +120,7 @@ namespace MosaicBurrow
 
         private bool TryShowHint()
         {
+            rewardAdNoticeUntil=0;
             recallSeat=-1;
             if(Tray.FreeSlot<0){
                 HintLane=-1;
@@ -128,6 +130,10 @@ namespace MosaicBurrow
             if(HighlightPigment>=0){
                 hintUntil=Tutorial?float.PositiveInfinity:Time.unscaledTime+6;
                 messageUntil=0;
+                return false;
+            }
+            if(Tray.SupplyEmpty){
+                Notify(()=>Words.Working);
                 return false;
             }
             int[,] futureBoard=(int[,])tileColors.Clone();
@@ -158,31 +164,9 @@ namespace MosaicBurrow
                 ApplyHint(solvedLane,0);
                 return true;
             }
-            int best=-1,depth=-1,order=int.MaxValue;
-            for(int i=0;i<Level.Columns;i++)for(int j=0;j<ColorTray.VisibleRows;j++){
-                var card=Tray.Peek(i,j);
-                if(card!=null && card.Order<order && Usable(i,j) && OpenCount(i,j)>0){best=i;depth=j;order=card.Order;}
-            }
-            if(best<0){
-                for(int i=0;i<Level.Columns;i++){
-                    var card=Tray.Peek(i,0);
-                    if(card!=null && Usable(i,0)){
-                        int nextOrder=Tray.Peek(i,1)?.Order ?? card.Order;
-                        if(nextOrder<order){best=i;depth=0;order=nextOrder;}
-                    }
-                }
-            }
-            if(best>=0){
-                ApplyHint(best,depth);
-                return true;
-            }
-            HintLane=best;HintDepth=depth;hintUntil=Tutorial?float.PositiveInfinity:Time.unscaledTime+6;
-            messageUntil=0;
-            if(!Working && FindRecall(out int seat,out int lane,out int row)){
-                recallSeat=seat;HintLane=lane;HintDepth=row;
-                // Nothing can change until the player acts. Keep both steps lit.
-                hintUntil=float.PositiveInfinity;
-            }
+            // An exposed color can still force a loss. Charge only for a verified continuation.
+            HintLane=-1;
+            Notify(()=>Words.NoSafeHint);
             return false;
         }
 

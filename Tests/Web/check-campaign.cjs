@@ -202,9 +202,9 @@ async function endings(browser,start=3){
 }
 async function tropical(browser,winning){
  const i=9,fork=traceOrders('TropicalFork');
- const route=winning?[...fork,...traceOrders('TropicalWin')]:[...fork,32,34];
+ const route=winning?[...fork,...traceOrders('TropicalWin')]:[...fork,32];
  await play(browser,winning?'parrot-escape':'parrot-trap',390,{seed:{[K.game]:fresh(i),[K.prefs]:{...prefs,reducedMotion:true}}},async t=>{
-  const {g,tap,until,shot,write}=t;
+  const {g,tap,until,shot,write,read,p,w,h}=t;
   await tap(g.play);await shot('opening');
   const {state,steps}=await playTrace(t,i,route,{finish:winning,captureAt:winning?[9,30]:[32]});
   assert.equal(steps[fork.length-1].slots.length,3);
@@ -213,9 +213,24 @@ async function tropical(browser,winning){
   assert.equal(cherry.slots.length,4);
   if(winning)assert.ok(steps[fork.length+1].delivered>cherry.delivered,'Sunny did not free the waiting route');
   if(!winning){
-   assert.equal(state.cards.filter(c=>c.seat>=0).length,5);
-   assert.deepEqual(state.trips,[]);
+   // Every remaining choice loses. Hint must show a notice without debiting stock or mastery.
+   assert.equal(state.hintsLeft,3);
+   assert.equal(state.hintUsed,false);
+   const scale=Math.min(w/358,h/692);
+   const notice=()=>p.screenshot({clip:{x:Math.round(w*.16),y:Math.round(h-319*scale),
+    width:Math.round(w*.68),height:Math.round(24*scale)}});
+   const before=await notice();
+   await tap(g.tool(0));
+   assert.ok(!before.equals(await notice()),'Hint must explain why it cannot recommend a safe move');
+   await shot('no-safe-hint');
+   assert.deepEqual(await read(),state);
+   assert.equal(state.cards.find(c=>c.lane===0&&c.seat<0).order,34);
+   await tap(g.card(i,0));
    const loss=inspect(await until(s=>s.energyState?.penalized===true));
+   assert.equal(loss.cards.filter(c=>c.seat>=0).length,5);
+   assert.deepEqual(loss.trips,[]);
+   assert.equal(loss.hintsLeft,state.hintsLeft);
+   assert.equal(loss.hintUsed,false);
    assert.equal(loss.energyState.energy,4);
    await shot('no-moves');write('loss',loss);
   }
