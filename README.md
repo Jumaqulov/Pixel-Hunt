@@ -1,8 +1,15 @@
-# PixelHunt 2.13.8
+# PixelHunt 2.13.9
 
 Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yo‘l ochib, qirqta mozaika otkritkasini yig‘ing.
 
 [Lokal o‘yin](http://127.0.0.1:8523/) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
+
+## 2.13.9
+
+- 11–40-bosqichlarda qutilar tanlanganda nishonlar rejalashtiriladi. Chumoli yo‘l ochilganda jo‘naydi. Tayyor yechimlar 1× va 2× tezlikda hamda yurishlar orasida kutib o‘ynalganda ishlaydi.
+- 1–3-bosqichlarda hisoblagich, kutayotgan quti va ochiladigan ranglar tushuntiriladi. Dars Yordam sarflamaydi. Ishlayotgan va kutayotgan qutilar alohida belgilanadi.
+- Keng ekranda mozaika chapda, boshqaruvlar o‘ngda. Albomda uzun nomlarga ikki qator ajratiladi. Joriy urinishni albomdan davom ettirish mumkin.
+- Qayta boshlashda faol bonuslar himoyalanadi. Reklama oldidan mukofot sharti va saqlov tekshiriladi. Saqlov vaqtincha ishlamasa o‘yin yozishni qayta urinadi.
 
 ## 2.13.8
 
@@ -88,22 +95,25 @@ Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi pi
 
 ## Saqlov
 
+- 11–40-bosqichlar uchun v3 saqloviga ixtiyoriy `dispatchPlan` maydoni qo‘shildi. Eski v3 faylida bu maydon bo‘lmasa, avval yo‘ldagi chumolilar va ular band qilgan piksellar tiklanadi. So‘ng qolgan yuk uchun navbat tuziladi.
+- «Saqlanmadi» ko‘rinsa, o‘yinni ochiq qoldiring. Vaqtinchalik yozish xatosida o‘yin qayta urinadi. Boshqa oynada holat o‘zgargan bo‘lsa, amaldagi saqlov ustiga yozilmaydi. Bunday holatda oxirgi saqlangan o‘yinni qayta ochish kerak.
+
 - Yangi kampaniya `pixelhunt.progress.v3` kalitiga yoziladi. `pixelhunt.progress.v1` o‘zgarishsiz qoladi. Undagi v1 yoki v2 eski kolleksiya bo‘lsa, menyu yangi rasmlar birinchi darajadan boshlanishini tushuntiradi. Eski albomni avvalgi mos versiyada ochish mumkin.
 - `stars` 1–26-darajalardagi, `starsHigh` 27–40-darajalardagi eng yaxshi natijalarni saqlaydi. Eski v3 albomlar va davom etayotgan raundlar shu kalit orqali tiklanadi.
 - Eski kalitdagi v3 holati tekshirilib, yangi kalitga nusxalanadi. Keyingi ochilishda yangi kalit ustuvor. Eski energiya qiymati birinchi ochilishda o‘qiladi. Keyingi saqlovlarda doska va energiya bitta yozuvga tushadi, shu sabab qayta boshlash saqlanmasa, eski doska o‘zining energiya holati bilan qaytadi.
 - Berry Kitty yoki Tropical Parrot eski saqlovdan davom ettirilganda, qutilar saqlangan tartibda ochiladi. Daraja yangidan boshlanganda 2.3.0 tartibi ishlatiladi.
 - Lokal serverda oddiy o‘yin brauzer xotirasidan foydalanadi. CrazyGames’da mehmon va hisobga kirgan o‘yinchining ma’lumotlari faqat [SDK Data Module](https://docs.crazygames.com/sdk/data/) orqali olinadi. Portalda **Progress Save** yoqilishi kerak. O‘qish amalga oshmasa, sahifani qayta oching.
 
-2.13.5 da lokal WebGL mukofotlari rasmiy CrazyGames SDK’sining sinov reklamalari bilan tekshirildi. Production oqimi SDK maketida sinaldi. Jonli sinov uchun WebGL paketi CrazyGames Developer Portal Preview’ga yuklanishi kerak. [2.13.8 sinov hisoboti](Builds/PixelHunt-QA.md)
+2.13.5 da lokal WebGL mukofotlari rasmiy CrazyGames SDK’sining sinov reklamalari bilan tekshirildi. Production oqimi SDK maketida sinaldi. Jonli sinov uchun WebGL paketi CrazyGames Developer Portal Preview’ga yuklanishi kerak. [2.13.9 sinov hisoboti](Builds/PixelHunt-QA.md)
 
 ## O‘yin
 
-Qirqta rasm, 16 rang va beshta asosiy ishchi slot mavjud. Pastda uch qator ko‘rinadi. Har ustunning faqat oldingi kartasini bosing yoki klaviaturadagi **1**–**5** tugmalaridan foydalaning. Keyingi karta yuqoriga siljiydi.
+Qirqta rasm, 16 rang va beshta asosiy ish joyi mavjud. Uch qator quti ko‘rinadi. Har ustunning yuqori qutisini bosing yoki klaviaturadagi **1**–**5** tugmalaridan foydalaning. Keyingi quti yuqoriga siljiydi.
 
-Yo‘l yopiq bo‘lsa, yuborilgan karta slotda kutadi. Boshqa rangdagi chumolilar yo‘l ochgach, u ishlay boshlaydi. **Yordam** keyingi kartani va mos ochiq piksellarni yoritadi. Ochilgan slotlarning barchasi tiqilib qolsa, bitta energiya sarflanadi.
+Yo‘l yopiq bo‘lsa, quti kutadi. Boshqa rangdagi chumolilar yo‘l ochgach, u ishlay boshlaydi. **Yordam** tavsiya etilgan qutini va unga mos ochiq piksellarni yoritadi. Bo‘sh joy tugab, hech bir chumoli yo‘l ocha olmasa, bitta energiya sarflanadi.
 
 - **Bonus slotlar.** 11-darajadan boshlab ikkita qo‘shimcha slot bor. Har biri bitta mukofotli reklama tugagach joriy raund uchun ochiladi. Barcha darajalarni beshta asosiy slot bilan ham yakunlash mumkin.
-- **Yordam va 2×.** Zaxira tugaganda tugmada `+` belgisi chiqadi. Reklama muvaffaqiyatli tugagach, bosilgan vositaga `+1` yordam yoki `+1` tezlik zaryadi qo‘shiladi. Ishlatilgan 2× raund oxirigacha faol bo‘ladi. Shu paytda olingan yangi zaryad keyingi raund uchun saqlanadi.
+- **Yordam va 2×.** Zaxira tugaganda reklama mavjud bo‘lsa, tugmada `+` chiqadi. Taklifni ochgach, reklamani ko‘rish yoki ortga qaytish mumkin. Reklama tugagach, tanlangan vositaga `+1` Yordam yoki `+1` tezlik zaryadi qo‘shiladi. Ishlatilgan 2× raund oxirigacha faol bo‘ladi. Shu paytda olingan yangi zaryad keyingi raund uchun saqlanadi.
 - **Energiya.** Energiya tugaganda muvaffaqiyatli reklama `+2` energiya beradi. Balans `5` energiyadan oshmaydi.
 
 Birinchi rasm **Juicy Watermelon** tugaganda otkritkadan bir marta jilo o‘tadi. **Kamroq animatsiya** yoqilsa, rasm darhol tayyor ko‘rinadi.
@@ -113,6 +123,8 @@ Birinchi rasm **Juicy Watermelon** tugaganda otkritkadan bir marta jilo o‘tadi
 Birinchi bosishdan keyin fon musiqasi boshlanadi. **Sozlamalar** ichida **Musiqa** va **Effektlar** balandligini alohida o‘zgartiring. Foizni bosish ovozni o‘chiradi, **O‘chiq** tugmasi avvalgi balandlikni qaytaradi.
 
 Yangi o‘yinni **O‘ynash** bilan boshlang. Saqlangan rasm **Davom etish** orqali ochiladi. O‘yin paytida yuqori chapdagi **Pauza**, klaviaturada **P** yoki **Esc** ishlaydi. Menyuda strelkalar yoki Tab bilan tanlang, Enter yoki bo‘sh joy tugmasi bilan oching. Esc oldingi oynaga qaytaradi.
+
+O‘yinda **H** Yordamni, **F** tezlikni, **A** albomni, **R** qayta boshlashni, **E** energiya oynasini boshqaradi. **Q** va **W** ikki qo‘shimcha joyni tanlaydi. Tasdiqlash oynasidan **Esc** bilan chiqish mumkin.
 
 ## Lokal ishga tushirish
 
@@ -137,7 +149,9 @@ python Tools/preview_pixelhunt.py
 
 ## Sinovlar
 
-Unity bilan kelgan C# kompilyatori yordamida `Tools/test_rules.ps1` barcha 40 darajani tekshiradi. `Tools/test_rules.ps1 -Pace` 10-darajada 1× va 2× tezliklarni 60 Hz simulyatsiyada solishtiradi.
+Unity bilan kelgan C# kompilyatori yordamida `Tools/test_rules.ps1` 40 bosqichning qoidalarini va 13 ekran o‘lchamini tekshiradi. `Tools/test_rules.ps1 -Pace` asosiy 10 tezlik sinoviga qo‘shimcha ravishda 160 ta yurish ketma-ketligi va 30 ta saqlovdan tiklashni tekshiradi. `node Tests/Web/check-reward-bridge.cjs` saqlov, reklama va klaviaturani brauzersiz sinaydi. Eksportdan keyin `--build` bilan WebGL sahifasini ham solishtiring.
+
+`Art3D/make_cobalt_ui.py` odatda tayyor `MenuDiorama.png` faylini saqlab qoladi. Korgi rasmini yangilash uchun `--mascot-source PATH` orqali asl rangli fonli tasvirni ko‘rsating. `time-berry.cjs` va `check-visual-captures.py` tarixiy 1.1.x va 1.2.0 versiyalardagi 36×44 rasmga mo‘ljallangan.
 
 Windows regressiyasi uchun Node.js 20 yoki yangirog‘i, Chrome, 64 bitli Python 3, Pillow, NumPy va Security jurnalini o‘qish huquqi kerak. Birinchi buyruq Playwright 1.62.1 ni faqat sinovlar papkasiga o‘rnatadi. `PLAYWRIGHT_PATH` berilgan bo‘lsa, o‘sha nusxa ustuvor. Server ishlab turganida boshqa terminaldan bajaring.
 

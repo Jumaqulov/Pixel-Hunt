@@ -1,11 +1,42 @@
-# PixelHunt 2.13.8 QA & Build Manifest
+# PixelHunt 2.13.9 QA & Build Manifest
 
-- `productVersion: "2.13.8"`
-- `AndroidBundleVersionCode: 40`
+- `productVersion: "2.13.9"`
+- `AndroidBundleVersionCode: 41`
 - **Build Target** — WebGL (`MosaicBurrow.Editor.BurrowBuild.Web`)
-- **Archive** — `Builds/PixelHunt-Web.zip` (`8146403` bayt)
-- **Archive SHA-256** — `3d6ea2c3d2b219b898d204448e271e8a689e1e1505418b6e5229579d7ba660ab`
+- **Archive** — `Builds/PixelHunt-Web.zip` (`8155090` bayt)
+- **Archive SHA-256** — `ed865921fc66bf103cf46251739b28f8af979decf42774f9e1a8df54a76cc057`
 - **Source Inventory** — `200` ta Unity manba fayli va `7` ta WebGL fayli
+
+## 2.13.9 o‘zgarishlari va sinov natijalari
+
+- 11–40-bosqichlarda quti tanlanganida tashish nishonlari rejalashtiriladi. Chumoli haqiqiy yo‘l ochilganda yo‘lga chiqadi. Yordam shu rejalashtirilgan yukni inobatga oladi. Besh asosiy joy, quti tartibi va barcha 40 rasm saqlandi.
+- Birinchi rasmda tashish va hisob, ikkinchisida yashil 3 ortidagi jigarrang 33, uchinchisida chapdagi ochiq rang tushuntiriladi. 185/316 holatida darsdan oldin va Yordam bosilganidan keyin ham 3 ta Yordam qoldi. 7 va 30-bosqichlar boshida kutish qoidasi chiqdi.
+- Albomdagi birinchi rasm ochiq, joriy rasmda hisob va «Davom etish» bor. Faol bonuslar, band joy yoki davom etayotgan tashish tasdiqsiz yo‘qolmaydi. 11-bosqich boshida tezlik va qo‘shimcha joy bilan qayta boshlash bekor qilingach ikkalasi ham saqlandi.
+- Mukofotni olish taklifi, reklama oldidan saqlov, yozilgan holatni qayta o‘qish, vaqtinchalik xatoda takrorlash hamda boshqa sessiyaning yozuvini himoyalash tekshirildi. Qutilar tugaganda Yordam va qo‘shimcha joy taklif qilinmaydi. 2× zaryadi keyingi urinishga saqlanishi mumkin.
+- Keng ekranda mozaika va boshqaruvlar alohida turadi. Albom 5 × 2 yoki 2 × 5 tartibga moslashadi. Klaviatura amallari, xato oynasidagi fokus va ko‘tarilayotgan qutini bosish hududi yangilandi. Bosh menyu ortidagi 3D kamera vaqtincha o‘chadi.
+
+### O‘yin va saqlov
+
+| Tayyor yechim | 2.13.8 | 2.13.9 | 2.13.9 o‘rtadan tiklab |
+|---|---:|---:|---:|
+| Tez 1× | 21/40 | 40/40 | 40/40 |
+| Tez 2× | 22/40 | 40/40 | 40/40 |
+| Kutib 1× | 29/40 | 40/40 | 40/40 |
+| Kutib 2× | 29/40 | 40/40 | 40/40 |
+| **Jami** | **101/160** | **160/160** | **160/160** |
+
+- Unity 6000.3.10f1 Play Mode’da ajratilgan nusxa va xotiradagi profil ishlatildi. Qadam 1/60 s. Tez rejimda har 0,2 s da bo‘sh joy bo‘lsa quti jo‘natildi. Ikkinchi usulda oldingi tashish tugashi ham kutildi. 1–10 uchun `TrySolve`, 11–40 uchun `Win11…Win40` tanlandi. Har bir yo‘lda beshta oddiy joy ishlatildi. Ikkinchi sinovda qutilarning taxminan yarmi yuborilgach, ishchilar yo‘ldaligida JSON yozildi va o‘yinning o‘z yuklovchisi bilan o‘qildi.
+- Windows o‘yinchisida 13-bosqichning 18 ta faol chumoli va 155 ta rejalashtirilgan nishonli yozuvi tiklandi. 11 qutidan keyin 316/1368 va bitta bo‘sh joy qoldi. 53 qutidan so‘ng 1368/1368 bo‘ldi.
+- Dastlabki tik ekran tekshiruvidan keyin eski v3 yozuvida yo‘q `dispatchPlan` maydonini Unity bo‘sh obyektga aylantirishi aniqlandi. Moslik tuzatilib, 11–40-bosqichlarning 30 ta avvalgi shakldagi va 30 ta yangi JSON yozuvi muvaffaqiyatli tiklandi. Noto‘g‘ri nishonli navbat rad etilishi ham tekshirildi.
+- `Tools/test_rules.ps1` 40 bosqich, 13 ekran o‘lchami, ikkala albom tartibi, bonus joylar, saqlovlar va yutqazuvchi beshinchi tanlov sinovlaridan o‘tdi. `Tools/test_rules.ps1 -Pace` 10 tezlik sinovi, 160 tayyor yo‘l va 30 ta qo‘shimcha o‘rtadan tiklashni yakunladi.
+
+### Interfeys va qamrov
+
+- Windows o‘yinchisida 390 × 844 o‘lchamda 34 ta va 907 × 510 o‘lchamda 8 ta kadr olindi. 40 nom × 3 til × 2 karta holati × 2 tartib bo‘yicha 480/480 matn Unity o‘lchoviga sig‘di. Ruscha 31 va 37-rasmlar ikkala o‘lchamda ko‘rildi.
+- Intel UHD 730, Direct3D 11, 390 × 844. 1-bosqichda tinch holat va tashish, 40-bosqich boshida median 16,67 ms bo‘ldi. Tegishli p95 natijalari 16,68 / 16,92 / 16,68 ms, namunalar soni 150 / 105 / 150. Bu qisqa Windows o‘lchovi. Brauzer va mobil qurilma tezligi o‘lchanmadi.
+- `node Tests/Web/check-reward-bridge.cjs --build` eksportni shablon bilan solishtirdi. SDK maketida vaqtinchalik xato, yozuvning jim rad etilishi, hisob almashishi, boshqa oynadagi yozuv, qayta ulanishda ovoz va klaviatura hodisalari tekshirildi. Windows profilida mukofot berilgach yozish xatosi taqlid qilindi. Qayta yozilganda bitta Yordam saqlandi. `check-browser-config.cjs` va `check-launch-lock.cjs` oflayn sinovlari o‘tdi.
+- Unity Editor ishga tushishida `SearchInit.IndexationOnStartup` indeks xatosi va litsenziya tokenini yangilash xabari kuzatildi. Ikkala Play Mode sinovi ham yakun belgisini qaytardi. WebGL va Windows yig‘ishlari muvaffaqiyatli tugadi.
+- Windows’dagi avvalgi 4625 hodisasi sabab Chrome regressiyasi ishga tushirilmadi. Android, jonli CrazyGames reklamasi, real o‘yinchilarning qiyinlikni sezishi hamda keyingi kunlarda qaytishi tekshirilmagan.
 
 ## 2.13.8 o‘zgarishlari va sinov natijalari
 
@@ -153,6 +184,8 @@ Chrome `158.0.8127.108` da 2.13.0 WebGL yig‘ilmasi orqali o‘nta yangi daraja
 
 ## Eksport tekshiruvi
 
+- 2.13.9 uchun `Tools/package_pixelhunt.py --check` va `--check --url http://127.0.0.1:59125/` orqali 200 ta manba, manifest, ZIP va lokal serverdagi 7 ta WebGL fayli mosligi tasdiqlandi. Arxiv 2.13.8 ga nisbatan 8 687 baytga kattalashdi.
+
 - Unity `6000.3.10f1` orqali `MosaicBurrow.Editor.BurrowBuild.Web` muvaffaqiyatli yakunlandi.
 - `Tools/package_pixelhunt.py --check` va `--check --url http://127.0.0.1:53570/` 2.13.8 manbalari, ZIP, manifest va lokal serverdagi 7 ta WebGL fayli mosligini tasdiqladi. ZIP hajmi 2.13.7 ga nisbatan 18 359 baytga kamaydi.
 - `Tools/package_pixelhunt.py --check --url http://127.0.0.1:28577/` 2.13.7 ZIP, manifest va lokal serverdagi 7 ta WebGL fayli mosligini tasdiqladi.
@@ -164,14 +197,14 @@ Chrome `158.0.8127.108` da 2.13.0 WebGL yig‘ilmasi orqali o‘nta yangi daraja
 - `Tests/Web/check-regressions.cjs` orqali 2.12.0 uchun tanlangan Chrome ssenariylarining 12/12 tasi o‘tdi.
 - 2.11.1 uchun tanlangan Chrome ssenariylarining 9/9 tasi, jumladan bonus slotlar va albomning avvalgi ikki sahifasi o‘tgan.
 
-## WebGL File Hashes (`Builds/PixelHunt-manifest.json`, 2.13.8)
+## WebGL File Hashes (`Builds/PixelHunt-manifest.json`, 2.13.9)
 
 | File | SHA-256 |
 |---|---|
-| `Build/PixelHunt-Web.data.gz` | `fb425fc7dae9ec71a4631b16b432c4e9a373d30e1bd89ea88eaefcb810780a77` |
-| `Build/PixelHunt-Web.framework.js.gz` | `915e94cf6133a18ff3eee33b4053a29102df14647a3667a15fdc1ee31f0c98c2` |
-| `Build/PixelHunt-Web.loader.js` | `866a32389917fc48184d6d347cf3ccc54b5a7bc3046f642ab4cc6bdb550e1019` |
-| `Build/PixelHunt-Web.wasm.gz` | `ab2af290003feeb61778187690f19947f38655383038a71a081470abfe462e64` |
-| `index.html` | `f00cc40e215752e448e0a2b4a10f31a09e0c8ca440b54f8023b170df63a4929e` |
+| `Build/PixelHunt-Web.data.gz` | `29027670ab44c1e0a8a591be4939729becf3a35d64b20e07ef026dfbe7d32d8c` |
+| `Build/PixelHunt-Web.framework.js.gz` | `9ccdd0ceeb46375233ef784ebcffd884d5786ad632b5613da9c72908c0729241` |
+| `Build/PixelHunt-Web.loader.js` | `e1f2847ce908a0215a913a5f5112da3ed41dce2cc7b4db69e0e885048f0920fd` |
+| `Build/PixelHunt-Web.wasm.gz` | `4b8ca34a5896fbba3f3fd4340ad89296c195c6763136ed008f4a06ce5ecaf5ab` |
+| `index.html` | `43b6c32cdfa60aeaeb81730c8422a1014887c5670242238a3d41e2c1ed44462b` |
 | `Licenses/LilitaOne-OFL.txt` | `255d5debbb80eb2ea762644311f266a279e8778f00156655a516e2b7781a63e1` |
 | `Licenses/Nunito-OFL.txt` | `580df76c95a1ec5ab878ceb25bb3d85c6a076804e9c970c8c6972aea775fdf65` |
