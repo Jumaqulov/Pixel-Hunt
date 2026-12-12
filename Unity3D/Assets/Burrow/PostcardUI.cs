@@ -146,6 +146,7 @@ namespace MosaicBurrow
                 return;
             }
             if (Button(new Rect(12,11,138,32), Words.Home, EnamelKey.Sapphire, 15))game.GoHome();
+            if (Event.current.type == EventType.Repaint) game.PostcardPainted();
         }
 
         private static void DrawRoyalCabinet(Rect cab, Rect rib, string ribbonTitle)
@@ -183,8 +184,7 @@ namespace MosaicBurrow
             if (style.fontSize >= 12) return;
             style.wordWrap = true;
             style.fontSize = 12;
-            var content = new GUIContent(name);
-            while (style.fontSize > 10 && style.CalcHeight(content, area.width - 4f) > area.height)
+            while (style.fontSize > 10 && Words.WrappedHeight(style, name, area.width - 4f) > area.height)
                 style.fontSize--;
         }
 
@@ -641,11 +641,9 @@ namespace MosaicBurrow
             if (Event.current.type != EventType.Repaint) return;
             Words.Fit(title, caption, size, r.width - 4);
             title.alignment = TextAnchor.MiddleCenter;
+            title.normal.textColor = stroke;
             foreach (var d in StrokeOffsets)
-            {
-                title.normal.textColor = stroke;
                 GUI.Label(new Rect(r.x + d.x, r.y + d.y, r.width, r.height), caption, title);
-            }
             title.normal.textColor = fill;
             GUI.Label(r, caption, title);
         }

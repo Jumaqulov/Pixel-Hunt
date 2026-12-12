@@ -12,7 +12,8 @@ namespace MosaicBurrow
         internal readonly int Rows;
         private readonly int baseSeatCount, seatCount;
         private readonly float seatWidth, supplyTop;
-        private const float CardHeight=52f, SupplyWindowHeight=3*CardHeight+4f, ToolHeight=72f;
+        private const int TrayRows=3;
+        private const float CardHeight=52f, SupplyWindowHeight=TrayRows*CardHeight+4f, ToolHeight=72f;
 
         internal static bool IsWide(float w, float h) => w >= h*1.2f;
 
@@ -25,7 +26,7 @@ namespace MosaicBurrow
             Landscape=level!=null && IsWide(w,h);
             Scale=Landscape ? Mathf.Min(w/760f,h/436f) : Mathf.Min(w/358f,h/692f);
             Width=w/Scale; Height=h/Scale;
-            Rows=ColorTray.VisibleRows;
+            Rows=TrayRows;
             baseSeatCount=level?.Seats ?? ColorTray.SlotCount;
             seatCount=baseSeatCount+bonusSeatCount;
             float seatHeight=baseSeatCount<=3?56f:52f;
@@ -61,6 +62,14 @@ namespace MosaicBurrow
             float rowWidth=seatCount*seatWidth;
             SeatRow=new Rect(Stage.center.x-rowWidth*.5f,Stage.yMax+(seatHeight-faceHeight)*.5f,rowWidth,faceHeight);
         }
+
+        // Keep the capsule and gear artwork unchanged. The surrounding padding
+        // belongs to their touch targets, including when the energy timer hides.
+        internal static Rect HomeEnergyHit(bool full) => new Rect(full?220:164,8,full?86:142,48);
+        internal static Rect HomeGearHit => new Rect(308,8,48,48);
+        internal Rect EnergyHit => new Rect(Panel.xMax-80f,Header-50f,80f,48f);
+        internal Rect RewardChoice(bool watch) =>
+            new Rect(Width*.5f-132f,Height*.5f+(watch?-18f:44f),264f,54f);
 
         internal Rect Seat(int index)
         {

@@ -31,18 +31,34 @@ internal static class VerifyLayout
 
     internal static void Validate()
     {
+        // Portal iframes, phones including inset-reduced areas, tablets and
+        // both sides of the wide-layout breakpoint. Rotate every rectangle.
         (int w, int h)[] sizes = {
-            (320,568), (390,740), (390,844), (412,932), (360,640), (1024,1024),
-            (1199,1000), (1200,1000), (1024,768), (844,390), (907,510), (1280,720), (1920,1080)
+            (907,510), (1216,684), (1077,606), (821,462), (1366,768), (1920,1080),
+            (1536,864), (1280,720), (800,450), (1080,607),
+            (320,480), (320,568), (360,640), (375,812), (390,740), (390,844), (412,932),
+            (390,763), (844,369), (1024,1024), (1199,1000), (1200,1000), (1024,768)
         };
-        foreach (var (w,h) in sizes)
+        int tested=0;
+        foreach (var (width,height) in sizes)
+        for (int turn=0; turn<(width==height ? 1 : 2); turn++)
         {
+            int w=turn==0 ? width : height, h=turn==0 ? height : width;
+            tested++;
             void Check(bool ok, string detail)
             {
                 if (!ok) throw new Exception($"Layout {w}x{h}: {detail}");
             }
             var home = new BurrowLayout(w,h);
             Check(!home.Landscape && home.Height >= 692-Epsilon && home.Width >= 358-Epsilon, "home scale");
+            var gear = BurrowLayout.HomeGearHit;
+            var full = BurrowLayout.HomeEnergyHit(true);
+            var timer = BurrowLayout.HomeEnergyHit(false);
+            Check(Contains(new Rect(0,0,360,620),gear) && Contains(gear,new Rect(315,16,32,32)) &&
+                gear.width >= 48 && gear.height >= 48, "home settings hit area");
+            Check(Contains(timer,full) && Contains(full,new Rect(222,18,84,28)) &&
+                Contains(timer,new Rect(166,18,140,28)) && full.height >= 48 && timer.xMax < gear.x,
+                "home energy and settings overlap or miss their icon");
             bool wide = w * 5 >= h * 6;
             for (int i=0; i<LevelCatalog.All.Length; i++)
             {
@@ -52,6 +68,13 @@ internal static class VerifyLayout
                 var screen = new Rect(0,0,l.Width,l.Height);
                 Check(l.Landscape == wide && Contains(screen,l.Stage) && Contains(screen,l.Panel), "board");
                 Check(l.Header >= 52 && l.Stage.height >= 340-Epsilon, "header or mosaic clipped");
+                Check(Contains(screen,l.EnergyHit) && l.EnergyHit.height >= 48 && l.EnergyHit.yMax < l.Header &&
+                    Contains(l.EnergyHit,new Rect(l.Panel.xMax-76,l.Header-49,72,45)), "energy hit area");
+                var watch = l.RewardChoice(true);
+                var skip = l.RewardChoice(false);
+                Check(Contains(screen,watch) && Contains(screen,skip) && watch.yMax < skip.y &&
+                    watch.x == skip.x && watch.width == skip.width && watch.height == skip.height &&
+                    watch.height >= 48, "unequal or clipped reward choices");
                 Check(Contains(screen,l.SeatRow) && l.SeatRow.y >= l.Stage.yMax-Epsilon &&
                     Math.Abs(l.SeatRow.center.x-l.Stage.center.x) < Epsilon, "dock alignment");
                 for (int seat=0; seat<level.Seats+extra; seat++)
@@ -60,11 +83,12 @@ internal static class VerifyLayout
                     Check(l.Seat(level.Seats).xMax <= l.Seat(0).x+Epsilon &&
                         l.Seat(level.Seats+1).x >= l.Seat(level.Seats-1).xMax-Epsilon, "bonus positions");
                 var well = l.SupplyWell(level.Columns);
+                Check(l.Rows == 3 && l.Rows <= ColorTray.VisibleRows, "supply window and card rows disagree");
                 Check(Contains(screen,l.Notice) && l.Notice.yMax <= well.y, "notice overlaps supply");
                 if (wide) Check(l.Stage.xMax < l.Panel.x && l.Notice.y >= l.Header, "side panel");
                 else Check(l.Notice.yMax < l.SeatRow.y, "notice covers dock");
                 for (int lane=0; lane<level.Columns; lane++)
-                    for (int row=0; row<3; row++)
+                    for (int row=0; row<l.Rows; row++)
                         Check(Contains(well,l.Supply(lane,row,level.Columns),2), "clipped supply row");
                 for (int tool=0; tool<4; tool++)
                     Check(Contains(screen,l.Tool(tool)) && well.yMax < l.Tool(tool).y, "tool hit rectangle");
@@ -85,6 +109,6 @@ internal static class VerifyLayout
             Check(Contains(bounds,page.Previous) && Contains(bounds,page.Next) &&
                 page.Previous.xMax < page.Back.x && page.Back.xMax < page.Next.x, "album navigation");
         }
-        Console.WriteLine($"Layout: {sizes.Length} sizes, {LevelCatalog.All.Length} levels, both album grids.");
+        Console.WriteLine($"Layout: {tested} sizes, {LevelCatalog.All.Length} levels, both album grids.");
     }
 }

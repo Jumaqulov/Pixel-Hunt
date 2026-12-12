@@ -13,10 +13,17 @@ namespace MosaicBurrow
         private float AntScale => .68f * Mathf.Pow(Cell / .235f, .19f);
         private float lastDelivery = -10f;
         internal float DeliveryPulse => 1f - Mathf.SmoothStep(0, 1, (waveTime - lastDelivery) / .38f);
-        // The board clock stops on completion. Only a live delivery starts this
-        // short presentation timer, which is deliberately absent from saves.
+        // A live delivery arms one sweep. Building the first full-size card can
+        // take most of the 320 ms on mobile, so start it after the first paint.
+        private const double WaitingForPostcard = double.PositiveInfinity;
         private double postcardStart = double.NegativeInfinity;
-        internal float PostcardSweep => (float)((Time.unscaledTimeAsDouble - postcardStart) / .32);
+        internal float PostcardSweep => postcardStart == WaitingForPostcard ? 0f
+            : (float)((Time.realtimeSinceStartupAsDouble - postcardStart) / .32);
+        internal void PostcardPainted()
+        {
+            if (postcardStart == WaitingForPostcard)
+                postcardStart = Time.realtimeSinceStartupAsDouble;
+        }
         private void ResetDeliveryPulse()
         {
             lastDelivery = -10f;
@@ -71,16 +78,19 @@ namespace MosaicBurrow
                 }
                 if(Cleared)
                 {
+                    bool firstClear = !Collected(LevelIndex);
                     collectedMask|=1L<<LevelIndex;
                     if(!restoring)
                     {
                         LastEarnedStars=StarLedger.ComputeEarned((failedMask & (1L<<LevelIndex))!=0,hintUsed);
                         starLedger=starLedger.RecordClear(LevelIndex,LastEarnedStars);
                         failedMask&=~(1L<<LevelIndex);
-                        CrazyPortal.HappyTime();
+                        // Reserve platform confetti for the first picture and newly completed album pages.
+                        if (firstClear && (LevelIndex == 0 || (LevelIndex + 1) % 10 == 0))
+                            CrazyPortal.HappyTime();
                     }
                     if(!restoring && !ReducedMotion)
-                        postcardStart=Time.unscaledTimeAsDouble;
+                        postcardStart=WaitingForPostcard;
                 }
                 if(!restoring)SoundBead(true);
                 lastDelivery=waveTime;

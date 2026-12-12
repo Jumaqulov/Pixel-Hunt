@@ -7,7 +7,7 @@ namespace MosaicBurrow
     {
         private enum Face { Working, Waiting, Available, Closed, Full, Queued }
         private BurrowGame game;
-        private GUIStyle display, small;
+        private GUIStyle display;
         private readonly Texture2D[] paints=new Texture2D[BerryPicture.Hex.Length];
         private Texture2D numbers, states, speed2x, hint, restart, album, speedRimSweep,
             vignette, medallion, pauseBars, hudPlaque, bolt, modalCabinet, modalRibbon, playTriangle, padlock;
@@ -15,6 +15,7 @@ namespace MosaicBurrow
         private int rejected=-1, progressLevel=-1;
         private float rejectedAt=-1, shownProgress;
         private ColorTray.Card pressedCard;
+        private int guiWidth,guiHeight;
         private int pressedColumn,pressedRow;
         private Rect pressedHit;
         private Vector2 pressedAt;
@@ -78,8 +79,7 @@ namespace MosaicBurrow
             var e=Event.current;
             if(game.OverlayOpen || game.NoMoves || game.Tray.Peek(pressedColumn,pressedRow)!=pressedCard ||
                 e.rawType==EventType.MouseDown || e.rawType==EventType.KeyDown ||
-                e.rawType==EventType.Ignore || e.rawType==EventType.MouseLeaveWindow ||
-                Input.touchCount>1 || (Input.touchCount==1 && Input.GetTouch(0).phase==TouchPhase.Canceled))
+                e.rawType==EventType.Ignore || e.rawType==EventType.MouseLeaveWindow)
             {
                 CancelCard();
                 return;
@@ -100,14 +100,22 @@ namespace MosaicBurrow
         private void OnGUI()
         {
             if(game.Tray==null)return;
-            if(display==null)
-            {
-                display=new GUIStyle{clipping=TextClipping.Clip};
-                small=new GUIStyle{clipping=TextClipping.Clip};
-            }
+            if(display==null)display=new GUIStyle{clipping=TextClipping.Clip};
             display.font=Words.Display;
-            Words.Body(small);
             var e=Event.current;
+            // A captured press belongs to the original viewport. Do not release
+            // it onto a different card or button after rotation or touch cancel.
+            int touches=Input.touchCount;
+            bool invalidTouch=touches>1 || (touches==1 && Input.GetTouch(0).phase==TouchPhase.Canceled);
+            bool resized=guiWidth!=0 && (guiWidth!=Screen.width || guiHeight!=Screen.height);
+            guiWidth=Screen.width;
+            guiHeight=Screen.height;
+            if(resized || invalidTouch)
+            {
+                CancelCard();
+                GUIUtility.hotControl=0;
+                if(invalidTouch && e.isMouse)e.Use();
+            }
             if(e.type==EventType.KeyDown && (e.keyCode==KeyCode.Escape || e.keyCode==KeyCode.P))
             {
                 CancelCard();
@@ -219,7 +227,7 @@ namespace MosaicBurrow
                     if(!game.Tray.IsBonusSeatLocked(i))continue;
                     Rect seat=Inset(l.Seat(i),2.5f,2.5f);
                     MenuUI.DrawBlurredBox(seat,Deep,9f,3.4f);
-                    MenuUI.DrawBlurredSprite(BonusPlayIcon(seat),playTriangle,2.8f,.82f);
+                    MenuUI.DrawBlurredSprite(LockedSeatIcon(seat),padlock,2.8f,.82f);
                 }
                 int cols=game.Level.Columns;
                 Rect well=l.SupplyWell(cols);
@@ -292,7 +300,7 @@ namespace MosaicBurrow
                 Box(Inset(timerChip,1.3f,1.3f),Deep,7.2f);
                 StrokedLabel(timerChip,cachedHudTimer,10,Hex("#FFE066"),Deep);
             }
-            if(Tap(full?epAnchor:new Rect(p.xMax-76,y+3,72,45)))game.OpenEnergy();
+            if(Tap(l.EnergyHit))game.OpenEnergy();
 
             // Compact 2-tier Metallic-Gold & Slate-Navy Level + Progress Badge optically centered between Pause & Energy.
             float pulse=Mathf.Clamp01(game.DeliveryPulse);
@@ -382,6 +390,7 @@ namespace MosaicBurrow
         }
 
         private static Rect BonusPlayIcon(Rect r) => new(r.center.x-10.5f,r.y+2f,21f,21f);
+        private static Rect LockedSeatIcon(Rect r) => new(r.center.x-10f,r.center.y-10f,20f,20f);
 
         private static void SeatState(Rect face,bool active)
         {
@@ -407,10 +416,14 @@ namespace MosaicBurrow
             bool offered=game.CanOfferBonusSeatAd(seat);
             Box(face,offered?Glow:DockRim,9f);
             Box(Inset(face,1.4f,1.4f),SlotWell,7.6f);
-            if(offered && playTriangle!=null)GUI.DrawTexture(BonusPlayIcon(face),playTriangle);
-            if(padlock!=null)GUI.DrawTexture(new Rect(offered?face.xMax-15f:face.center.x-6.5f,face.y+3f,13f,13f),padlock);
-            if(!game.Tray.SupplyEmpty)
-                StrokedLabel(new Rect(face.x+1f,face.yMax-17f,face.width-2f,15f),"+1",12,offered?Color.white:SubText,Deep);
+            if(!offered)
+            {
+                if(padlock!=null)GUI.DrawTexture(LockedSeatIcon(face),padlock);
+                return;
+            }
+            if(playTriangle!=null)GUI.DrawTexture(BonusPlayIcon(face),playTriangle);
+            if(padlock!=null)GUI.DrawTexture(new Rect(face.xMax-15f,face.y+3f,13f,13f),padlock);
+            StrokedLabel(new Rect(face.x+1f,face.yMax-17f,face.width-2f,15f),"+1",12,Color.white,Deep);
         }
 
         private void Highlight(Rect hit)
@@ -430,8 +443,6 @@ namespace MosaicBurrow
         private void Supply(BurrowLayout l,bool interactive)
         {
             int cols=game.Level.Columns;
-            bool full=game.Tray.FreeSlot<0;
-            int lesson=game.LessonLane;
             Rect well=l.SupplyWell(cols);
             Box(new(well.x,well.y+3f,well.width,well.height),new Color(.02f,.07f,.20f,.42f),12f);
             Box(well,new Color(.24f,.38f,.58f,.70f),12f);
@@ -440,6 +451,15 @@ namespace MosaicBurrow
             GUI.BeginGroup(clip);
             try
             {
+                // Supply cards are painted manually. Only a new press needs a
+                // hit test here. TrackCard handles release outside the group.
+                var e=Event.current;
+                bool paint=e.type==EventType.Repaint;
+                if(!paint && (!interactive || game.OverlayOpen || e.type!=EventType.MouseDown || e.button!=0 ||
+                    e.mousePosition.x<0 || e.mousePosition.x>=clip.width ||
+                    e.mousePosition.y<0 || e.mousePosition.y>=clip.height))return;
+                bool full=paint && game.Tray.FreeSlot<0;
+                int lesson=paint?game.LessonLane:-1;
                 for(int col=0;col<cols;col++)
                 {
                     float t=Flight(col);
@@ -452,6 +472,14 @@ namespace MosaicBurrow
                             hitWorld.y+=(1f-t)*l.RowHeight;
                         Rect hit=new(hitWorld.x-clip.x,hitWorld.y-clip.y,hitWorld.width,hitWorld.height);
                         if(hit.yMax<=0f || hit.y>=clip.height)continue;
+                        if(!paint)
+                        {
+                            if(!hit.Contains(e.mousePosition))continue;
+                            pressedCard=card;pressedColumn=col;pressedRow=row;
+                            pressedAt=e.mousePosition+clip.position;pressedHit=hitWorld;
+                            e.Use();
+                            return;
+                        }
                         float sideW=Mathf.Min(hit.width-5f,hit.height*1.12f);
                         float sideH=hit.height-4f;
                         Rect r=new(hit.center.x-sideW*.5f,hit.center.y-sideH*.5f,sideW,sideH);
@@ -472,15 +500,6 @@ namespace MosaicBurrow
                         Rect cap=Piece(r,hit,card.Pigment,card.Size,face,interactive);
                         if(show && !ok)Step(cap,2);
                         else if(show)Badge(new(cap.center.x-6,cap.y-4,12,12),3);
-                        var e=Event.current;
-                        if(interactive && !game.OverlayOpen && e.type==EventType.MouseDown && e.button==0 &&
-                            Input.touchCount<=1 && e.mousePosition.x>=0f && e.mousePosition.x<clip.width &&
-                            e.mousePosition.y>=0f && e.mousePosition.y<clip.height && hit.Contains(e.mousePosition))
-                        {
-                            pressedCard=card;pressedColumn=col;pressedRow=row;
-                            pressedAt=e.mousePosition+clip.position;pressedHit=hitWorld;
-                            e.Use();
-                        }
                     }
                 }
             }
@@ -522,7 +541,7 @@ namespace MosaicBurrow
             Box(ePill,empty?Hex("#FF647C"):DockRim,14);
             Box(Inset(ePill,1.5f,1.5f),empty?Hex("#5A1428"):Hex("#102754"),12.5f);
             if(empty && (game.SaveFailed || game.AdErrorNotice))
-                StrokedLabel(Inset(ePill,6,0),game.SaveFailed?Words.SaveBeforeAd:Words.AdFailed,13,Color.white,Deep);
+                StrokedLabel(Inset(ePill,6,0),game.SaveFailed?Words.SaveBeforeAd:game.AdErrorText,13,Color.white,Deep);
             else
                 DrawBoltLabel(ePill,"-1   ·   "+game.Energy+"/"+game.MaxEnergy,14,18f,5f);
 
@@ -538,7 +557,7 @@ namespace MosaicBurrow
             }
             if(offerAd)
             {
-                Rect ad=new(cx-128f,cab.y+154f,256f,48f);
+                Rect ad=new(button.x,cab.y+154f,button.width,button.height);
                 Rect adCap=EnamelKey.Draw(ad,EnamelKey.Emerald);
                 StrokedLabel(Inset(adCap,14f,0f),Words.WatchAdBtn,18,Color.white,EnamelKey.StrokeFor(EnamelKey.Emerald));
                 if(MenuKeys.Button(ad)){game.StartRewardedAd();return;}
@@ -574,10 +593,10 @@ namespace MosaicBurrow
                 string when=game.SpeedAdReward ? (game.EffectiveFast?Words.NextRound:Words.SpeedStock) : Words.ThisRound;
                 Label(new(x-128f,y-70f,256f,22f),grant,18,Ink);
                 Label(new(x-128f,y-49f,256f,22f),when,15,Ink);
-                // Focus Back first so a repeated Enter cannot start an ad.
-                if(DialogButton(new(x-132f,y+44f,264f,54f),Words.Back,EnamelKey.Sapphire))
+                // Equal visual emphasis. Focus Skip first so Enter cannot start an ad by default.
+                if(DialogButton(l.RewardChoice(false),Words.Skip,EnamelKey.Sapphire))
                     game.ResolveRewardOffer(false);
-                else if(DialogButton(new(x-132f,y-18f,264f,54f),Words.Watch,EnamelKey.Emerald))
+                else if(DialogButton(l.RewardChoice(true),Words.Watch,EnamelKey.Sapphire))
                     game.ResolveRewardOffer(true);
                 return;
             }
@@ -724,11 +743,9 @@ namespace MosaicBurrow
             if(Event.current.type!=EventType.Repaint)return;
             if(text.Length>3)Words.Fit(display,text,size,r.width-2);else display.fontSize=size;
             display.alignment=TextAnchor.MiddleCenter;
+            display.normal.textColor=stroke;
             foreach(var d in StrokeOffsets)
-            {
-                display.normal.textColor=stroke;
                 GUI.Label(new Rect(r.x+d.x,r.y+d.y,r.width,r.height),text,display);
-            }
             display.normal.textColor=fill;
             GUI.Label(r,text,display);
         }

@@ -14,6 +14,9 @@ namespace MosaicBurrow
             bottomBar, playTriangle, tabAlbum, tabGear, boltIcon, ctaPlay,
             modalCabinet, modalRibbon, closeBtn, modalSpotlight;
         private static GUIStyle font;
+        private static (int current,int max,string timer) homeMeter;
+        private static (int level,bool started,string language) homeAction;
+        private static string meterLabel,actionLabel;
         private static readonly Vector2[] StrokeOffsets={new(-1,0),new(1,0),new(0,-1),new(0,1),new(0,1.6f)};
         private enum Symbol { Play, Album, Settings, Restart, Home, Back, Check }
 
@@ -182,8 +185,9 @@ namespace MosaicBurrow
             {
                 if(game.EnergyOpen)
                 {
-                    Panel(game.OutOfEnergy?Words.OutOfEnergyTitle:Words.EnergyTitle,game.OutOfEnergy && game.CanWatchRewardedAd);
-                    Energy(game);
+                    bool offer=game.CanWatchRewardedAd;
+                    Panel(game.OutOfEnergy?Words.OutOfEnergyTitle:Words.EnergyTitle,offer);
+                    Energy(game,offer);
                 }
                 else
                 {
@@ -212,14 +216,21 @@ namespace MosaicBurrow
                 bool empty=g.OutOfEnergy;
                 Box(pill,empty?Hex("#FF647C"):Hex("#5E86BC"),14);
                 Box(Inset(pill,1.5f,1.5f),empty?Hex("#5A1428"):Hex("#102754"),12.5f);
-                string pillLabel=full?(g.Energy+"/"+g.MaxEnergy):(g.Energy+"/"+g.MaxEnergy+" · "+g.EnergyTimerText);
-                DrawBoltLabel(pill,pillLabel,full?15:14,19f,4f,Color.white,Navy);
-                if(MenuKeys.Button(pill)){g.OpenEnergy();return;}
+                if(Event.current.type==EventType.Repaint)
+                {
+                    var meter=(g.Energy,g.MaxEnergy,full?null:g.EnergyTimerText);
+                    if(homeMeter!=meter || meterLabel==null)
+                    {
+                        homeMeter=meter;
+                        meterLabel=homeMeter.current+"/"+homeMeter.max+(full?"":" · "+homeMeter.timer);
+                    }
+                    DrawBoltLabel(pill,meterLabel,full?15:14,19f,4f,Color.white,Navy);
+                }
+                if(MenuKeys.Button(BurrowLayout.HomeEnergyHit(full))){g.OpenEnergy();return;}
 
-                Rect gearHit=new(313,14,36,36);
                 if(Event.current.type==EventType.Repaint && tabGear!=null)
-                    GUI.DrawTexture(new Rect(gearHit.x+2,gearHit.y+2,32,32),tabGear);
-                if(MenuKeys.Button(gearHit)){g.OpenSettings();return;}
+                    GUI.DrawTexture(new Rect(315,16,32,32),tabGear);
+                if(MenuKeys.Button(BurrowLayout.HomeGearHit)){g.OpenSettings();return;}
 
                 // Arched sparkled PixelHunt title logo.
                 if(Event.current.type==EventType.Repaint && title!=null)
@@ -229,17 +240,22 @@ namespace MosaicBurrow
                 if(Event.current.type==EventType.Repaint && mascot!=null)
                     GUI.DrawTexture(new Rect(18,150,324,298),mascot,ScaleMode.ScaleToFit);
 
-                int index=g.HomeLevel;
-
                 // Gold-framed Emerald-Green primary CTA ("LEVEL X · PLAY").
                 Rect ctaRect=new(32,468,296,76);
-                bool ctaDown=(Event.current.type==EventType.MouseDown || Input.GetMouseButton(0)) && ctaRect.Contains(Event.current.mousePosition);
-                Rect drawCta=ctaDown?new Rect(ctaRect.x,ctaRect.y+2.5f,ctaRect.width,ctaRect.height):ctaRect;
-                if(Event.current.type==EventType.Repaint && ctaPlay!=null)
-                    GUI.DrawTexture(drawCta,ctaPlay,ScaleMode.StretchToFill);
-                string playText=(Words.Level(index+1)+" · "+(g.HasStarted?Words.Continue:Words.Play)).ToUpper();
-                Rect txtR=new(drawCta.x+16,drawCta.y+3,drawCta.width-32,drawCta.height-8);
-                StrokedText(txtR,playText,22,Color.white,Hex("#0B4F1A"));
+                if(Event.current.type==EventType.Repaint)
+                {
+                    bool ctaDown=Input.GetMouseButton(0) && ctaRect.Contains(Event.current.mousePosition);
+                    Rect drawCta=ctaDown?new Rect(ctaRect.x,ctaRect.y+2.5f,ctaRect.width,ctaRect.height):ctaRect;
+                    if(ctaPlay!=null)GUI.DrawTexture(drawCta,ctaPlay,ScaleMode.StretchToFill);
+                    var action=(g.HomeLevel,g.HasStarted,Words.Language);
+                    if(homeAction!=action || actionLabel==null)
+                    {
+                        homeAction=action;
+                        actionLabel=(Words.Level(homeAction.level+1)+" · "+(homeAction.started?Words.Continue:Words.Play)).ToUpper();
+                    }
+                    Rect txtR=new(drawCta.x+16,drawCta.y+3,drawCta.width-32,drawCta.height-8);
+                    StrokedText(txtR,actionLabel,22,Color.white,Hex("#0B4F1A"));
+                }
                 if(MenuKeys.Button(ctaRect)){g.PlayFromHome();return;}
 
                 if(g.SaveFailed)Text(new(22,556,316,24),Words.GameNotSaved,15,Gold);
@@ -297,11 +313,9 @@ namespace MosaicBurrow
         {
             if(Event.current.type!=EventType.Repaint)return;
             Words.Fit(font,caption,size,r.width-4);
+            font.normal.textColor=stroke;
             foreach(var d in StrokeOffsets)
-            {
-                font.normal.textColor=stroke;
                 GUI.Label(new Rect(r.x+d.x,r.y+d.y,r.width,r.height),caption,font);
-            }
             font.normal.textColor=fill;
             GUI.Label(r,caption,font);
         }
@@ -359,9 +373,9 @@ namespace MosaicBurrow
             StrokedText(new Rect(startX+iconSize+gap-4f,box.y,tw+8f,box.height),label,actual,fill,stroke);
         }
 
-        private static void Energy(BurrowGame g)
+        private static void Energy(BurrowGame g,bool tall)
         {
-            bool empty=g.OutOfEnergy, full=g.EnergyFull, tall=empty && g.CanWatchRewardedAd;
+            bool empty=g.OutOfEnergy, full=g.EnergyFull;
             if(CloseButton(new(310,tall?19:48,40,40))){g.CloseEnergy();return;}
             float dy=tall?6f:20f;
             Rect meter=full?new(88,82+dy,184,54):new(88,76+dy,184,50);
@@ -381,7 +395,7 @@ namespace MosaicBurrow
             Card(card);
             Text(new(54,card.y+7,252,24),empty?Words.FreeRetryPrompt:Words.EnergyReady,15,Ink);
             bool warn=empty && (g.SaveFailed || g.AdErrorNotice);
-            NoteText(new(54,card.y+33,252,52),warn?(g.SaveFailed?Words.SaveBeforeAd:Words.AdFailed):Words.EnergyRule,13,warn?Hex("#C92A42"):SubInk);
+            NoteText(new(54,card.y+33,252,52),warn?(g.SaveFailed?Words.SaveBeforeAd:g.AdErrorText):Words.EnergyRule,13,warn?Hex("#C92A42"):SubInk);
 
             if(empty)
             {
@@ -576,12 +590,9 @@ namespace MosaicBurrow
             if(Event.current.type!=EventType.Repaint)return;
             bool prevWrap=font.wordWrap;
             font.fontSize=size;
-            if(font.CalcSize(new GUIContent(caption)).x>r.width-4)
-            {
-                font.wordWrap=true;
-                while(font.fontSize>11 && font.CalcHeight(new GUIContent(caption),r.width-4)>r.height)
-                    font.fontSize--;
-            }
+            font.wordWrap=true;
+            while(font.fontSize>11 && Words.WrappedHeight(font,caption,r.width-4)>r.height)
+                font.fontSize--;
             font.normal.textColor=color;
             GUI.Label(r,caption,font);
             font.wordWrap=prevWrap;

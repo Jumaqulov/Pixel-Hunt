@@ -63,9 +63,11 @@ function installAds(cloud){
   sessionStorage.setItem('rewardFixture','1');
  }
  window.adRequests=[];
+ window.playEvents=[];
  window.CrazyGames={SDK:{
   environment:cloud?'crazygames':'local',async init(){},
-  game:{settings:{},loadingStart(){},loadingStop(){},gameplayStart(){},gameplayStop(){},happytime(){}},
+  game:{settings:{},loadingStart(){},loadingStop(){},gameplayStart(){window.playEvents.push('start')},
+   gameplayStop(){window.playEvents.push('stop')},happytime(){}},
   data:{getItem:k=>storage.getItem(k),setItem:(k,v)=>storage.setItem(k,v),removeItem:k=>storage.removeItem(k)},
   ad:{requestAd(kind,callbacks){
    window.adRequests.push({kind,callbacks});
@@ -78,7 +80,7 @@ function installAds(cloud){
 }
 
 const requests=p=>p.evaluate(()=>(window.adRequests||[]).map(r=>r.kind));
-const signalAd=(p,index,method)=>p.evaluate(([i,m])=>window.adRequests[i].callbacks[m](),[index,method]);
+const signalAd=(p,index,method,error)=>p.evaluate(([i,m,e])=>window.adRequests[i].callbacks[m](e),[index,method,error]);
 
 async function watch(t,target){
  const before=await requests(t.p);
@@ -115,6 +117,8 @@ async function bonusSeats(browser,w,localPreview=false){
   await signalAd(p,0,'adError');
   await wait(400);
   assert.equal((await read()).bonusSeatMask,0);
+  assert.deepEqual(await p.evaluate(()=>window.playEvents),['start','stop','start','stop','start'],
+   'one stop per offer, one resume on cancellation or failed ad');
 
   await watch(t,g.bonusSeat(1));
   assert.deepEqual(await requests(p),['rewarded','rewarded']);
@@ -160,6 +164,21 @@ async function bonusSeats(browser,w,localPreview=false){
   assert.equal(restarted.delivered.length,0);
   assert.equal(restarted.energyState.energy,both.energyState.energy);
   await shot('reset-locked');
+  if(w===390&&!localPreview){
+   // Basic Launch has no rewarded or interstitial ads for the rest of this session.
+   const count=(await requests(p)).length;
+   await watch(t,g.bonusSeat(0));
+   await signalAd(p,count,'adError',{code:'adsDisabled'});
+   await signalAd(p,count,'adFinished');
+   await wait(240);
+   assert.equal(await p.evaluate(()=>PixelHuntCG.canRequestAd('rewarded')||PixelHuntCG.canRequestAd('midgame')),false);
+   assert.equal((await read()).bonusSeatMask,0);
+   await shot('no-more-ad-offers');
+   await tap(g.bonusSeat(0));
+   await tap(g.tool(1));
+   await until(s=>s.fast);
+   assert.equal((await requests(p)).length,count+1,'an unavailable slot must not reopen a confirmation');
+  }
  });
 }
 
@@ -380,6 +399,24 @@ async function hintPersistence(browser){
   await tap(g.play);
   assert.equal((await read()).hintsLeft,1,'the remaining rewarded Hint survives reload');
   await shot('rewarded-hint-after-reload');
+
+  // The reduced-motion supply row is static. An unsuccessful ad longer than
+  // the six-second hint timer must return the player to the same highlight.
+  const [x,y]=g.card(1,0),[right]=g.card(1,levels[1].cols-1);
+  const row=()=>p.screenshot({clip:{x:Math.round(x)-28,y:Math.round(y)-20,width:Math.round(right-x)+56,height:40}});
+  const plain=await row();
+  await tap(g.tool(0));
+  const highlighted=await row();
+  assert.ok(!plain.equals(highlighted),'the paid hint must mark a front card');
+  await watch(t,g.tool(0));
+  assert.deepEqual(await requests(p),['rewarded']);
+  await signalAd(p,0,'adStarted');
+  await t.wait(6500);
+  await signalAd(p,0,'adError',{code:'unfilled'});
+  await t.wait(300);
+  assert.equal((await read()).hintsLeft,0);
+  assert.ok(highlighted.equals(await row()),'time spent in an ad must not consume the hint highlight');
+  await shot('hint-resumed-after-ad');
  });
 }
 
@@ -496,13 +533,21 @@ async function productionRewards(browser){
   assert.deepEqual(await read(),decoy);
  });
 
- const lossLevel=2,lossCloud={[K.game]:{...fresh(lossLevel),fast:false,energyState:energy(1)},[K.prefs]:settings};
+ const lossLevel=2,lossCloud={[K.game]:{...fresh(lossLevel),fast:false,hintsLeft:0,energyState:energy(1)},[K.prefs]:settings};
  await play(browser,'production-loss-ad',390,{init:init(lossCloud)},async t=>{
   const {p,g,tap,w,h,shot}=t;
   await tap(g.play);
-  for(let i=0;i<5;i++)await tap(g.card(lossLevel,2));
+  // The free opening and last-seat lessons must not solicit a rewarded hint
+  // when stock is empty. A stray confirmation would block the next card.
+  for(let i=0;i<5;i++){
+   if(i===0||i===4)await tap(g.tool(0));
+   await tap(g.card(lossLevel,2));
+  }
   await p.waitForFunction(k=>JSON.parse(sessionStorage.getItem(k)).energyState?.penalized,K.game);
   const lost=await checkpoint(p);
+  assert.deepEqual(await requests(p),[]);
+  assert.equal(lost.hintsLeft,0);
+  assert.equal(lost.hintUsed,false);
   assert.deepEqual(lost.energyState,energy(0,true));
   await tap([w/2,h/2+48*Math.min(w/358,h/692)]);
   assert.deepEqual(await requests(p),['rewarded']);
@@ -618,6 +663,22 @@ async function speedAutoFinale(browser){
 }
 
 async function ads(browser){
+ await play(browser,'energy-ad-blocked',390,{seed:{
+  [K.game]:{...fresh(2),energyState:energy(0)},[K.prefs]:settings
+ },init:p=>p.addInitScript(installAds)},async t=>{
+  const {p,g,tap,read,until,wait,shot}=t;
+  await tap(g.play);
+  await tap(g.panel(180,368));
+  await signalAd(p,0,'adError',{code:'adblock'});
+  await signalAd(p,0,'adFinished');
+  await wait(240);
+  assert.deepEqual((await read()).energyState,energy(0));
+  assert.equal(await p.evaluate(()=>PixelHuntCG.canRequestAd('rewarded')),false);
+  await shot('ad-blocker-free-retry');
+  await tap(g.panel(180,315));
+  await until(s=>s.energyState?.energy===1);
+  assert.deepEqual(await requests(p),['rewarded']);
+ });
  await play(browser,'energy-ad-watchdog',390,{seed:{
   [K.game]:{...fresh(2),energyState:energy(0)},[K.prefs]:settings
  },init:p=>p.addInitScript(installAds)},async t=>{

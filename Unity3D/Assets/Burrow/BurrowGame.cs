@@ -239,7 +239,7 @@ namespace MosaicBurrow
         private Vector3 antModelOffset;
         private int viewportWidth;
         private int viewportHeight;
-        private RenderTexture blurCaptureRt, blurTempRt, blurFinalRt;
+        private RenderTexture blurFinalRt;
         private Material modalBlurMat;
         private bool blurCached;
         private int blurW, blurH, blurLevel = -1, blurProg = -1;
@@ -595,17 +595,22 @@ namespace MosaicBurrow
         private void LateUpdate()
         {
             if (!Ready) return;
+            // The cached modal does not render the scene. Avoid updating the dock's
+            // renderers and materials again until the scene is needed or resized.
+            bool modal = GameplayModalOpen;
+            if (modal && blurCached && blurW == Screen.width && blurH == Screen.height &&
+                blurLevel == LevelIndex && blurProg == Progress && blurFinalRt != null &&
+                blurFinalRt.IsCreated()) return;
+            blurCached = false;
             SyncDock3D();
             // Home and its child dialogs draw an opaque full-screen backdrop.
             if (HomeOpen)
             {
-                blurCached = false;
                 if (gladeCamera != null && gladeCamera.enabled) gladeCamera.enabled = false;
                 return;
             }
-            if (!GameplayModalOpen)
+            if (!modal)
             {
-                blurCached = false;
                 if (gladeCamera != null && !gladeCamera.enabled)
                 {
                     gladeCamera.targetTexture = null;
@@ -617,68 +622,80 @@ namespace MosaicBurrow
             int w2 = Mathf.Max(64, Screen.width / 2), h2 = Mathf.Max(64, Screen.height / 2);
             int w4 = Mathf.Max(32, Screen.width / 4), h4 = Mathf.Max(32, Screen.height / 4);
             if (gladeCamera.enabled) gladeCamera.enabled = false;
-            if (blurCached && blurW == Screen.width && blurH == Screen.height &&
-                blurLevel == LevelIndex && blurProg == Progress) return;
-
-            EnsureBlurRt(ref blurCaptureRt, w2, h2, 16, "ModalBlurCapture");
-            EnsureBlurRt(ref blurTempRt, w4, h4, 0, "ModalBlurTemp");
-            EnsureBlurRt(ref blurFinalRt, w4, h4, 0, "ModalBlurFinal");
+            EnsureBlurFinal(w4, h4);
             if (modalBlurMat == null)
             {
                 var sh = Resources.Load<Shader>("ModalBlur");
                 if (sh != null) modalBlurMat = new Material(sh) { hideFlags = HideFlags.HideAndDontSave };
             }
             var prevActive = RenderTexture.active;
+            // Only the final quarter-resolution image must outlive this pass.
+            RenderTexture capture = null, temp = null;
             try
             {
-                gladeCamera.targetTexture = blurCaptureRt;
+                capture = RentBlurRt(w2, h2, 16);
+                gladeCamera.targetTexture = capture;
                 gladeCamera.Render();
                 gladeCamera.targetTexture = null;
                 if (modalBlurMat != null)
                 {
+                    temp = RentBlurRt(w4, h4, 0);
                     modalBlurMat.SetVector("_BlurDir", new Vector4(1f / w2, 0f, 0f, 0f));
-                    Graphics.Blit(blurCaptureRt, blurTempRt, modalBlurMat);
+                    Graphics.Blit(capture, temp, modalBlurMat);
                     modalBlurMat.SetVector("_BlurDir", new Vector4(0f, 1f / h4, 0f, 0f));
-                    Graphics.Blit(blurTempRt, blurFinalRt, modalBlurMat);
+                    Graphics.Blit(temp, blurFinalRt, modalBlurMat);
                     modalBlurMat.SetVector("_BlurDir", new Vector4(1.6f / w4, 0f, 0f, 0f));
-                    Graphics.Blit(blurFinalRt, blurTempRt, modalBlurMat);
+                    Graphics.Blit(blurFinalRt, temp, modalBlurMat);
                     modalBlurMat.SetVector("_BlurDir", new Vector4(0f, 1.6f / h4, 0f, 0f));
-                    Graphics.Blit(blurTempRt, blurFinalRt, modalBlurMat);
+                    Graphics.Blit(temp, blurFinalRt, modalBlurMat);
                 }
                 else
                 {
-                    Graphics.Blit(blurCaptureRt, blurFinalRt);
+                    Graphics.Blit(capture, blurFinalRt);
                 }
             }
             finally
             {
+                gladeCamera.targetTexture = null;
                 RenderTexture.active = prevActive;
+                if (temp != null) RenderTexture.ReleaseTemporary(temp);
+                if (capture != null) RenderTexture.ReleaseTemporary(capture);
             }
             blurCached = true;
             blurW = Screen.width; blurH = Screen.height;
             blurLevel = LevelIndex; blurProg = Progress;
         }
 
-        private static void EnsureBlurRt(ref RenderTexture rt, int w, int h, int depth, string rtName)
+        private static RenderTexture RentBlurRt(int w, int h, int depth)
         {
-            if (rt != null && rt.width == w && rt.height == h) return;
-            if (rt != null) { rt.Release(); Destroy(rt); }
-            rt = new RenderTexture(w, h, depth, RenderTextureFormat.ARGB32)
+            var rt = RenderTexture.GetTemporary(w, h, depth, RenderTextureFormat.ARGB32);
+            rt.filterMode = FilterMode.Bilinear;
+            rt.wrapMode = TextureWrapMode.Clamp;
+            return rt;
+        }
+
+        private void EnsureBlurFinal(int w, int h)
+        {
+            if (blurFinalRt != null && blurFinalRt.width == w && blurFinalRt.height == h)
             {
-                name = rtName,
+                if (!blurFinalRt.IsCreated()) blurFinalRt.Create();
+                return;
+            }
+            if (blurFinalRt != null) { blurFinalRt.Release(); Destroy(blurFinalRt); }
+            blurFinalRt = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32)
+            {
+                name = "ModalBlurFinal",
                 filterMode = FilterMode.Bilinear,
                 wrapMode = TextureWrapMode.Clamp,
                 hideFlags = HideFlags.HideAndDontSave
             };
-            rt.Create();
+            blurFinalRt.Create();
         }
 
         private void ReleaseSceneBlur()
         {
             blurCached = false;
             if (gladeCamera != null) gladeCamera.targetTexture = null;
-            if (blurCaptureRt != null) { blurCaptureRt.Release(); Destroy(blurCaptureRt); blurCaptureRt = null; }
-            if (blurTempRt != null) { blurTempRt.Release(); Destroy(blurTempRt); blurTempRt = null; }
             if (blurFinalRt != null) { blurFinalRt.Release(); Destroy(blurFinalRt); blurFinalRt = null; }
             if (modalBlurMat != null) { Destroy(modalBlurMat); modalBlurMat = null; }
         }
