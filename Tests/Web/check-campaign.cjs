@@ -1,6 +1,6 @@
 'use strict';
 // Use the actual silhouettes, including empty cells connected to the outside.
-// Submit only exposed front cards. A reserved pixel opens a path only after pickup.
+// A front card may need to wait in a slot. A reserved pixel opens a path only after pickup.
 const {entry,play,levels,inspect,assert,K,fresh,last,prefs,fs,path}=require('./player.cjs');
 function exposed(s){
  const {cells,width:w}=levels[s.level],h=cells.length/w;
@@ -118,6 +118,9 @@ async function berryOpening(t){
 }
 async function solve(t,i){
  const {read,tap,g,shot,write,wait,dir,reload,until}=t,l=levels[i],sent=[];
+ // Sweet Strawberry needs a waiting green box to uncover the brown one behind it.
+ // Follow the same settled turns as the C# solution, including moves with no exposed target.
+ const route=i===1?traceOrders('StrawberryTrace'):null;
  let mark=-1,lastChange=Date.now(),previous=-1,resumed=false;
  for(;;){
   const s=inspect(await read()),n=s.delivered.length;
@@ -130,6 +133,10 @@ async function solve(t,i){
   if(n===l.ids.length){
    assert.equal(s.collection,2**(i+1)-1);assert.equal(s.cards.length+s.trips.length,0);
    assert.equal(new Set(sent).size,l.cards.length);
+   if(route){
+    assert.ok(resumed,'Sweet Strawberry must resume with deliveries in flight');
+    assert.deepEqual(sent,route);
+   }
    write('complete-'+i,{sent,state:s});await shot('complete-'+i);console.log('FULL',l.name,n);return;
   }
   assert.ok(Date.now()-lastChange<60000,'stalled '+JSON.stringify(s.cards));
@@ -140,9 +147,17 @@ async function solve(t,i){
    for(const trip of before.trips)assert.ok(after.delivered.includes(trip.target)||after.trips.some(t=>t.target===trip.target));
    resumed=true;continue;
   }
-  if(s.cards.filter(c=>c.seat>=0).length<5){
-   const open=exposed(s),front=Array.from({length:l.cols},(_,lane)=>s.cards.find(c=>c.lane===lane&&c.seat<0));
-   const c=front.filter(c=>c&&open.has(c.pigment)).sort((a,b)=>a.order-b.order)[0];
+  if(s.cards.filter(c=>c.seat>=0).length<5&&(!route||settled(s))){
+   const front=Array.from({length:l.cols},(_,lane)=>s.cards.find(c=>c.lane===lane&&c.seat<0)).filter(Boolean);
+   let c;
+   if(route){
+    const order=route[sent.length];
+    c=front.find(card=>card.order===order);
+    assert.ok(c,`Expected front card ${order} on ${l.name} after ${n} deliveries`);
+   }else{
+    const open=exposed(s);
+    c=front.filter(card=>open.has(card.pigment)).sort((a,b)=>a.order-b.order)[0];
+   }
    if(c){
     await tap(g.card(i,c.lane),350);
     await until(v=>!v.cards.some(x=>x.order===c.order&&x.seat<0),3500);
