@@ -11,7 +11,6 @@ namespace MosaicBurrow
         private readonly Texture2D[] paints=new Texture2D[BerryPicture.Hex.Length];
         private Texture2D numbers, states, speed2x, hint, restart, album, speedRimSweep,
             vignette, medallion, pauseBars, hudPlaque, bolt, modalCabinet, modalRibbon, playTriangle, padlock;
-        private static Texture2D marks;
         private readonly Color[] pigments=new Color[BerryPicture.Hex.Length];
         private int rejected=-1, progressLevel=-1;
         private float rejectedAt=-1, shownProgress;
@@ -32,7 +31,7 @@ namespace MosaicBurrow
         {
             game=GetComponent<BurrowGame>();
             for(int i=0;i<paints.Length;i++)paints[i]=Art("box"+i.ToString("00"));
-            numbers=Art("numbers"); marks=Art("pigment-marks"); states=Art("tray-states");
+            numbers=Art("numbers"); states=Art("tray-states");
             speed2x=Art("speed_2x"); hint=Art("hint"); restart=Art("restart"); album=Art("album");
             vignette=Art("vignette"); medallion=Art("medallion"); pauseBars=Art("pause_bars");
             hudPlaque=Art("hud_plaque"); bolt=Art("bolt");
@@ -581,12 +580,6 @@ namespace MosaicBurrow
                 GUI.DrawTextureWithTexCoords(dest,numbers,new Rect((count%10)*.1f,1-((count/10)+1)*.2f,.1f,.2f));
             }
             else StrokedLabel(new(center-r.width*.24f,r.y+r.height*.14f,r.width*.48f,r.height*.86f),count.ToString(),20,Color.white,Ink);
-        }
-
-        internal static void DrawMark(Rect r,int pigment)
-        {
-            if(Event.current.type!=EventType.Repaint || marks==null || pigment<0 || pigment>=15)return;
-            GUI.DrawTextureWithTexCoords(r,marks,new Rect((pigment%4)*.25f,1-((pigment/4)+1)*.25f,.25f,.25f));
         }
 
         private void Badge(Rect r,int id)
