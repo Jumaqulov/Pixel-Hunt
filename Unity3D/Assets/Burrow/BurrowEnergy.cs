@@ -18,11 +18,15 @@ namespace MosaicBurrow
         private const float MidgameCooldown = 60f;
 
         private enum AdPurpose { Energy, Hint, Speed, Midgame, BonusSeat }
+        private enum AdAvailability { Available, Blocked, Disabled }
 
         private readonly EnergyWallet wallet = new();
         private bool lossPenalized, adStarted;
         private string activeAd;
         private AdPurpose adPurpose;
+        private AdAvailability adAvailability;
+        private int checkedAdFrame = -1;
+        private bool sdkAllowsReward;
         private (ColorTray Tray, int Seat) adBonusSeat;
         private int adSequence;
         private float adDeadline, lastAdAt = -MidgameCooldown, nextEnergyTick;
@@ -50,7 +54,21 @@ namespace MosaicBurrow
         internal bool OutOfEnergy => !wallet.CanPlay;
         internal bool AdWatching => activeAd != null;
         internal bool AdIsPlaying => AdWatching && adStarted;
-        internal bool RewardAdsAvailable => !AdWatching && !SaveFailed && CrazyPortal.CanRequestRewardedAd();
+        internal bool RewardAdsAvailable
+        {
+            get
+            {
+                if (adAvailability != AdAvailability.Available || AdWatching || SaveFailed) return false;
+                // Multiple controls draw in the same frame. The JS bridge still
+                // rechecks the live session immediately before requesting an ad.
+                if (checkedAdFrame != Time.frameCount)
+                {
+                    checkedAdFrame = Time.frameCount;
+                    sdkAllowsReward = CrazyPortal.CanRequestRewardedAd();
+                }
+                return sdkAllowsReward;
+            }
+        }
         internal bool CanWatchRewardedAd => OutOfEnergy && RewardAdsAvailable;
         internal bool CanOfferHintAd => CanUseReward(AdPurpose.Hint) && RewardAdsAvailable;
         internal bool CanOfferSpeedAd => CanUseReward(AdPurpose.Speed) && RewardAdsAvailable;
@@ -59,7 +77,9 @@ namespace MosaicBurrow
         internal bool HintAdReward => (RewardOfferOpen || AdWatching) && adPurpose == AdPurpose.Hint;
         internal bool SpeedAdReward => (RewardOfferOpen || AdWatching) && adPurpose == AdPurpose.Speed;
         internal bool BonusSeatAdReward => (RewardOfferOpen || AdWatching) && adPurpose == AdPurpose.BonusSeat;
-        internal bool AdErrorNotice => Time.unscaledTime < adErrorUntil;
+        internal bool AdErrorNotice => adAvailability != AdAvailability.Available || Time.unscaledTime < adErrorUntil;
+        internal string AdErrorText => adAvailability == AdAvailability.Blocked ? Words.AdBlocked :
+            adAvailability == AdAvailability.Disabled ? Words.AdsDisabled : Words.AdFailed;
         internal string RewardAdNotice => Time.unscaledTime < rewardAdNoticeUntil ? rewardAdNotice?.Invoke() : null;
         private float adErrorUntil = -10f;
         private float rewardAdNoticeUntil = -10f;
@@ -154,7 +174,8 @@ namespace MosaicBurrow
             if (purpose == AdPurpose.Speed) return SpeedBoostsLeft == 0;
             if (Tray.SupplyEmpty) return false;
             if (purpose == AdPurpose.Hint)
-                return !UnlimitedHints && HintsLeft == 0 && Tray.FreeSlot >= 0 && LessonLane < 0;
+                return !UnlimitedHints && HintsLeft == 0 && Tray.FreeSlot >= 0 &&
+                    !LastSlotAdvice.Blocked && LessonLane < 0;
             return purpose == AdPurpose.BonusSeat && Tray.IsBonusSeatLocked(seat);
         }
 
@@ -201,7 +222,7 @@ namespace MosaicBurrow
         private void ShowRewardAdError(AdPurpose purpose)
         {
             if (purpose == AdPurpose.Energy) adErrorUntil = Time.unscaledTime + 3.5f;
-            else ShowRewardAdNotice(SaveFailed ? () => Words.SaveBeforeAd : () => Words.AdFailed);
+            else ShowRewardAdNotice(SaveFailed ? () => Words.SaveBeforeAd : () => AdErrorText);
         }
 
         private void ShowGrantedReward(Func<string> notice)
@@ -219,7 +240,8 @@ namespace MosaicBurrow
                 OpenEnergy();
                 return;
             }
-            if (Time.unscaledTime - lastAdAt >= MidgameCooldown && BeginAd(AdPurpose.Midgame)) return;
+            if (adAvailability == AdAvailability.Available && !SaveFailed &&
+                Time.unscaledTime - lastAdAt >= MidgameCooldown && BeginAd(AdPurpose.Midgame)) return;
             NextPicture();
         }
 
@@ -318,9 +340,14 @@ namespace MosaicBurrow
             }
         }
 
-        public void OnSdkAdError(string request)
+        public void OnSdkAdError(string request) => FinishFailedAd(request, AdAvailability.Available);
+        public void OnSdkAdBlocked(string request) => FinishFailedAd(request, AdAvailability.Blocked);
+        public void OnSdkAdsDisabled(string request) => FinishFailedAd(request, AdAvailability.Disabled);
+
+        private void FinishFailedAd(string request, AdAvailability availability)
         {
             if (!AdWatching || request != activeAd) return;
+            adAvailability = availability;
             AdPurpose purpose = adPurpose;
             CloseAd();
             if (purpose == AdPurpose.Midgame) NextPicture();

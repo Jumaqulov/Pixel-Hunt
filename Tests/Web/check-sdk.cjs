@@ -22,10 +22,12 @@ function install({K,mode,cloud}){
  let auth;
  window.switchAccount=()=>{ss.account='B';auth({username:'B'})};
  window.CrazyGames={SDK:{
-  environment:'crazygames',init:async()=>{if(mode==='init-error')throw Error('offline')},
-  user:{addAuthListener(fn){auth=fn}},
+  environment:'crazygames',init:async()=>{log('sdk','init');if(mode==='init-error')throw Error('offline')},
+  user:{isUserAccountAvailable:mode!=='embedded',systemInfo:{locale:mode==='embedded'?'ru-RU':'en-US'},
+   addAuthListener(fn){if(mode==='embedded')throw Error('accounts unavailable');auth=fn}},
   data:mode==='no-module'?undefined:{getItem:read,setItem:write,removeItem:k=>write(k,null)},
-  game:{settings:{muteAudio:false},loadingStart(){},loadingStop(){},gameplayStart(){},gameplayStop(){},happytime(){}}
+  game:{settings:{muteAudio:false},loadingStart(){log('sdk','loadingStart')},loadingStop(){log('sdk','loadingStop')},
+   gameplayStart(){log('sdk','gameplayStart')},gameplayStop(){log('sdk','gameplayStop')},happytime(){log('sdk','happytime')}}
  }};
 }
 const stale={[K.game]:JSON.stringify(fresh(5)),[K.old]:JSON.stringify(fresh(3)),[K.lang]:'ru',
@@ -67,6 +69,24 @@ async function scenario(browser,mode){
    assert.equal(await lang(),'en');assert.deepEqual((await db()).B,{});
    await tap(g.play);assert.equal(JSON.parse((await db()).B[K.game]).level,0);
    assert.deepEqual((await db()).A,a);await shot('account-b');
+  }else if(mode==='embedded'){
+   assert.equal(await lang(),'ru');
+   const events=async()=>(await trace()).filter(e=>e[0]==='sdk').map(e=>e[1]);
+   const boot=['init','loadingStart','loadingStop'];
+   assert.deepEqual(await events(),boot);
+   await tap(g.play);await t.key('p');
+   assert.equal(JSON.parse((await db()).A[K.game]).level,0);
+   assert.deepEqual(await events(),[...boot,'gameplayStart','gameplayStop']);
+   // In-app SDK insets can be different on every side, including in an iframe.
+   await p.evaluate(()=>{
+    for(const [side,n] of Object.entries({left:23,right:7,top:34,bottom:12}))
+     document.documentElement.style.setProperty('--safe-area-inset-'+side,n+'px');
+   });
+   await p.waitForFunction(()=>{
+    const r=document.querySelector('#unity-canvas').getBoundingClientRect();
+    return Math.abs(r.x-23)<1 && Math.abs(r.y-34)<1 && Math.abs(innerWidth-r.right-7)<1 && Math.abs(innerHeight-r.bottom-12)<1;
+   });
+   await wait(200);await shot('safe-area-paused');
   }else if(mode==='stale'){
    // A write before any successful read is rejected. A foreign checkpoint appearing
    // after a successful null read also survives focus saves and the next reload.
@@ -110,7 +130,7 @@ async function scenario(browser,mode){
   assert.deepEqual(await p.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,localStorage[k]])),Object.keys(stale)),stale);
  });
 }
-const modes=['success','throw','false','reject','stale','vanish','read-error','no-module','init-error','missing-script'];
+const modes=['success','embedded','throw','false','reject','stale','vanish','read-error','no-module','init-error','missing-script'];
 entry(module,async(browser,mode)=>{for(const m of mode?[mode]:modes)await scenario(browser,m)});
 async function wideAlbum(browser){
  const index=39,fullAlbum=2**40-1;

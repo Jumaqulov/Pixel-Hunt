@@ -8,10 +8,18 @@
     <style>
       html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
       body {
-        display:grid; place-items:center; background-color:#23334B;
+        display:grid; grid-template:minmax(0,1fr) / minmax(0,1fr); place-items:center; background-color:#23334B;
+        box-sizing:border-box; height:100dvh;
+        /* The app's SDK supplies the insets overlapping this iframe. */
+        padding:var(--safe-area-inset-top,env(safe-area-inset-top,0px))
+                var(--safe-area-inset-right,env(safe-area-inset-right,0px))
+                var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))
+                var(--safe-area-inset-left,env(safe-area-inset-left,0px));
+        -webkit-user-select:none; -moz-user-select:none; -ms-user-select:none; user-select:none;
         background-image: radial-gradient(ellipse at center,#385073 0%,#293C59 58%,#1B283D 100%);
       }
       #cabinet { position:relative; overflow:hidden; width:100%; height:100%;
+        min-width:0; min-height:0;
         box-shadow:0 0 0 2px #5B7FA866,0 12px 55px #08101DC9; background:#2E4363; }
       canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
       #loader {
@@ -65,6 +73,10 @@
       canvas.addEventListener("pointerdown", () => canvas.focus({ preventScroll: true }));
 
       const params = new URLSearchParams(window.location.search);
+      const languageCode = locale => {
+        const code = typeof locale === "string" ? locale.toLowerCase().split(/[-_]/)[0] : "";
+        return ["en", "ru", "uz"].includes(code) ? code : "";
+      };
       const loopback = ["localhost","127.0.0.1","[::1]"].includes(location.hostname);
       const portalHost = host => /(^|\.)crazygames\.(com|net)$/i.test(host);
       const portal = [location.href, document.referrer, ...Array.from(location.ancestorOrigins || [])]
@@ -136,8 +148,9 @@
 
       // Bind one storage authority for this document. An unavailable SDK is never
       // evidence of a standalone game. A changed account needs a new Unity session.
+      const campaignKey = "pixelhunt.progress.v3", energyKey = "pixelhunt.energy.v1", legacyKey = "pixelhunt.progress.v1";
       let source = "unavailable", sdk = null, invalidated = false, rewardWriteFailed = false;
-      let localAdPreview = false;
+      let localAdPreview = false, adsDisabled = false, adSequence = 0, bootPromise;
       const observed = new Map(), unconfirmed = new Map();
       function store() {
         if (invalidated) throw new Error("Reload to reconnect storage");
@@ -164,14 +177,25 @@
       const cg = window.PixelHuntCG = {
         ready: false,
         get storageInvalidated() { return invalidated; },
+        language: "en",
         platformMuted: params.get("muteAudio") === "true",
         unity: null,
         gameplayActive: false,
         updateMute(settings) {
-          this.platformMuted = !!settings?.muteAudio || params.get("muteAudio") === "true";
+          // A change to another platform setting must never lift a mute.
+          if (typeof settings?.muteAudio !== "boolean") return;
+          this.platformMuted = settings.muteAudio || params.get("muteAudio") === "true";
           if (this.unity) {
             try { this.unity.SendMessage("Lantern Glade", "OnPlatformMuteChanged", this.platformMuted ? 1 : 0); } catch (_) {}
           }
+        },
+        attachUnity(instance) {
+          if (this.unity === instance) return;
+          this.unity = instance;
+          if (this.ready && window.CrazyGames?.SDK === sdk) {
+            try { sdk.game?.loadingStop(); } catch (_) {}
+          }
+          try { instance.SendMessage("Lantern Glade", "OnPlatformMuteChanged", this.platformMuted ? 1 : 0); } catch (_) {}
         },
         async connectSdk(standalone) {
           let timeout;
@@ -188,9 +212,11 @@
             this.ready = env === "local" || (!standalone && env === "crazygames");
             if (this.ready && !standalone) {
               source = "sdk";
-              if (typeof sdk.user?.addAuthListener === "function") {
+              // Embedded games may have access to Data without account features.
+              if (sdk.user?.isUserAccountAvailable !== false && typeof sdk.user?.addAuthListener === "function") {
                 sdk.user.addAuthListener(() => {
                   invalidated = true; // Block even blur/unload saves from the previous account.
+                  adSequence++;
                   location.reload();
                 });
               }
@@ -213,6 +239,10 @@
           }
         },
         async boot() {
+          if (!bootPromise) bootPromise = this.initialize();
+          return bootPromise;
+        },
+        async initialize() {
           installLocalMockIfRequested();
           const standalone = !portal && (loopback || location.protocol === "file:") &&
             !window.CrazyGames && params.get("useLocalSdk") !== "true";
@@ -221,28 +251,43 @@
           localAdPreview = standalone && loopback && typeof window.pixelHuntRewardedAd !== "function";
           if (!standalone || localAdPreview) await this.connectSdk(standalone);
           // Refuse to start a blank portal session if even one required read failed.
-          if (source !== "standalone") {
-            this.getData("pixelhunt.language.v1");
-            this.getData("pixelhunt.settings.v1");
-            this.getData("pixelhunt.energy.v1");
-            if (this.getData("pixelhunt.progress.v3") === null) this.getData("pixelhunt.progress.v1");
-          }
           let preferred;
-          try { preferred = this.getData("pixelhunt.language.v1"); } catch (_) {}
-          const browserLanguage = (navigator.language || "en").toLowerCase().split("-")[0];
-          window.pixelHuntLanguage(supported(preferred) ? preferred : browserLanguage);
+          if (source !== "standalone") {
+            preferred = this.getData("pixelhunt.language.v1");
+            this.getData("pixelhunt.settings.v1");
+            this.getData(energyKey);
+            if (this.getData(campaignKey) === null) this.getData(legacyKey);
+          } else {
+            try { preferred = this.getData("pixelhunt.language.v1"); } catch (_) {}
+          }
+          let locale;
+          if (this.ready) {
+            try { locale = sdk.user?.systemInfo?.locale; } catch (_) {}
+          }
+          this.language = languageCode(preferred) || languageCode(params.get("lang")) ||
+            languageCode(locale) || languageCode(navigator.language) || "en";
+          window.pixelHuntLanguage?.(this.language);
+          return this.language;
         },
         getData(key) {
           try { return observe(key); }
           catch (error) { invalidated = true; throw error; }
         },
         setData(key, value) {
-          if (!observed.has(key) || key === "pixelhunt.progress.v1") return 0;
+          if (!observed.has(key) || key === legacyKey) return 0;
           let committed = false;
           try {
             // A temporary getItem failure during a write can be retried against
             // the same observed value. Conflicts and detached stores stay locked.
-            observe(key);
+            const previous = observe(key);
+            // Before first Play, the wallet is separate. When another tab
+            // already started a campaign it is no longer safe to write it, or
+            // to create a first campaign from a stale wallet or legacy save.
+            if (key === energyKey && observed.has(campaignKey) && observe(campaignKey) !== null) return 0;
+            if (key === campaignKey && previous === null) {
+              if (observed.has(energyKey)) observe(energyKey);
+              if (observed.has(legacyKey)) observe(legacyKey);
+            }
             const data = store();
             const result = value === "" ? data.removeItem(key) : data.setItem(key, value);
             // The SDK v3 contract is synchronous. Never acknowledge an async failure.
@@ -257,8 +302,7 @@
             return 1;
           } catch (_) { return 0; }
           finally {
-            if (key === "pixelhunt.progress.v3" ||
-                (key === "pixelhunt.energy.v1" && observed.get("pixelhunt.progress.v3") == null)) {
+            if (key === campaignKey || (key === energyKey && observed.get(campaignKey) == null)) {
               rewardWriteFailed = !committed;
             }
           }
@@ -266,24 +310,25 @@
         gameplayStart() {
           if (this.gameplayActive) return;
           this.gameplayActive = true;
-          if (this.ready && window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.gameplayStart === "function") {
-            try { window.CrazyGames.SDK.game.gameplayStart(); } catch (_) {}
+          if (this.ready && window.CrazyGames?.SDK === sdk) {
+            try { sdk.game?.gameplayStart(); } catch (_) {}
           }
         },
         gameplayStop() {
           if (!this.gameplayActive) return;
           this.gameplayActive = false;
-          if (this.ready && window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.gameplayStop === "function") {
-            try { window.CrazyGames.SDK.game.gameplayStop(); } catch (_) {}
+          if (this.ready && window.CrazyGames?.SDK === sdk) {
+            try { sdk.game?.gameplayStop(); } catch (_) {}
           }
         },
         happytime() {
-          if (this.ready && window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.happytime === "function") {
-            try { window.CrazyGames.SDK.game.happytime(); } catch (_) {}
+          if (this.ready && window.CrazyGames?.SDK === sdk) {
+            try { sdk.game?.happytime(); } catch (_) {}
           }
         },
         sdkAds(kind) {
           if (!this.ready || window.CrazyGames?.SDK !== sdk) return null;
+          if (kind === "midgame" && sdk.game?.isOfflineMode) return null;
           if (source === "standalone" && (kind !== "rewarded" || sdk.environment !== "local")) return null;
           return typeof sdk.ad?.requestAd === "function" ? sdk.ad : null;
         },
@@ -291,36 +336,56 @@
           return localAdPreview && kind === "rewarded" && !this.ready;
         },
         canRequestAd(kind) {
-          if (kind === "rewarded" && (invalidated || rewardWriteFailed)) return false;
+          if (adsDisabled || invalidated || (kind === "rewarded" && rewardWriteFailed)) return false;
           return !!this.sdkAds(kind) || this.canReconnectLocalAds(kind) ||
             (source === "standalone" && kind === "rewarded" && typeof window.pixelHuntRewardedAd === "function");
         },
         requestAd(kind, goName, request) {
           if (!this.canRequestAd(kind)) return 0;
+          const sequence = ++adSequence;
+          let started = false, settled = false;
+          const active = () => !settled && sequence === adSequence;
           const emit = (method) => {
             if (this.unity) {
               try { this.unity.SendMessage(goName, method, request); } catch (_) {}
             }
           };
           const callbacks = {
-            adStarted: () => emit("OnSdkAdStarted"),
-            adFinished: () => emit("OnSdkAdFinished"),
-            adError: () => emit("OnSdkAdError")
+            adStarted: () => {
+              if (!active() || started) return;
+              started = true;
+              emit("OnSdkAdStarted");
+            },
+            adFinished: () => {
+              if (!active()) return;
+              settled = true;
+              emit("OnSdkAdFinished");
+            },
+            adError: error => {
+              if (!active()) return;
+              settled = true;
+              // The SDK disables ads for the session during Basic Launch.
+              // An unfilled placement or cooldown is only a temporary failure.
+              const code = typeof error === "string" ? error : error?.code;
+              const blocked = code === "adblock";
+              adsDisabled = blocked || code === "adsDisabled" || code === "adsDisabledBasicLaunch";
+              emit(blocked ? "OnSdkAdBlocked" : adsDisabled ? "OnSdkAdsDisabled" : "OnSdkAdError");
+            }
           };
           if (source === "standalone" && kind === "rewarded" && typeof window.pixelHuntRewardedAd === "function") {
             try {
               Promise.resolve(window.pixelHuntRewardedAd(callbacks.adFinished, callbacks.adError)).catch(callbacks.adError);
               return 1;
-            } catch (_) {}
+            } catch (error) { callbacks.adError(error); return 1; }
           }
           const requestFromSdk = () => {
-            if (!this.canRequestAd(kind)) return false;
+            if (!active() || !this.canRequestAd(kind)) return false;
             const ads = this.sdkAds(kind);
             if (!ads) return false;
             try {
               Promise.resolve(ads.requestAd(kind, callbacks)).catch(callbacks.adError);
               return true;
-            } catch (_) { return false; }
+            } catch (error) { callbacks.adError(error); return true; }
           };
           if (requestFromSdk()) return 1;
           if (!this.canReconnectLocalAds(kind)) return 0;
@@ -366,11 +431,7 @@
             productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
             devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
           }, value => { progress.value = value; });
-          cg.unity = instance;
-          if (cg.ready && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game) {
-            try { window.CrazyGames.SDK.game.loadingStop(); } catch (_) {}
-          }
-          try { instance.SendMessage("Lantern Glade", "OnPlatformMuteChanged", cg.platformMuted ? 1 : 0); } catch (_) {}
+          cg.attachUnity(instance);
           loader.hidden = true;
           canvas.focus({ preventScroll: true });
         } catch (error) {

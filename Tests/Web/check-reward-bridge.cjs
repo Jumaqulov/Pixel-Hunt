@@ -14,8 +14,8 @@ if(process.argv.includes('--build'))assert.equal(bridge('Builds/PixelHunt-Web/in
 const plugin=read('Unity3D/Assets/Plugins/WebGL/PixelHuntProgress.jslib');
 const key='pixelhunt.progress.v3',energy='pixelhunt.energy.v1',base='{"speedBoostsLeft":0}',earned='{"speedBoostsLeft":1}';
 
-async function fixture({local=false,newPlayer=false}={}){
- const values=new Map(newPlayer?[]:[[key,base]]),messages=[],ads=[],listeners=new Map(),flags={};
+async function fixture({local=false,newPlayer=false,configure,query='',browserLocale='en'}={}){
+ const values=new Map(newPlayer?[]:[[key,base]]),messages=[],ads=[],life=[],listeners=new Map(),flags={};
  const data={
   getItem(k){
    if(flags.fail==='verify' && flags.written)throw Error('confirmation unavailable');
@@ -32,33 +32,121 @@ async function fixture({local=false,newPlayer=false}={}){
   }
  };
  const sdk={
-  environment:local?'local':'crazygames',async init(){},data,
+  environment:local?'local':'crazygames',async init(){life.push('init')},data,
   user:{addAuthListener(fn){flags.auth=fn}},
-  game:{settings:{muteAudio:local},loadingStart(){},addSettingsChangeListener(fn){flags.settings=fn}},
+  game:{settings:{muteAudio:local},addSettingsChangeListener(fn){flags.settings=fn},
+   loadingStart(){life.push('loadingStart')},loadingStop(){life.push('loadingStop')},
+   gameplayStart(){life.push('gameplayStart')},gameplayStop(){life.push('gameplayStop')},
+   happytime(){life.push('happytime')}},
   ad:{requestAd(kind,callbacks){ads.push(kind);callbacks.adStarted();callbacks.adFinished()}}
  };
  const canvas={setAttribute(){},addEventListener(type,fn){listeners.set(type,fn)}};
  const loader={querySelector(){return {setAttribute(){}}}};
  const document={documentElement:{},referrer:'',querySelector:q=>q==='#unity-canvas'?canvas:loader,
   createElement:()=>({remove(){}}),head:{appendChild(script){script.onerror()}}};
- const location=new URL(local?'http://127.0.0.1:8523/':'https://www.crazygames.com/game/offline');
+ const location=new URL((local?'http://127.0.0.1:8523/':'https://www.crazygames.com/game/offline')+query);
  location.reload=()=>{flags.reload=true};
  const window={location,localStorage:data};
  if(!local)window.CrazyGames={SDK:sdk};
- const js={},context={window,location,document,URL,URLSearchParams,navigator:{language:'en'},performance,
+ configure?.({sdk,values,window,document,flags});
+ const js={},context={window,location,document,URL,URLSearchParams,navigator:{language:browserLocale},performance,
   setTimeout,clearTimeout,mergeInto:Object.assign,LibraryManager:{library:js},UTF8ToString:s=>s};
  vm.runInNewContext(source+'\n'+plugin,context);
  const cg=window.PixelHuntCG;
- await cg.boot();
+ const [lang]=await Promise.all([cg.boot(),cg.boot()]);
+ assert.equal(document.documentElement.lang,lang);
  assert.equal(cg.getData(key),newPlayer?null:base);
- cg.unity={SendMessage:(go,method,value)=>messages.push([method,value])};
+ const unity={SendMessage:(go,method,value)=>messages.push([method,value])};
+ cg.attachUnity(unity);
+ cg.attachUnity(unity);
+ const attached=messages.splice(0);
  const save=(v,k=key)=>js.PixelHunt_WriteProgress(k,v);
- const ad=()=>js.PixelHunt_RequestAd('rewarded','Lantern Glade','7');
- return {window,sdk,cg,values,flags,listeners,messages,ads,save,ad,
+ const ad=(kind='rewarded',request='7')=>js.PixelHunt_RequestAd(kind,'Lantern Glade',request);
+ return {window,sdk,cg,values,flags,listeners,messages,ads,save,ad,life,lang,attached,js,
   allowed:js.PixelHunt_CanRequestRewardedAd,invalid:js.PixelHunt_StorageInvalidated};
 }
 
+async function platform(){
+ const t=await fixture({configure({sdk}){
+  sdk.user={isUserAccountAvailable:false,systemInfo:{locale:'ru-RU'},addAuthListener(){throw Error('accounts unavailable')}};
+  sdk.game.settings.muteAudio=true;
+ }});
+ assert.equal(t.lang,'ru');
+ assert.equal(t.js.PixelHunt_InitialLanguage(),2);
+ assert.equal(t.save(earned),1,'embedded Data works without accounts');
+ assert.deepEqual(t.attached,[['OnPlatformMuteChanged',1]]);
+ t.flags.settings({disableChat:true});
+ assert.equal(t.js.PixelHunt_IsPlatformMuted(),1);
+ t.flags.settings({muteAudio:false});
+ assert.deepEqual(t.messages,[['OnPlatformMuteChanged',0]]);
+ assert.equal(t.js.PixelHunt_IsPlatformMuted(),0);
+ t.js.PixelHunt_GameplayStop();
+ for(let i=0;i<2;i++)t.js.PixelHunt_GameplayStart();
+ for(let i=0;i<2;i++)t.js.PixelHunt_GameplayStop();
+ assert.deepEqual(t.life,['init','loadingStart','loadingStop','gameplayStart','gameplayStop']);
+ delete t.window.CrazyGames;
+ t.cg.gameplayStart();t.cg.gameplayStop();t.cg.happytime();
+ assert.equal(t.life.length,5);
+ const forced=await fixture({query:'?lang=uz&muteAudio=true',configure({sdk}){
+  sdk.user.systemInfo={locale:'ru_RU'};
+ }});
+ assert.equal(forced.lang,'uz');
+ forced.flags.settings({muteAudio:false});
+ assert.equal(forced.js.PixelHunt_IsPlatformMuted(),1);
+ const saved=await fixture({query:'?lang=ru',configure({values}){values.set('pixelhunt.language.v1','uz')}});
+ assert.equal(saved.lang,'uz');
+ const fallback=await fixture({browserLocale:'ru-RU',configure({sdk}){sdk.user.systemInfo={locale:'fr-FR'}}});
+ assert.equal(fallback.lang,'ru');
+}
+
+async function adLifecycle(){
+ const offline=await fixture({configure({sdk}){sdk.game.isOfflineMode=true}});
+ assert.equal(offline.ad('midgame'),0);
+ assert.equal(offline.ad(),1);
+ assert.deepEqual(offline.ads,['rewarded']);
+ for(const [code,method] of [['adsDisabled','OnSdkAdsDisabled'],['adsDisabledBasicLaunch','OnSdkAdsDisabled'],['adblock','OnSdkAdBlocked']]){
+  const t=await fixture();
+  let calls=0;
+  t.sdk.ad.requestAd=(kind,cb)=>{
+   calls++;
+   cb.adError(code==='adsDisabledBasicLaunch'?code:{code});
+   cb.adFinished();cb.adError();cb.adStarted();
+  };
+  assert.equal(t.ad(code==='adsDisabled'?'midgame':'rewarded'),1);
+  assert.deepEqual(t.messages,[[method,'7']]);
+  assert.equal(t.allowed(),0);
+  assert.equal(t.ad(),0);
+  assert.equal(t.ad('midgame'),0);
+  assert.equal(calls,1,'do not prompt again after a session-wide refusal');
+  assert.equal(t.save(earned),1,'disabled ads must not disable saving');
+ }
+ const t=await fixture();
+ t.sdk.ad.requestAd=()=>{throw {code:'unfilled'}};
+ assert.equal(t.ad(),1);
+ t.sdk.ad.requestAd=()=>Promise.reject({code:'adCooldown'});
+ assert.equal(t.ad('midgame','8'),1);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(t.messages,[['OnSdkAdError','7'],['OnSdkAdError','8']]);
+ assert.equal(t.allowed(),1);
+ const callbacks=[];
+ t.sdk.ad.requestAd=(kind,cb)=>{callbacks.push(cb)};
+ t.ad('rewarded','9');t.ad('rewarded','10');
+ callbacks[0].adError({code:'adsDisabled'});
+ callbacks[0].adFinished();
+ callbacks[1].adStarted();callbacks[1].adStarted();
+ callbacks[1].adFinished();callbacks[1].adFinished();
+ callbacks[1].adError({code:'adblock'});
+ assert.deepEqual(t.messages.slice(2),[['OnSdkAdStarted','10'],['OnSdkAdFinished','10']]);
+ assert.equal(t.allowed(),1);
+ t.ad('rewarded','11');
+ t.flags.auth();
+ callbacks[2].adFinished();
+ assert.equal(t.messages.length,4,'do not apply an old account reward after auth');
+}
+
 async function main(){
+ await platform();
+ await adLifecycle();
  for(const fail of ['read','throw','false','promise','discard']){
   const t=await fixture();
   assert.equal(t.save(base),1);
@@ -105,6 +193,15 @@ async function main(){
   assert.equal(t.ad(),0);
   assert.deepEqual(t.ads,[]);
  }
+ for(const [foreign,write] of [[key,energy],[energy,key],['pixelhunt.progress.v1',key]]){
+  const t=await fixture({newPlayer:true});
+  t.values.set(foreign,'another tab');
+  assert.equal(t.save('stale first play',write),0);
+  assert.equal(t.values.get(foreign),'another tab');
+  assert.equal(t.values.has(write),false);
+  assert.equal(t.invalid(),1);
+  assert.equal(t.ad(),0);
+ }
  const player=await fixture({newPlayer:true});
  player.flags.fail='throw';
  assert.equal(player.save('{"energy":0}',energy),0);
@@ -128,6 +225,6 @@ async function main(){
   t.listeners.get(kind)({...event,preventDefault(){prevented=true}});
   assert.equal(prevented,expected);
  }
- console.log('Reward bridge PASS: retry, conflicts, account isolation, reconnect mute, canvas controls');
+ console.log('Reward bridge PASS: lifecycle, locale, mute, embedded Data, ads, retry, conflicts, account isolation, canvas controls');
 }
 main().catch(error=>{console.error(error);process.exitCode=1});

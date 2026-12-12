@@ -37,7 +37,7 @@ namespace MosaicBurrow
             SyncGait();
             // A finished postcard has no active workers. Replaying it can reset
             // the board directly, so only explicit menus own this timer.
-            if (page != Page.Board || dialog != Dialog.None)
+            if (page != Page.Board || dialog != Dialog.None || AdWatching)
             {
                 // Leaving the result screen consumes even an unfinished sweep.
                 postcardStart = double.NegativeInfinity;
