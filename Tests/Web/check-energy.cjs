@@ -151,6 +151,42 @@ async function bonusSeats(browser,w,localPreview=false){
  });
 }
 
+async function albumResume(browser){
+ const index=10,failedMask=2**index;
+ const retry={...fresh(index),fast:false,bonusSeatMask:2,failedMask,energyState:energy(4)};
+ await play(browser,'album-resume',390,{seed:{[K.game]:retry,[K.prefs]:settings}},async t=>{
+  const {g,tap,read,reload,until}=t;
+  await tap(g.play);
+  await tap(g.tool(1));
+  await tap(g.tool(0));
+  const before=inspect(await until(s=>s.fast&&s.hintUsed));
+  assert.equal(before.speedBoostsLeft,0);
+  assert.equal(before.hintsLeft,2);
+  assert.equal(before.failedMask,failedMask);
+  assert.equal(before.bonusSeatMask,2);
+
+  // Play on the first picture of page two resumes the same attempt before any card is sent.
+  await tap(g.tool(2));
+  await tap(g.album(99,181));
+  assert.deepEqual(await read(),before);
+  await tap(g.bonusSeat(1));
+  const resumed=await until(s=>s.preferred===6);
+  assert.deepEqual(resumed,{...before,preferred:6});
+  await reload();
+  await tap(g.play);
+  assert.deepEqual(await read(),resumed);
+
+  // An explicit restart still clears round benefits without refunding the boost.
+  await tap(g.tool(3));
+  const reset=await until(s=>!s.fast&&!s.hintUsed);
+  assert.equal(reset.speedBoostsLeft,0);
+  assert.equal(reset.hintsLeft,3);
+  assert.equal(reset.bonusSeatMask,0);
+  assert.equal(reset.failedMask,failedMask);
+  assert.deepEqual(reset.energyState,before.energyState);
+ });
+}
+
 async function hintPersistence(browser){
  await play(browser,'hint-persistence',390,{seed:{
   [K.game]:fresh(1),[K.prefs]:settings
@@ -530,7 +566,7 @@ async function started(browser){
 }
 
 entry(module,async b=>{
- for(const suite of [atomic,hint,hintPersistence,hintNoAd,speedBoost,speedAutoFinale,ads,regenDuringAd,midgame,started])await suite(b);
+ for(const suite of [atomic,hint,albumResume,hintPersistence,hintNoAd,speedBoost,speedAutoFinale,ads,regenDuringAd,midgame,started])await suite(b);
 });
-Object.assign(module.exports,{atomic,hint,hintPersistence,hintNoAd,localAdReconnect,productionRewards,
+Object.assign(module.exports,{atomic,hint,albumResume,hintPersistence,hintNoAd,localAdReconnect,productionRewards,
  speedBoost,speedAutoFinale,ads,regenDuringAd,midgame,started,bonusSeats});

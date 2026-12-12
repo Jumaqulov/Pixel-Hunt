@@ -25,6 +25,7 @@ function cases(){
  add('local-ad-reconnect','energy',[],'localAdReconnect');
  add('production-rewards','energy',[],'productionRewards');
  add('speed-boost','energy',[],'speedBoost');
+ add('album-resume','energy',[],'albumResume');
  add('speed-auto-finale','energy',[],'speedAutoFinale');
  add('energy-regen-during-ad','energy',[],'regenDuringAd');
  for(const w of [320,390,907])add('bonus-slots'+w,'energy',[w],'bonusSeats');

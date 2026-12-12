@@ -91,8 +91,13 @@ namespace MosaicBurrow
         {
             if(!CanStartPicture(index))return;
             if(OutOfEnergy){OpenEnergy();return;}
-            failedMask&=~(1L<<index);
-            PrepareLevel(index);
+            // Album Play resumes the current uncollected picture. A boost, bonus seat
+            // or hint can already be in use before the first card leaves the tray.
+            if(index!=LevelIndex || Collected(index))
+            {
+                failedMask&=~(1L<<index);
+                PrepareLevel(index);
+            }
             EnterBoard();
             Save();
         }
