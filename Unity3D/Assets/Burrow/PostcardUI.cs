@@ -12,8 +12,12 @@ namespace MosaicBurrow
         private static GUIStyle title, body;
         private static readonly Vector2[] StrokeOffsets = { new(-1,0), new(1,0), new(0,-1), new(0,1), new(0,1.5f) };
         private static Texture2D wood, padlock, sheen, starAtlas, modalRibbon;
-        private static Texture2D[] pictures;
+        private static readonly Texture2D[] thumbnails = new Texture2D[LevelCatalog.All.Length];
+        private static Texture2D largePicture;
+        private static int largeIndex = -1;
         private const int BeadCellPx = 18, BeadMarginPx = 10;
+        private const int ThumbCellPx = 3, ThumbMarginPx = 2;
+        private static Color32[][] thumbStamps;
         private static Color[][] beadColorStamps;
         private static float[] beadAlphaStamp;
         private static float[] beadShadowStamp;
@@ -48,7 +52,20 @@ namespace MosaicBurrow
             padlock = Resources.Load<Texture2D>("TrayArt/lock");
             starAtlas = Resources.Load<Texture2D>("TrayArt/star");
             modalRibbon = Resources.Load<Texture2D>("TrayArt/modal_ribbon");
-            pictures = new Texture2D[LevelCatalog.All.Length];
+        }
+
+        internal static void ReleasePictures()
+        {
+            for (int i = 0; i < thumbnails.Length; i++)
+            {
+                if (thumbnails[i] != null) Object.Destroy(thumbnails[i]);
+                thumbnails[i] = null;
+            }
+            if (largePicture != null) Object.Destroy(largePicture);
+            largePicture = null;
+            largeIndex = -1;
+            if (sheen != null) Object.Destroy(sheen);
+            sheen = null;
         }
 
         private static void DrawStarIcon(Rect r, bool earned)
@@ -171,7 +188,7 @@ namespace MosaicBurrow
                     Box(new Rect(card.x, card.y + 3.5f, card.width, card.height), Shadow, 12f);
                     Box(card, Gold, 12f);
                     Box(new Rect(card.x + 1.5f, card.y + 1.5f, card.width - 3f, card.height - 3f), Paper, 10.5f);
-                    Picture(i, new Rect(card.x + 10, card.y + 5, card.width - 20, 49));
+                    Picture(i, new Rect(card.x + 10, card.y + 5, card.width - 20, 49), thumbnail: true);
                     Text(new Rect(card.x + 6, card.y + 56, card.width - 12, 22), Words.PictureName(i), 15, Ink);
                     int earned = game.Stars(i);
                     Rect sPill = new Rect(card.xMax - 56, card.y + 3, 52, 18);
@@ -282,11 +299,26 @@ namespace MosaicBurrow
                 Box(new Rect(left+i*15,r.y+5,12,4), (i&1)==0 ? Coral : Aqua, 1);
         }
 
-        private static void Picture(int index, Rect area)
+        private static void Picture(int index, Rect area, bool thumbnail = false)
         {
             if (Event.current.type != EventType.Repaint) return;
-            if (pictures[index] == null) pictures[index] = MakePicture(index);
-            var picture = pictures[index];
+            Texture2D picture;
+            if (thumbnail)
+            {
+                if (thumbnails[index] == null) thumbnails[index] = MakeThumbnail(index);
+                picture = thumbnails[index];
+            }
+            else
+            {
+                // Detail and completion share one full-size picture, including on a round trip through the album.
+                if (largePicture == null || largeIndex != index)
+                {
+                    if (largePicture != null) Object.Destroy(largePicture);
+                    largePicture = MakePicture(index);
+                    largeIndex = index;
+                }
+                picture = largePicture;
+            }
             float k = Mathf.Min(area.width / picture.width, area.height / picture.height);
             float w = picture.width*k, h=picture.height*k;
             Rect dest = new Rect(area.center.x-w/2,area.center.y-h/2,w,h);
@@ -368,7 +400,6 @@ namespace MosaicBurrow
                         // Mix toward white highlight so dark beads also keep crisp enamel sheen.
                         float lumBoost = Mathf.Lerp(spec, spec * 0.62f, baseCol.grayscale);
                         c = Color.Lerp(c, Color.white, Mathf.Clamp01(lumBoost));
-                        c.a = alpha;
                         beadColorStamps[p][idx] = c;
                     }
                 }
@@ -391,6 +422,66 @@ namespace MosaicBurrow
             }
         }
 
+        private static Texture2D PictureTexture(int w, int h, string name) =>
+            new Texture2D(w, h, TextureFormat.RGBA32, true)
+            {
+                name = name,
+                filterMode = FilterMode.Trilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                mipMapBias = -0.25f
+            };
+
+        // Filter the enamel once per pigment, so opening a page never renders ten full-size cards.
+        private static Color32[][] MakeThumbStamps(Color paper)
+        {
+            EnsureBeadStamps();
+            const int step = BeadCellPx / ThumbCellPx;
+            var stamps = new Color32[beadColorStamps.Length][];
+            var shadow = Hex("#102347");
+            for (int p = 0; p < stamps.Length; p++)
+            {
+                var sums = new Color[ThumbCellPx * ThumbCellPx];
+                for (int y = 0; y < BeadCellPx; y++)
+                for (int x = 0; x < BeadCellPx; x++)
+                {
+                    int i = y * BeadCellPx + x;
+                    float shade = beadShadowStamp[(y + 3) * beadShadowSize + x + 3];
+                    var plate = Color.Lerp(paper, shadow, shade);
+                    sums[(y / step) * ThumbCellPx + x / step] +=
+                        Color.Lerp(plate, beadColorStamps[p][i], beadAlphaStamp[i]).linear;
+                }
+                stamps[p] = new Color32[sums.Length];
+                for (int i = 0; i < sums.Length; i++)
+                    stamps[p][i] = (sums[i] / (step * step)).gamma;
+            }
+            return stamps;
+        }
+
+        private static Texture2D MakeThumbnail(int index)
+        {
+            Color32 paper = Hex("#DBDFEA");
+            thumbStamps ??= MakeThumbStamps(paper);
+            string[] rows = LevelCatalog.All[index].Rows;
+            int width = rows[0].Length * ThumbCellPx + ThumbMarginPx * 2;
+            int height = rows.Length * ThumbCellPx + ThumbMarginPx * 2;
+            var result = PictureTexture(width, height, "Album thumbnail " + (index + 1));
+            var pixels = result.GetPixelData<Color32>(0);
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = paper;
+            for (int row = 0; row < rows.Length; row++)
+            for (int col = 0; col < rows[row].Length; col++)
+            {
+                int p = BerryPicture.Symbols.IndexOf(rows[row][col]);
+                if (p < 0) continue;
+                int x = ThumbMarginPx + col * ThumbCellPx;
+                int y = ThumbMarginPx + (rows.Length - 1 - row) * ThumbCellPx;
+                for (int dy = 0; dy < ThumbCellPx; dy++)
+                for (int dx = 0; dx < ThumbCellPx; dx++)
+                    pixels[(y + dy) * width + x + dx] = thumbStamps[p][dy * ThumbCellPx + dx];
+            }
+            result.Apply(true, true);
+            return result;
+        }
+
         private static Texture2D MakePicture(int index)
         {
             EnsureBeadStamps();
@@ -398,7 +489,9 @@ namespace MosaicBurrow
             int w = rows[0].Length, h = rows.Length;
             int texW = w * BeadCellPx + BeadMarginPx * 2;
             int texH = h * BeadCellPx + BeadMarginPx * 2;
-            var pixels = new Color[texW * texH];
+            // Write into the texture's own storage and discard the CPU copy on upload.
+            var result = PictureTexture(texW, texH, "Postcard " + (index + 1));
+            var pixels = result.GetPixelData<Color32>(0);
 
             // Pearl-alabaster mosaic plate with gentle edge vignette matching studio floor.
             Color centerCol = Hex("#E2E6EE");
@@ -491,14 +584,6 @@ namespace MosaicBurrow
                 }
             }
 
-            var result = new Texture2D(texW, texH, TextureFormat.RGB24, true)
-            {
-                name = "Postcard " + (index + 1),
-                filterMode = FilterMode.Trilinear,
-                wrapMode = TextureWrapMode.Clamp,
-                mipMapBias = -0.25f
-            };
-            result.SetPixels(pixels);
             result.Apply(true, true);
             return result;
         }

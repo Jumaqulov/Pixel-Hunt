@@ -684,6 +684,7 @@ namespace MosaicBurrow
         {
             ReleaseSceneBlur();
             ReleaseHighlights();
+            PostcardUI.ReleasePictures();
             CrazyPortal.SyncGameplay(false);
         }
         private void OnApplicationQuit()
