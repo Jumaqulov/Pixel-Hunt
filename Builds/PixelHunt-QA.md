@@ -1,11 +1,18 @@
-# PixelHunt 2.13.6 QA & Build Manifest
+# PixelHunt 2.13.7 QA & Build Manifest
 
-- `productVersion: "2.13.6"`
-- `AndroidBundleVersionCode: 38`
+- `productVersion: "2.13.7"`
+- `AndroidBundleVersionCode: 39`
 - **Build Target** — WebGL (`MosaicBurrow.Editor.BurrowBuild.Web`)
-- **Archive** — `Builds/PixelHunt-Web.zip` (`8164754` bayt)
-- **Archive SHA-256** — `d394cac6953e3bf528a35e1a40f76c00abf8762a739ccb3d15b4cf43972a49a1`
+- **Archive** — `Builds/PixelHunt-Web.zip` (`8164762` bayt)
+- **Archive SHA-256** — `a5cea5c7f818d76d46979cf79076b2de2d9d048a0e9672a9ac8e81b754f433ed`
 - **Source Inventory** — `211` ta Unity manba fayli va `7` ta WebGL fayli
+
+## 2.13.7 o‘zgarishlari va sinov natijalari
+
+- `campaign` sinovi Sweet Strawberry darajasida faqat darhol piksel yig‘a oladigan qutini tanlagani uchun 185/316 da kutib qolardi. Endi sinov `Tests/BerryTray/Verify.cs` dagi `StrawberryTrace` bo‘yicha 14 ta yurishni tekshiradi. 13-raqamli yashil quti bo‘sh joyga qo‘yilgach, 9-raqamli jigarrang quti ochiladi. O‘yin qoidalari o‘zgarmadi.
+- Unity Play Mode’da 1–3-darajalar ketma-ket 322/322, 316/316 va 784/784 piksel bilan yakunlandi. 2-darajada 16 ta chumoli yo‘lda bo‘lganida o‘yin saqlandi. Qayta yuklashdan oldingi va keyingi saqlovlar baytma-bayt bir xil chiqdi. 10-darajadagi `TropicalWin` yo‘li 39 ta yurishda 1 024/1 024 pikselga yetdi.
+- Sinov alohida Unity nusxasida, vaqtinchalik xotiradagi saqlov va soniyasiga 30 qadam bilan bajarildi. JavaScript tekshiruvlari Unity yozgan 111 ta holatda piksel va qutilar hisobini, 2-darajadagi tuzatilgan tanlovlarni, 3-darajadagi qolgan yurishlarni va 10-darajadagi yutuqli yo‘lni tasdiqladi.
+- 2.13.6 sinovida Windows kuzatuvchisi yana to‘xtagani sababli 2.13.7 uchun Chrome ochilmadi. `campaign` va `tropical-win` ssenariylarining brauzerdagi yakuni hali tasdiqlanmagan. Android va jonli CrazyGames portalida sinov o‘tkazilmadi.
 
 ## 2.13.6 o‘zgarishlari
 
@@ -21,6 +28,7 @@
 - Unity Editor’da 2.13.5 va 2.13.6 tekstura keshlarini bir xil qurilmada taqqosladik. Alohida loyiha nusxasida ekran chizmasdan rasm yaratish va kesh funksiyalari chaqirildi. `Profiler.GetRuntimeMemorySizeLong` bo‘yicha 40 ta eski tekstura 219,21 MiB, 40 ta kichik tekstura va 40-darajaning katta rasmi 17,12 MiB egalladi. To‘rt sahifa ikkinchi marta ochilganda yangi kichik tekstura qo‘shilmadi. Katta rasm almashtirilganda 41 ta, kesh bo‘shatilganda 0 ta tekstura qoldi. Bu o‘lchov faqat Unity Editor’dagi albom teksturalariga tegishli.
 - Chrome 158 da 59 ssenariydan 46 tasi o‘tdi. `album-resume` 2×, Yordam, mag‘lubiyat belgisi va bonus slotning saqlanishi, qayta yuklash va ataylab qayta boshlashni tekshirdi. Saqlov migratsiyasi, reklama maketlari, 40 otkritka va 120 yulduz, uch ekran o‘lchami, tillar, 390 va 907 piksel kenglikdagi otkritka kadrlari ham tekshirildi.
 - `campaign` ikkinchi darajaga yetganda Windows Security jurnalida 4625 hodisasi qayd etildi. Kuzatuvchi jarayonlarni yopdi. Bitta ssenariy uzildi, qolgan 12 tasi, jumladan `tropical-trap`, brauzerda boshlanmadi. To‘liq regressiya yakunlanmadi. Android va jonli CrazyGames portali bu versiyada sinovdan o‘tkazilmadi.
+- Keyingi nazoratli Chrome seansida 13 ta ssenariydan 11 tasi o‘tdi. Jumladan, `tropical-trap` da Yordam zaxirasi 3 ta bo‘lib qoldi, `endings` 4–40-darajalar yakunini tekshirdi va 11-daraja beshta joy bilan 1 224/1 224 pikselga yetdi. `campaign`da yuqoridagi tanlov xatosi aniqlandi. `tropical-win` 180/1 024 pikselga yetgach, Windows 4625 hodisasi qayd etildi. Kuzatuvchi barcha sinov jarayonlarini yopdi. Ikki seans bo‘yicha 59 ta ssenariyning 57 tasi Chrome’da o‘tdi.
 
 ## 2.13.5 o‘zgarishlari
 
@@ -138,6 +146,7 @@ Chrome `158.0.8127.108` da 2.13.0 WebGL yig‘ilmasi orqali o‘nta yangi daraja
 ## Eksport tekshiruvi
 
 - Unity `6000.3.10f1` orqali `MosaicBurrow.Editor.BurrowBuild.Web` muvaffaqiyatli yakunlandi.
+- `Tools/package_pixelhunt.py --check --url http://127.0.0.1:28577/` 2.13.7 ZIP, manifest va lokal serverdagi 7 ta WebGL fayli mosligini tasdiqladi.
 - `Tools/package_pixelhunt.py --check --url http://127.0.0.1:28576/` 2.13.6 ZIP, manifest va lokal server fayllarining mosligini tasdiqladi.
 - `Tests/Web/check-browser-config.cjs` Chrome va Edge test sozlamalarini tekshirdi.
 - `Tests/Web/check-regressions.cjs` orqali 2.13.5 uchun tanlangan 14 ta Chrome ssenariysi o‘tdi. Reklama javobi kechikkanda o‘yin davom etdi va reklama paytida taymer bergan energiyaga +2 mukofot qo‘shildi.
@@ -146,14 +155,14 @@ Chrome `158.0.8127.108` da 2.13.0 WebGL yig‘ilmasi orqali o‘nta yangi daraja
 - `Tests/Web/check-regressions.cjs` orqali 2.12.0 uchun tanlangan Chrome ssenariylarining 12/12 tasi o‘tdi.
 - 2.11.1 uchun tanlangan Chrome ssenariylarining 9/9 tasi, jumladan bonus slotlar va albomning avvalgi ikki sahifasi o‘tgan.
 
-## WebGL File Hashes (`Builds/PixelHunt-manifest.json`, 2.13.6)
+## WebGL File Hashes (`Builds/PixelHunt-manifest.json`, 2.13.7)
 
 | File | SHA-256 |
 |---|---|
-| `Build/PixelHunt-Web.data.gz` | `e7ee9b44f30d9bf614491d50852dd8d191e00f95093d23117819fc7ebbd5ce97` |
-| `Build/PixelHunt-Web.framework.js.gz` | `786af4a3e7b3ca58e423619c1f1f19b13767044f14b7dfff9f42b1046ebe9a1a` |
+| `Build/PixelHunt-Web.data.gz` | `716dd451eb7fb4b97344b019cdf1890a2902baa311b95ce0bb36536d43cda0b4` |
+| `Build/PixelHunt-Web.framework.js.gz` | `690050e1219624268fbfb45773b673ab56c8b48b6dafdc41091a6f10332c0bc2` |
 | `Build/PixelHunt-Web.loader.js` | `e6158f823a9ddc0cc9932fe94eeebe45697da5dd6dde0161c816d5a717643ba6` |
-| `Build/PixelHunt-Web.wasm.gz` | `677b2efd51608e6a736e7f7395afd171da4a56993b3e36a0f30cdbf7bdea7e2a` |
-| `index.html` | `565e9b59398d96e751197ac36999c5bcbcf926ef09c2e433bfd989519ec61034` |
+| `Build/PixelHunt-Web.wasm.gz` | `e2ff0e4787eb5b4507f0de22c3567d6d3972960911392e96307c0e3b4f6a9b73` |
+| `index.html` | `750857ed1939d8595caa45781f01097a9ac20908928fff55a7e584fe5b0b4e36` |
 | `Licenses/LilitaOne-OFL.txt` | `255d5debbb80eb2ea762644311f266a279e8778f00156655a516e2b7781a63e1` |
 | `Licenses/Nunito-OFL.txt` | `580df76c95a1ec5ab878ceb25bb3d85c6a076804e9c970c8c6972aea775fdf65` |

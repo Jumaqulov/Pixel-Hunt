@@ -1,8 +1,12 @@
-# PixelHunt 2.13.6
+# PixelHunt 2.13.7
 
 Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yo‘l ochib, qirqta mozaika otkritkasini yig‘ing.
 
 [Lokal o‘yin](http://127.0.0.1:8523/) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
+
+## 2.13.7
+
+- Kampaniya sinovi ikkinchi darajada yashil qutini bo‘sh joyga qo‘yib, ortidagi jigarrang qutiga yo‘l ochadi. Sinov sahifani qayta yuklaganda yo‘ldagi chumolilarning yuklari saqlanishini ham tekshiradi. O‘yin qoidalari o‘zgarmadi.
 
 ## 2.13.6
 
@@ -85,7 +89,7 @@ Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi pi
 - Berry Kitty yoki Tropical Parrot eski saqlovdan davom ettirilganda, qutilar saqlangan tartibda ochiladi. Daraja yangidan boshlanganda 2.3.0 tartibi ishlatiladi.
 - Lokal serverda oddiy o‘yin brauzer xotirasidan foydalanadi. CrazyGames’da mehmon va hisobga kirgan o‘yinchining ma’lumotlari faqat [SDK Data Module](https://docs.crazygames.com/sdk/data/) orqali olinadi. Portalda **Progress Save** yoqilishi kerak. O‘qish amalga oshmasa, sahifani qayta oching.
 
-2.13.5 da lokal WebGL mukofotlari rasmiy CrazyGames SDK’sining sinov reklamalari bilan tekshirildi. Production oqimi SDK maketida sinaldi. Jonli sinov uchun WebGL paketi CrazyGames Developer Portal Preview’ga yuklanishi kerak. [2.13.6 sinov hisoboti](Builds/PixelHunt-QA.md)
+2.13.5 da lokal WebGL mukofotlari rasmiy CrazyGames SDK’sining sinov reklamalari bilan tekshirildi. Production oqimi SDK maketida sinaldi. Jonli sinov uchun WebGL paketi CrazyGames Developer Portal Preview’ga yuklanishi kerak. [2.13.7 sinov hisoboti](Builds/PixelHunt-QA.md)
 
 ## O‘yin
 
