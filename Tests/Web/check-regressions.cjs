@@ -2,8 +2,10 @@
 // One disposable browser, a fresh context per case, independent Windows event watchdog.
 const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');
 const worker=process.argv[2]==='--worker';
-const dir=path.resolve(worker?process.argv[3]:process.env.PIXELHUNT_TEST_OUTPUT||
- fs.mkdtempSync(path.join(require('node:os').tmpdir(),'pixelhunt-qa-')));
+// The Android WebView harness imports the same scenarios without creating
+// a Desktop run directory or starting the Windows supervisor.
+const dir=require.main===module ? path.resolve(worker?process.argv[3]:process.env.PIXELHUNT_TEST_OUTPUT||
+ fs.mkdtempSync(path.join(require('node:os').tmpdir(),'pixelhunt-qa-'))) : null;
 const run=(cmd,...args)=>cp.execFileSync(cmd,args,{stdio:'inherit',windowsHide:true});
 const stamp=name=>fs.writeFileSync(path.join(dir,'stage.txt'),name);
 function log(name,status,detail){
@@ -38,6 +40,8 @@ function cases(){
  for(const w of [320,390,907])for(const name of ['menus','buttons'])add(name+w,name,[w]);
  add('languages','languages');
  for(const w of [390,907]){add('rules'+w,'rules',[w]);add('sheen'+w,'postcard-sheen',[w])}
+ add('last-seat-no-ad','rules',[],'lastSeat');
+ add('album-celebrations','rules',[],'celebrations');
  add('campaign','campaign',[3],'full');add('endings','campaign',[3],'endings');
  add('album-expansion','campaign',[],'albumExpansion');add('campaign-finale','campaign',[],'campaignFinale');
  add('album-expansion-30','campaign',[20],'albumExpansion');
@@ -103,4 +107,5 @@ async function main(){
  log('summary',failed.size?'fail':'pass',[...failed]);
  if(failed.size)process.exitCode=1;
 }
-main().catch(e=>{console.error(e);process.exitCode=1});
+module.exports={cases};
+if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1});
