@@ -26,6 +26,9 @@ function cases(){
  add('production-rewards','energy',[],'productionRewards');
  add('speed-boost','energy',[],'speedBoost');
  add('album-resume','energy',[],'albumResume');
+ add('restart-airborne','energy',[],'restartAirborne');
+ add('reward-save-safety','energy',[],'rewardSaveSafety');
+ add('reward-finale','energy',[],'rewardFinale');
  add('speed-auto-finale','energy',[],'speedAutoFinale');
  add('energy-regen-during-ad','energy',[],'regenDuringAd');
  for(const w of [320,390,907])add('bonus-slots'+w,'energy',[w],'bonusSeats');

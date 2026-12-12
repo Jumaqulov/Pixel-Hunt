@@ -31,6 +31,9 @@ mergeInto(LibraryManager.library, {
             return 0;
         }
     },
+    PixelHunt_StorageInvalidated: function () {
+        return !window.PixelHuntCG || window.PixelHuntCG.storageInvalidated ? 1 : 0;
+    },
     PixelHunt_IsPlatformMuted: function () {
         try {
             return (window.PixelHuntCG && window.PixelHuntCG.platformMuted) ? 1 : 0;

@@ -47,10 +47,17 @@ async function scenario(browser,mode){
   if(blocked){
    await p.locator('#loader button').waitFor({timeout:12000});await shot('retry');
    assert.equal(await p.evaluate(()=>!!PixelHuntCG.unity),false);
+   assert.deepEqual(await p.locator('#loader button').evaluate(button=>({
+    focused:document.activeElement===button,
+    keys:['Tab',' ','ArrowDown'].map(key=>button.dispatchEvent(
+     new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true})))
+   })),{focused:true,keys:[true,true,true]});
    assert.equal(await put(K.game,'blank'),0);
    if(mode!=='missing-script')assert.deepEqual((await db()).A,cloud);
   }else if(mode==='success'){
    assert.equal(await lang(),'uz');assert.deepEqual(JSON.parse((await db()).A[K.game]),fresh(1));
+   const shortcuts=(await p.locator('canvas').getAttribute('aria-keyshortcuts')).split(' ');
+   for(const key of ['1','5','H','F','A','R','E','Q','W','P','Escape'])assert.ok(shortcuts.includes(key));
    await tap(g.gear);await tap(g.panel(232,220));await tap(g.panel(280,95));await tap(g.panel(180,430));
    await tap(g.play);await tap(g.card(1,0));await wait(600);await t.key('p');
    const a=(await db()).A;assert.equal(a[K.old],cloud[K.old]);assert.equal(a[K.lang],'ru');

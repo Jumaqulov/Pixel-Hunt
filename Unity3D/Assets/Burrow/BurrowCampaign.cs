@@ -43,6 +43,9 @@ namespace MosaicBurrow
         private bool savedCarrying, saveImmediate;
         private float nextCheckpoint;
         private bool campaignBlocked, campaignWriteFailed, energyWriteFailed;
+        private float nextSaveRetry;
+        private bool SaveRetryDue => !campaignBlocked && (campaignWriteFailed || energyWriteFailed) &&
+            Time.unscaledTime >= nextSaveRetry;
         private EnergySave restoredEnergy;
         private long restoredEnergyAnchorUtc;
         internal bool SaveFailed => campaignBlocked || campaignWriteFailed || energyWriteFailed;
@@ -147,20 +150,50 @@ namespace MosaicBurrow
             return false;
         }
 
-        private void Save()
+        private bool RecordSaveResult(bool success, bool campaign)
+        {
+            if (campaign)
+            {
+                campaignWriteFailed = !success;
+                // The campaign owns the wallet once a round has started.
+                energyWriteFailed = false;
+            }
+            else energyWriteFailed = !success;
+            if (!success)
+            {
+                // An ownership conflict needs a reload. For a transient failure,
+                // retry the latest state, never a cached copy of an older round.
+                campaignBlocked = ProgressStore.RequiresReload();
+                nextSaveRetry = Time.unscaledTime + 2.5f;
+            }
+            return success;
+        }
+
+        private void Save(bool forceRetry = false)
         {
             // Browsing the album, changing settings or blurring a new home
             // screen must not turn the first Play button into Continue.
             if(!HasStarted || !initialized || Tray==null || campaignBlocked)return;
+            if(campaignWriteFailed && !forceRetry && !SaveRetryDue)return;
             var data=CaptureBoard();
-            campaignWriteFailed=!ProgressStore.Write(JsonUtility.ToJson(data));
+            if(!RecordSaveResult(ProgressStore.Write(JsonUtility.ToJson(data)), campaign: true))
+            {
+                dirty=true;
+                return;
+            }
             dirty=false;saveImmediate=false;deliveriesSinceSave=0;
             savedProgress=Progress;savedCarrying=HasCarryingWorker();
             nextCheckpoint=Time.unscaledTime+2.5f;
         }
 
-        private void OnApplicationPause(bool paused){if(paused)Save();}
-        private void OnApplicationFocus(bool focused){if(!focused)Save();}
+        private void FlushCheckpoint()
+        {
+            if (HasStarted) Save(forceRetry: true);
+            else if (energyWriteFailed) SaveEnergy();
+        }
+
+        private void OnApplicationPause(bool paused){if(paused)FlushCheckpoint();}
+        private void OnApplicationFocus(bool focused){if(!focused)FlushCheckpoint();}
 
         private void LoadCampaign()
         {
@@ -186,7 +219,7 @@ namespace MosaicBurrow
                 restoredEnergyAnchorUtc=state.energyAnchorUtc;
                 HasStarted=true;
                 // Only publish a compatible checkpoint after validating its album, slots and routes.
-                if(original)campaignWriteFailed=!ProgressStore.Write(json);
+                if(original)RecordSaveResult(ProgressStore.Write(json), campaign: true);
             } catch(Exception error) {
                 Debug.LogWarning("Invalid PixelHunt checkpoint: "+error.Message);
                 // Never replace an unreadable or newer save with an empty board on focus loss.

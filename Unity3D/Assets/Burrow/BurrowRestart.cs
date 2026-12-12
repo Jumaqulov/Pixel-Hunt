@@ -7,7 +7,7 @@ namespace MosaicBurrow
         // Keep the parent visible in state while a child dialog is on top.
         // Closing an album, settings or confirmation then reveals its exact caller.
         private enum Page { Home, Board, Pause }
-        private enum Dialog { None, Album, Settings, Restart, Energy }
+        private enum Dialog { None, Album, Settings, Restart, Energy, RewardOffer }
         private Page page = Page.Home;
         private Dialog dialog;
         internal bool HasStarted { get; private set; }
@@ -17,6 +17,7 @@ namespace MosaicBurrow
         internal bool RestartOpen => dialog == Dialog.Restart;
         internal bool CollectionOpen => dialog == Dialog.Album;
         internal bool EnergyOpen => dialog == Dialog.Energy;
+        internal bool RewardOfferOpen => dialog == Dialog.RewardOffer;
         internal bool OverlayOpen => page != Page.Board || dialog != Dialog.None || Cleared || AdWatching;
         internal int HomeLevel => Cleared && NextMissing >= 0 ? NextMissing : LevelIndex;
 
@@ -162,8 +163,8 @@ namespace MosaicBurrow
 
         internal void RequestRestart()
         {
-            if (HomeOpen || Cleared || dialog != Dialog.None) return;
-            if (!PauseOpen && Progress == 0 && System.Array.TrueForAll(Tray.Slots, slot => slot == null))
+            if (HomeOpen || Cleared || AdWatching || dialog != Dialog.None) return;
+            if (!PauseOpen && BoardUntouched)
             {
                 ResetBoard();
                 return;

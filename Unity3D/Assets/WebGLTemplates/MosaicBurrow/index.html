@@ -25,7 +25,7 @@
   </head>
   <body>
     <main id="cabinet">
-    <canvas id="unity-canvas" tabindex="0" aria-label="{{{ PRODUCT_NAME }}}" aria-keyshortcuts="P Escape"></canvas>
+    <canvas id="unity-canvas" tabindex="0" aria-label="{{{ PRODUCT_NAME }}}" aria-keyshortcuts="1 2 3 4 5 H F A R E Q W P Escape Tab ArrowUp ArrowDown ArrowLeft ArrowRight Enter Space"></canvas>
     <div id="loader" role="status">
       <span>{{{ PRODUCT_NAME }}}</span>
       <progress value="0" max="1" aria-label="Game loading progress"></progress>
@@ -37,9 +37,9 @@
       const loader = document.querySelector("#loader");
       const progress = loader.querySelector("progress");
       const copy = {
-        en: ["Loading PixelHunt…", "Use the arrow keys and Enter in menus. Press P or Escape to pause.", "Could not load the game. Reload the page."],
-        ru: ["Загрузка PixelHunt…", "В меню используйте стрелки и Enter. Пауза — P или Escape.", "Не удалось загрузить игру. Обновите страницу."],
-        uz: ["PixelHunt yuklanmoqda…", "Menyuda strelkalar va Enter. Pauza uchun P yoki Escape.", "O‘yinni yuklab bo‘lmadi. Sahifani yangilang."]
+        en: ["Loading PixelHunt…", "Use the arrow keys or Tab and Enter in menus. 1–5 select boxes. H hint, F speed, A album, R restart, E energy, Q and W extra slots. P or Escape pauses.", "Could not load the game. Reload the page."],
+        ru: ["Загрузка PixelHunt…", "В меню используйте стрелки или Tab и Enter. 1–5 выбирают ящики. H подсказка, F скорость, A альбом, R заново, E энергия, Q и W дополнительные места. Пауза — P или Escape.", "Не удалось загрузить игру. Обновите страницу."],
+        uz: ["PixelHunt yuklanmoqda…", "Menyuda strelkalar yoki Tab va Enter. 1–5 bilan qutini tanlang. H yordam, F tezlik, A albom, R qayta boshlash, E energiya, Q va W qo‘shimcha joylar. Pauza uchun P yoki Escape.", "O‘yinni yuklab bo‘lmadi. Sahifani yangilang."]
       };
       const supported = code => Object.prototype.hasOwnProperty.call(copy, code);
       window.pixelHuntLanguage = code => {
@@ -50,15 +50,18 @@
         canvas.setAttribute("aria-label", "PixelHunt. " + copy[lang][1]);
       };
 
-      // Prevent browser scrolling and context menus per CrazyGames QA requirements.
-      window.addEventListener("keydown", e => {
+      // Keep Unity's menu keys and gestures local to the game. The loader's Retry
+      // button and any SDK controls must keep their native keyboard behaviour.
+      canvas.addEventListener("keydown", e => {
         if (!e.ctrlKey && !e.metaKey && !e.altKey &&
             ["Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) {
           e.preventDefault();
         }
       }, { passive: false });
-      window.addEventListener("wheel", e => e.preventDefault(), { passive: false });
-      window.addEventListener("contextmenu", e => e.preventDefault());
+      canvas.addEventListener("wheel", e => {
+        if (!e.ctrlKey && !e.metaKey) e.preventDefault();
+      }, { passive: false });
+      canvas.addEventListener("contextmenu", e => e.preventDefault());
       canvas.addEventListener("pointerdown", () => canvas.focus({ preventScroll: true }));
 
       const params = new URLSearchParams(window.location.search);
@@ -133,28 +136,43 @@
 
       // Bind one storage authority for this document. An unavailable SDK is never
       // evidence of a standalone game. A changed account needs a new Unity session.
-      let source = "unavailable", sdk = null, invalidated = false;
+      let source = "unavailable", sdk = null, invalidated = false, rewardWriteFailed = false;
       let localAdPreview = false;
-      const observed = new Map();
+      const observed = new Map(), unconfirmed = new Map();
       function store() {
         if (invalidated) throw new Error("Reload to reconnect storage");
         if (source === "standalone") return window.localStorage;
         if (source === "sdk" && window.CrazyGames?.SDK === sdk && sdk.data &&
             ["local","crazygames"].includes(sdk.environment)) return sdk.data;
+        invalidated = true;
         throw new Error("Game storage unavailable");
       }
       function observe(key) {
         const value = store().getItem(key);
-        if (value !== null && typeof value !== "string") throw new Error("Invalid storage response");
-        if (observed.has(key) && observed.get(key) !== value) throw new Error("Save changed outside this session");
+        if (value !== null && typeof value !== "string") {
+          invalidated = true;
+          throw new Error("Invalid storage response");
+        }
+        if (observed.has(key) && observed.get(key) !== value && unconfirmed.get(key) !== value) {
+          invalidated = true;
+          throw new Error("Save changed outside this session");
+        }
+        unconfirmed.delete(key);
         observed.set(key, value);
         return value;
       }
       const cg = window.PixelHuntCG = {
         ready: false,
+        get storageInvalidated() { return invalidated; },
         platformMuted: params.get("muteAudio") === "true",
         unity: null,
         gameplayActive: false,
+        updateMute(settings) {
+          this.platformMuted = !!settings?.muteAudio || params.get("muteAudio") === "true";
+          if (this.unity) {
+            try { this.unity.SendMessage("Lantern Glade", "OnPlatformMuteChanged", this.platformMuted ? 1 : 0); } catch (_) {}
+          }
+        },
         async connectSdk(standalone) {
           let timeout;
           try {
@@ -178,15 +196,10 @@
               }
             } else if (env === "disabled" && !portal) source = "standalone";
             if (this.ready && sdk.game) {
-              const st = sdk.game.settings;
-              if (st && st.muteAudio) this.platformMuted = true;
+              // A late connection happens after Unity has read the initial mute flag.
+              this.updateMute(sdk.game.settings);
               if (typeof sdk.game.addSettingsChangeListener === "function") {
-                sdk.game.addSettingsChangeListener(next => {
-                  this.platformMuted = !!(next && next.muteAudio) || params.get("muteAudio") === "true";
-                  if (this.unity) {
-                    try { this.unity.SendMessage("Lantern Glade", "OnPlatformMuteChanged", this.platformMuted ? 1 : 0); } catch (_) {}
-                  }
-                });
+                sdk.game.addSettingsChangeListener(next => this.updateMute(next));
               }
               if (!this.unity) {
                 try { sdk.game.loadingStart(); } catch (_) {}
@@ -225,16 +238,30 @@
         },
         setData(key, value) {
           if (!observed.has(key) || key === "pixelhunt.progress.v1") return 0;
+          let committed = false;
           try {
-            this.getData(key);
+            // A temporary getItem failure during a write can be retried against
+            // the same observed value. Conflicts and detached stores stay locked.
+            observe(key);
             const data = store();
             const result = value === "" ? data.removeItem(key) : data.setItem(key, value);
             // The SDK v3 contract is synchronous. Never acknowledge an async failure.
             if (result && typeof result.then === "function") { Promise.resolve(result).catch(()=>{}); return 0; }
             if (result === false || invalidated) return 0;
-            observed.set(key, value === "" ? null : value);
+            // A synchronous store may silently discard a write. If the verification
+            // read throws, the next attempt may only see our old or intended value.
+            const expected = value === "" ? null : value;
+            unconfirmed.set(key, expected);
+            if (observe(key) !== expected || invalidated) return 0;
+            committed = true;
             return 1;
           } catch (_) { return 0; }
+          finally {
+            if (key === "pixelhunt.progress.v3" ||
+                (key === "pixelhunt.energy.v1" && observed.get("pixelhunt.progress.v3") == null)) {
+              rewardWriteFailed = !committed;
+            }
+          }
         },
         gameplayStart() {
           if (this.gameplayActive) return;
@@ -264,10 +291,12 @@
           return localAdPreview && kind === "rewarded" && !this.ready;
         },
         canRequestAd(kind) {
+          if (kind === "rewarded" && (invalidated || rewardWriteFailed)) return false;
           return !!this.sdkAds(kind) || this.canReconnectLocalAds(kind) ||
             (source === "standalone" && kind === "rewarded" && typeof window.pixelHuntRewardedAd === "function");
         },
         requestAd(kind, goName, request) {
+          if (!this.canRequestAd(kind)) return 0;
           const emit = (method) => {
             if (this.unity) {
               try { this.unity.SendMessage(goName, method, request); } catch (_) {}
@@ -285,6 +314,7 @@
             } catch (_) {}
           }
           const requestFromSdk = () => {
+            if (!this.canRequestAd(kind)) return false;
             const ads = this.sdkAds(kind);
             if (!ads) return false;
             try {
@@ -322,6 +352,7 @@
           retry.style.cssText = "pointer-events:auto;min-height:48px;border:0;border-radius:16px;background:#ffc92e;color:#102754;font:inherit";
           retry.onclick = () => location.reload();
           loader.appendChild(retry);
+          retry.focus({ preventScroll: true });
           return;
         }
         try {

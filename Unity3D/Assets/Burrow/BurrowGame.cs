@@ -574,6 +574,7 @@ namespace MosaicBurrow
             CrazyPortal.SyncGameplay(initialized && !OverlayOpen && !NoMoves && !AdWatching);
             if(OverlayOpen)return;
             PollShortcuts();
+            if(OverlayOpen)return;
             float delta = Time.deltaTime * (EffectiveFast ? 2f : 1f);
             waveTime += delta;
             for(int i=workers.Count-1;i>=0;i--)
@@ -691,12 +692,26 @@ namespace MosaicBurrow
         }
         private void OnApplicationQuit()
         {
-            if (HasStarted) Save();
+            FlushCheckpoint();
             CrazyPortal.SyncGameplay(false);
         }
 
         private void PollShortcuts()
         {
+            if(NoMoves || Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl) ||
+                Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt) ||
+                Input.GetKey(KeyCode.LeftCommand) || Input.GetKey(KeyCode.RightCommand))return;
+            if(Input.GetKeyDown(KeyCode.H)){ShowHint();return;}
+            if(Input.GetKeyDown(KeyCode.F)){UseSpeedBoost();return;}
+            if(Input.GetKeyDown(KeyCode.A)){OpenCollection();return;}
+            if(Input.GetKeyDown(KeyCode.R)){RequestRestart();return;}
+            if(Input.GetKeyDown(KeyCode.E)){OpenEnergy();return;}
+            if(SupportsBonusSeats && (Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.W)))
+            {
+                int seat=Level.Seats+(Input.GetKeyDown(KeyCode.W)?1:0);
+                if(!Tray.SupplyEmpty)TapWorkSlot(seat);
+                return;
+            }
             for(int i=0;i<Level.Columns;i++) if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i))) SelectBox(i,0);
         }
 

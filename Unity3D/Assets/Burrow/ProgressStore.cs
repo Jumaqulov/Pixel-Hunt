@@ -16,7 +16,17 @@ namespace MosaicBurrow
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] private static extern string PixelHunt_ReadProgress(string key);
         [DllImport("__Internal")] private static extern int PixelHunt_WriteProgress(string key, string json);
+        [DllImport("__Internal")] private static extern int PixelHunt_StorageInvalidated();
 #endif
+
+        internal static bool RequiresReload()
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            return PixelHunt_StorageInvalidated() != 0;
+#else
+            return false;
+#endif
+        }
 
         internal static bool ReadCampaign(out string json, out bool original)
         {

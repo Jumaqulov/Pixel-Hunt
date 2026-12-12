@@ -50,11 +50,15 @@ namespace MosaicBurrow
         internal bool OutOfEnergy => !wallet.CanPlay;
         internal bool AdWatching => activeAd != null;
         internal bool AdIsPlaying => AdWatching && adStarted;
-        internal bool CanWatchRewardedAd => OutOfEnergy && CrazyPortal.CanRequestRewardedAd();
+        internal bool RewardAdsAvailable => !AdWatching && !SaveFailed && CrazyPortal.CanRequestRewardedAd();
+        internal bool CanWatchRewardedAd => OutOfEnergy && RewardAdsAvailable;
+        internal bool CanOfferHintAd => CanUseReward(AdPurpose.Hint) && RewardAdsAvailable;
+        internal bool CanOfferSpeedAd => CanUseReward(AdPurpose.Speed) && RewardAdsAvailable;
+        internal bool CanOfferBonusSeatAd(int seat) => CanUseReward(AdPurpose.BonusSeat, seat) && RewardAdsAvailable;
         internal bool MidgameBreak => AdWatching && adPurpose == AdPurpose.Midgame;
-        internal bool HintAdReward => AdWatching && adPurpose == AdPurpose.Hint;
-        internal bool SpeedAdReward => AdWatching && adPurpose == AdPurpose.Speed;
-        internal bool BonusSeatAdReward => AdWatching && adPurpose == AdPurpose.BonusSeat;
+        internal bool HintAdReward => (RewardOfferOpen || AdWatching) && adPurpose == AdPurpose.Hint;
+        internal bool SpeedAdReward => (RewardOfferOpen || AdWatching) && adPurpose == AdPurpose.Speed;
+        internal bool BonusSeatAdReward => (RewardOfferOpen || AdWatching) && adPurpose == AdPurpose.BonusSeat;
         internal bool AdErrorNotice => Time.unscaledTime < adErrorUntil;
         internal string RewardAdNotice => Time.unscaledTime < rewardAdNoticeUntil ? rewardAdNotice?.Invoke() : null;
         private float adErrorUntil = -10f;
@@ -100,7 +104,7 @@ namespace MosaicBurrow
             // the same checkpoint as the board they refer to.
             if (HasStarted) Save();
             else if (!campaignBlocked)
-                energyWriteFailed = !ProgressStore.WriteEnergy(JsonUtility.ToJson(CaptureEnergy()));
+                RecordSaveResult(ProgressStore.WriteEnergy(JsonUtility.ToJson(CaptureEnergy())), campaign: false);
         }
 
         internal void CheckLossEnergy()
@@ -118,7 +122,9 @@ namespace MosaicBurrow
         {
             if (Time.unscaledTime < nextEnergyTick) return;
             nextEnergyTick = Time.unscaledTime + 1f;
-            if (wallet.Advance(NowUtc()))
+            // This tick also runs in menus and on stationary boards, where an
+            // uncommitted reward may otherwise never see another checkpoint.
+            if (wallet.Advance(NowUtc()) || SaveRetryDue)
                 SaveEnergy();
         }
 
@@ -130,20 +136,59 @@ namespace MosaicBurrow
 
         internal void StartRewardedAd()
         {
-            if (OutOfEnergy) RequestRewardedAd(AdPurpose.Energy);
+            // The energy dialog already offers a choice between free and ad recovery.
+            if (OutOfEnergy && !AdWatching && !RewardOfferOpen) StartConfirmedReward(AdPurpose.Energy);
         }
 
         private void RequestBonusSeatAd(int seat)
         {
             if (!HasStarted || OverlayOpen || NoMoves || !Tray.IsBonusSeatLocked(seat)) return;
+            if (Tray.SupplyEmpty) { Notify(() => Words.Working); return; }
             RequestRewardedAd(AdPurpose.BonusSeat, seat);
+        }
+
+        private bool CanUseReward(AdPurpose purpose, int seat = -1)
+        {
+            if (!HasStarted || OverlayOpen || NoMoves || Tray == null) return false;
+            // Speed stock carries into the next round. Hints and seats do not.
+            if (purpose == AdPurpose.Speed) return SpeedBoostsLeft == 0;
+            if (Tray.SupplyEmpty) return false;
+            if (purpose == AdPurpose.Hint)
+                return !UnlimitedHints && HintsLeft == 0 && Tray.FreeSlot >= 0 && LessonLane < 0;
+            return purpose == AdPurpose.BonusSeat && Tray.IsBonusSeatLocked(seat);
         }
 
         private void RequestRewardedAd(AdPurpose purpose, int bonusSeat = -1)
         {
-            if (AdWatching) return;
+            if (!CanUseReward(purpose, bonusSeat)) return;
             adErrorUntil = rewardAdNoticeUntil = -10f;
-            if (!CrazyPortal.CanRequestRewardedAd() || !BeginAd(purpose, bonusSeat))
+            if (!RewardAdsAvailable) { ShowRewardAdError(purpose); return; }
+            adPurpose = purpose;
+            if (purpose == AdPurpose.BonusSeat) adBonusSeat = (Tray, bonusSeat);
+            dialog = Dialog.RewardOffer;
+            SyncPause();
+        }
+
+        internal void ResolveRewardOffer(bool watch)
+        {
+            if (!RewardOfferOpen) return;
+            dialog = Dialog.None;
+            var bonus = adBonusSeat;
+            adBonusSeat = default;
+            SyncPause();
+            if (!watch || !CanUseReward(adPurpose, bonus.Seat)) return;
+            if (adPurpose == AdPurpose.BonusSeat && !ReferenceEquals(bonus.Tray, Tray)) return;
+            StartConfirmedReward(adPurpose, bonus.Seat);
+        }
+
+        private void StartConfirmedReward(AdPurpose purpose, int bonusSeat = -1)
+        {
+            adErrorUntil = rewardAdNoticeUntil = -10f;
+            if (!RewardAdsAvailable) { ShowRewardAdError(purpose); return; }
+            // A different tab may have advanced since the offer appeared. Verify
+            // ownership and writability before asking the player to watch.
+            SaveEnergy();
+            if (SaveFailed || !BeginAd(purpose, bonusSeat))
                 ShowRewardAdError(purpose);
         }
 
@@ -156,7 +201,14 @@ namespace MosaicBurrow
         private void ShowRewardAdError(AdPurpose purpose)
         {
             if (purpose == AdPurpose.Energy) adErrorUntil = Time.unscaledTime + 3.5f;
-            else ShowRewardAdNotice(() => Words.AdFailed);
+            else ShowRewardAdNotice(SaveFailed ? () => Words.SaveBeforeAd : () => Words.AdFailed);
+        }
+
+        private void ShowGrantedReward(Func<string> notice)
+        {
+            // Keep the grant playable while a failed checkpoint is retried. Only
+            // show the normal success message once that checkpoint has committed.
+            ShowRewardAdNotice(() => SaveFailed ? Words.RewardUnsaved : notice());
         }
 
         internal void NextPictureWithAd()
@@ -246,17 +298,17 @@ namespace MosaicBurrow
                     break;
                 case AdPurpose.Hint:
                     GrantAdHints();
-                    ShowRewardAdNotice(() => Words.Hint + " +" + AdHintGrant);
+                    ShowGrantedReward(() => Words.Hint + " +" + AdHintGrant);
                     break;
                 case AdPurpose.Speed:
                     GrantAdSpeedBoost();
-                    ShowRewardAdNotice(EffectiveFast ? () => Words.SpeedRewardNextRound : () => Words.SpeedBoost + " +" + AdSpeedGrant);
+                    ShowGrantedReward(EffectiveFast ? () => Words.SpeedRewardNextRound : () => Words.SpeedBoost + " +" + AdSpeedGrant);
                     break;
                 case AdPurpose.BonusSeat:
                     if (ReferenceEquals(Tray, bonus.Tray) && Tray.UnlockBonusSeat(bonus.Seat))
                     {
                         Save();
-                        ShowRewardAdNotice(() => Words.BonusSlot + " +1");
+                        ShowGrantedReward(() => Words.BonusSlot + " +1");
                     }
                     break;
                 case AdPurpose.Energy:
