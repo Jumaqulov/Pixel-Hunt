@@ -1,8 +1,16 @@
-# PixelHunt 2.13.9
+# PixelHunt 2.13.10
 
 Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yo‘l ochib, qirqta mozaika otkritkasini yig‘ing.
 
 [Lokal o‘yin](http://127.0.0.1:8523/) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
+
+## 2.13.10
+
+- 3- va 7-bosqichning dastlabki yurishlarida so‘nggi bo‘sh joy uchun yagona ochiq rang bepul ko‘rsatiladi. Ish tugagan va so‘nggi joyga mos rang yo‘q bo‘lsa, Yordam reklama taklif qilmaydi.
+- Ekran aylansa eski bosish bekor qilinadi. O‘yin telefonning kamera kesigi va tizim tugmalaridan chekinadi. Pauza fonini tayyorlashda ikkita vaqtinchalik tekstura qaytariladi.
+- Otkritkaning 320 millisoniyalik jilosi rasm ilk marta chizilgandan keyin boshlanadi. Shu bilan rasmni tayyorlashga ketgan vaqt animatsiyaga ta’sir qilmaydi.
+- CrazyGames’da til, ovoz, mehmon saqlovi va hisob almashishi tekshiriladi. Reklamani ko‘rish va o‘tkazib yuborish tugmalari teng. Reklama o‘chirilgani haqida SDK javob bersa, takliflar shu seansda yopiladi.
+- Paketlashda HTML sahifasi, Unity resurslari, SDK chaqiruvlari, arxiv tarkibi va manifest tekshiriladi. [Joriy sinovlar va Preview tartibi](Builds/PixelHunt-QA.md)
 
 ## 2.13.9
 
@@ -104,7 +112,11 @@ Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi pi
 - Berry Kitty yoki Tropical Parrot eski saqlovdan davom ettirilganda, qutilar saqlangan tartibda ochiladi. Daraja yangidan boshlanganda 2.3.0 tartibi ishlatiladi.
 - Lokal serverda oddiy o‘yin brauzer xotirasidan foydalanadi. CrazyGames’da mehmon va hisobga kirgan o‘yinchining ma’lumotlari faqat [SDK Data Module](https://docs.crazygames.com/sdk/data/) orqali olinadi. Portalda **Progress Save** yoqilishi kerak. O‘qish amalga oshmasa, sahifani qayta oching.
 
-2.13.5 da lokal WebGL mukofotlari rasmiy CrazyGames SDK’sining sinov reklamalari bilan tekshirildi. Production oqimi SDK maketida sinaldi. Jonli sinov uchun WebGL paketi CrazyGames Developer Portal Preview’ga yuklanishi kerak. [2.13.9 sinov hisoboti](Builds/PixelHunt-QA.md)
+### CrazyGames uchun eksport
+
+[Developer Portal](https://developer.crazygames.com/) uchun `Builds/PixelHunt-Web.zip` ni **HTML5** turida tanlang. Arxiv ildizidagi `index.html` SDK v3 ni yuklaydi va saqlovni tekshirgach Unity WebGL’ni ishga tushiradi. [CrazyGames’ning Unity yuklovchisi](https://docs.crazygames.com/resources/optimization-tips/#indexhtml-and-your-custom-javascript) maxsus sahifani chetda qoldiradi. Shu sababli portal uchun HTML5 tanlovi muhim.
+
+Progress Save bo‘limida [Data Module](https://docs.crazygames.com/sdk/data/) ni tanlang. [Preview](https://docs.crazygames.com/sdk/intro/#development-testing) orqali hisobga kirish, boshqa qurilmada saqlovni tiklash, ovoz va reklama javoblarini alohida tekshiring. [Basic Launch](https://docs.crazygames.com/requirements/ads/) vaqtida reklama o‘chiq bo‘ladi. Barcha 40 rasmni beshta asosiy joy bilan yakunlash mumkin.
 
 ## O‘yin
 
@@ -118,7 +130,7 @@ Yo‘l yopiq bo‘lsa, quti kutadi. Boshqa rangdagi chumolilar yo‘l ochgach, u
 
 Birinchi rasm **Juicy Watermelon** tugaganda otkritkadan bir marta jilo o‘tadi. **Kamroq animatsiya** yoqilsa, rasm darhol tayyor ko‘rinadi.
 
-**Sozlamalar** orqali o‘zbek, ingliz yoki rus tilini tanlang. Til tanlanmagan bo‘lsa, brauzer tili ishlatiladi. Qo‘llanmagan til uchun inglizcha ochiladi.
+**Sozlamalar** orqali o‘zbek, ingliz yoki rus tilini tanlang. Saqlangan tanlov bo‘lmasa, avval `lang` parametri, so‘ng platforma va brauzer tili tekshiriladi. Mos keladigan til topilmasa, inglizcha ochiladi.
 
 Birinchi bosishdan keyin fon musiqasi boshlanadi. **Sozlamalar** ichida **Musiqa** va **Effektlar** balandligini alohida o‘zgartiring. Foizni bosish ovozni o‘chiradi, **O‘chiq** tugmasi avvalgi balandlikni qaytaradi.
 
@@ -149,7 +161,11 @@ python Tools/preview_pixelhunt.py
 
 ## Sinovlar
 
-Unity bilan kelgan C# kompilyatori yordamida `Tools/test_rules.ps1` 40 bosqichning qoidalarini va 13 ekran o‘lchamini tekshiradi. `Tools/test_rules.ps1 -Pace` asosiy 10 tezlik sinoviga qo‘shimcha ravishda 160 ta yurish ketma-ketligi va 30 ta saqlovdan tiklashni tekshiradi. `node Tests/Web/check-reward-bridge.cjs` saqlov, reklama va klaviaturani brauzersiz sinaydi. Eksportdan keyin `--build` bilan WebGL sahifasini ham solishtiring.
+Unity bilan kelgan C# kompilyatori yordamida `Tools/test_rules.ps1` 40 bosqichning qoidalarini va 45 ekran o‘lchamini tekshiradi. `Tools/test_rules.ps1 -Pace` asosiy 10 tezlik sinoviga qo‘shimcha ravishda 160 ta yurish ketma-ketligi va 30 ta saqlovdan tiklashni tekshiradi. `node Tests/Web/check-reward-bridge.cjs` saqlov, reklama va klaviaturani brauzersiz sinaydi. Eksportdan keyin `--build` bilan WebGL sahifasini ham solishtiring.
+
+`python Tests/test_package_pixelhunt.py -v` vaqtinchalik fayllar bilan paketlashdagi xatolarni sinaydi. Joriy ZIP va manifestni qayta yozmasdan tekshirish uchun `python Tools/package_pixelhunt.py --check` buyrug‘ini bajaring. Lokal server ishlayotganda `--url http://127.0.0.1:8523` qo‘shilsa, HTTP sarlavhalari va javobdagi baytlar ham tekshiriladi.
+
+[Android WebView sinovi](Tests/Android/README.md) shu eksportni alohida emulyatorda ochadi. U 65 ta umumiy ssenariyni Playwright orqali bajaradi. [Windows brauzer sinovlari](Tests/Web/Windows-Playwright.md) uchun jurnal kuzatuvi va ishga tushirish himoyasi saqlangan.
 
 `Art3D/make_cobalt_ui.py` odatda tayyor `MenuDiorama.png` faylini saqlab qoladi. Korgi rasmini yangilash uchun `--mascot-source PATH` orqali asl rangli fonli tasvirni ko‘rsating. `time-berry.cjs` va `check-visual-captures.py` tarixiy 1.1.x va 1.2.0 versiyalardagi 36×44 rasmga mo‘ljallangan.
 

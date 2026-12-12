@@ -1,4 +1,83 @@
-# PixelHunt 2.13.9 QA & Build Manifest
+# PixelHunt 2.13.10 QA & Build Manifest
+
+- `productVersion: "2.13.10"`
+- `AndroidBundleVersionCode: 42`
+- **Build Target** — Unity 6000.3.10f1 WebGL, `MosaicBurrow.Editor.BurrowBuild.Web`
+- **Archive** — `Builds/PixelHunt-Web.zip` (`8162775` bayt)
+- **Archive SHA-256** — `2391d07c415dc1932f64190aa6762504f032d6c3722ced6c7172bf6881b1c190`
+- **Manifest** — `Builds/PixelHunt-manifest.json`, 200 ta Unity manba fayli va 7 ta WebGL fayli
+
+## 2.13.10 o‘zgarishlari va sinov natijalari
+
+### CrazyGames uchun tayyorlangan paket
+
+**HTML5** turida yuklash uchun ZIP ildizida `index.html` joylashgan. Unda til, mobil ekran chetlari, klaviatura, CrazyGames SDK v3 va saqlov ishga tushadi. [Unity yuklovchisi maxsus sahifani ishlatmaydi](https://docs.crazygames.com/resources/optimization-tips/#indexhtml-and-your-custom-javascript). Portalda Progress Save bo‘limidan [Data Module](https://docs.crazygames.com/sdk/data/) tanlanadi.
+
+| Tekshiruv | Natija |
+|---|---|
+| Unity eksporti | 200 ta manba fayli SHA-256 bo‘yicha solishtirildi. Yig‘ish nusxasida faqat Unity qayta yaratgan sahnadagi ichki obyekt raqamlari farq qildi. |
+| Mahalliy yuklash | HTML, yuklovchi, framework, WASM va ma’lumot fayli jami 8 259 458 bayt. [20 MB mobil mezon](https://docs.crazygames.com/requirements/technical/) bo‘yicha zaxira bor. SDK va boshqa tashqi trafik bilan yakuniy o‘lchovni portal birinchi `gameplayStart` gacha bajaradi. |
+| Arxiv | `python Tools/package_pixelhunt.py --check` va `--url` orqali barcha fayllar, versiya, SHA-256, gzip va HTTP javoblari mos keldi. |
+| Paketlash xatolari | `python Tests/test_package_pixelhunt.py -v` sinovlari 6/6. Yo‘qolgan, buzilgan, takrorlangan yoki ortiqcha fayllar hamda noto‘g‘ri server javoblari tekshirildi. Python `-O` bilan ham tekshiruv ishlaydi. |
+| SDK | `node Tests/Web/check-reward-bridge.cjs --build` eksportni shablon bilan solishtirdi. Maketda hisob, til, ovoz, ishlamagan yozuv, boshqa sessiya, reklama javoblari va klaviatura tekshirildi. |
+
+### O‘yin va boshqaruv
+
+3- va 7-bosqichlarda dastlabki to‘rt tanlovdan keyin hali birorta piksel kelmagan va bitta joy qolgan bo‘lsa, o‘yin ochiq rangni tushuntiradi. Yagona mos quti bepul ajratiladi. Harakat tugab, oxirgi joyga mos rang qolmasa, Yordam mukofotli reklama ochmaydi. Besh asosiy joy, 40 rasm va qutilar tartibi saqlandi.
+
+| Bosqich | Besh yurishli ketma-ketliklar | Beshinchi yurishda to‘xtab qolgan | To‘rt yurishdan keyin yagona ochiq rang uchun dars |
+|---|---:|---:|---:|
+| 1 | 243 | 0 | 0 |
+| 2 | 232 | 0 | 0 |
+| 3 | 243 | 32 | 16 |
+| 7 | 3 125 | 1 250 | 140 |
+| 30 | 3 125 | 420 | 0 |
+
+`Tools/test_rules.ps1` har bir yurishdan keyin ish tugashini kutib, 6 968 ta besh yurishli ketma-ketlikni tekshirdi. Sonlar variantlar sonini bildiradi. Yangi o‘yinchilarning muvaffaqiyatini alohida kuzatish kerak. 30-bosqichda ochiq rang tanlansa ham 24 variant to‘xtab qoldi. Shu sababli dastlabki dars barcha rasmlarga tatbiq qilinmadi. 11–40-bosqichlardagi 750 ta ikki yurishli kombinatsiyadan 73 tasida hali birorta piksel yetkazilmagan edi.
+
+- `Tools/test_rules.ps1 -Pace` bo‘yicha 10 tezlik sinovi, 160/160 ta tayyor yo‘l va 30/30 ta o‘rtadan tiklash o‘tdi. Ekran joylashuvi 45 o‘lcham va 40 bosqichda tekshirildi.
+- Ekran o‘zgarsa yoki bir nechta barmoq tegsa, ushlab turilgan quti bekor qilinadi. Pauza fonida faqat oxirgi kichraytirilgan tekstura saqlanadi. Ikkita oraliq tekstura vaqtinchalik xotiraga qaytariladi.
+- Reklamani ko‘rish va o‘tkazib yuborish tugmalari bir xil o‘lcham, rang va shriftda. Klaviaturaning dastlabki tanlovi reklamani o‘tkazib yuboradi. Reklama davomida Yordam vaqti saqlanadi. Takroriy yakun signali ikkinchi mukofot bermaydi. [Basic Launch](https://docs.crazygames.com/requirements/ads/) yoki bloklash signali kelgach, seansda boshqa taklif berilmaydi.
+- Platformadagi bayram effekti birinchi rasm va har o‘nta rasmlik albom sahifasi ilk marta tugaganda chiqadi. [CrazyGames Happy time tavsiyasi](https://docs.crazygames.com/sdk/game/#happy-time)
+
+### Android 16 WebView
+
+Android 16 (API 36, x86_64) emulyatori va WebView 133.0.6943.137 da WebGL 2 ishladi. [Sinov vositasi](../Tests/Android/README.md) o‘yinni `127.0.0.1` orqali ochadi. 720 × 1440 ekran 360 × 720 CSS pikselga teng. Qurilma koeffitsiyenti 2 bo‘lsa ham o‘yin 1,5 chegarasi bilan 540 × 1080 piksel chizdi.
+
+Yakuniy eksportda [65 ta WebGL ssenariysining](../Tests/Web/check-regressions.cjs) hammasi o‘tdi. Uchta seansda eksport yangilangandan keyin boshlangan sinovlar solishtirildi. Takroriy natijalar bir marta hisoblandi. Hisob, saqlov va reklama uchun SDK javoblari maketda berildi.
+
+- `campaign` dastlabki uch rasmni 322/322, 316/316 va 784/784 bilan yakunladi. Ikkinchi rasmning o‘rtasida sahifa qayta yuklandi. `endings` 4–40-bosqichlarning har birida oxirgi qutidan boshlab g‘alaba oynasi, navbatdagi rasm yoki to‘liq albomni tekshirdi.
+- 10-bosqichda 180 pikselga kelib qolgan ikkita yo‘l tekshirildi. Yechim qolmaganda Yordam kamaymadi. Boshqa tanlov 1 024/1 024 gacha yetdi. 11-bosqichda beshta joy va uchta yulduz bilan 1 224 piksel yig‘ildi.
+- Eski albomdan 11-, 21- va 31-bosqichga o‘tish, 40 ta rasm va yulduzlar hisobi, 2× tezlik, bonus joylar, ovoz, klaviatura, uch til va SDK xatolari tekshirildi. Reklama boshlanganidan 121 soniya o‘tib kelgan kechikkan javob takroriy mukofot bermadi.
+
+**Otkritka jilosi.** Birinchi rasmni tayyorlash 320 ms animatsiya vaqtining bir qismini egallardi. Taymer ilk chizish tugagach boshlanadi. Sinovda kadrlarni PNG ga o‘girish animatsiyadan keyinga ko‘chirildi. `sheen390` va `sheen907` odatiy tezlikda tekshirildi. Chap, markaz va o‘ngdagi yorug‘lik mos ravishda 97/181/233 hamda 78/131/209 ms da kuzatildi. Albom va keyingi rasm tugmalarini qo‘yib yuborish 390 pikselda 241 va 185 ms, 907 pikselda 261 va 307 ms da qayd etildi. Jilo yozuvlar hamda otkritkadan tashqaridagi tasvirga ta’sir qilmadi. Kamroq animatsiya rejimida jilo chiqmadi.
+
+### Ekran aylanishi va yuklama
+
+Quti bosilgan holda ekran yotiq holatga o‘tganda eski bosish bekor qilindi. Keyingi tanlov to‘g‘ri ishladi. Yo‘lda uchta chumoli borida pauza qilindi. Ekran tik holatga qaytganda ham, sahifa qayta yuklanganda ham saqlov to‘liq mos keldi.
+
+Yakuniy eksportda har ikki bosqich navbat bilan uch martadan sinovdan o‘tdi. Har bir sinov yangi saqlovdan boshlandi. 1× tezlikda beshta asosiy joy ishlatildi. Bo‘sh joy paydo bo‘lganda navbatdagi quti tanlandi. 1-bosqichda har safar 8 ta, 40-bosqichda 7 ta quti yuborildi. Bir daqiqadan so‘ng ham ikkala rasmda tashish davom etayotgan edi.
+
+| Bosqich | Uchta 60 soniyalik sinov, kadr/s | p95, ms | WASM eng ko‘p, MiB | Yuklash medianasi, ms | Yetkazilgan piksel |
+|---|---|---|---:|---:|---:|
+| 1 | 18,2 · 17,1 · 27,5 | 133,3 · 116,6 · 66,7 | 42,29 | 1 900 | 107 · 103 · 107 |
+| 40 | 24,0 · 21,5 · 36,2 | 83,3 · 83,4 · 66,7 | 76,17 | 2 473 | 86 · 86 · 85 |
+
+Kadrlar `requestAnimationFrame` chaqiruvlari orqali, p95 ular orasidagi vaqt bo‘yicha hisoblandi. Unity `usedWASMHeapSize` qiymati har soniyada o‘qildi. Bu faqat ishlatilgan WASM xotirasi. Yuklash vaqti avval ochilgan mahalliy sahifaga o‘tishdan yuklash paneli yopilguncha o‘lchandi.
+
+**Ochiq masala.** Faol o‘yinda emulyator 30 kadr/s tezlikni barqaror ushlamadi. Dastlabki eksportdagi to‘rt yurishli sinovda 40-bosqich 7 piksel yetkazilgach kutib qolgan edi. O‘shanda olingan 53,9–58,1 kadr/s ko‘rsatkichi faol o‘yinni ifodalamaydi. Jismoniy telefonda ham bo‘sh joylarga yangi quti yuborib, ikkala bosqichni qayta o‘lchash kerak.
+
+### Windows’dagi avvalgi uzilish
+
+Avvalgi ikki seansni to‘xtatgan 4625 yozuvida jarayon `chrome.exe`, kirish turi `2`, holat `0xC000006D`, qo‘shimcha kod `0xC000006A` edi. [Microsoft izohiga ko‘ra](https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-4625) interaktiv kirishda noto‘g‘ri parol qayd etilgan. Bu yozuvlardan Chrome’ning aynan qaysi nusxasi yoki funksiyasi so‘rov yuborganini aniqlab bo‘lmaydi. Windows brauzeri qayta ochilmadi. `check-browser-config.cjs` va `check-launch-lock.cjs` brauzersiz o‘tdi.
+
+### Portalda keyin tekshiriladigan holatlar
+
+1. [Preview](https://docs.crazygames.com/sdk/intro/#development-testing) ichida mehmon o‘yinini ochish, hisobga kirish va saqlovni ikkinchi qurilmadan tiklash. SDK’dan qiymatning darhol qayta o‘qilishi bulutga sinxronlanganini kafolatlamaydi.
+2. SDK ovoz sozlamasini almashtirish, reklamani ixtiyoriy o‘tkazish, rad javobida bepul davom etish va muvaffaqiyatli mukofotni bir marta olish. Basic Launch’da reklamalar o‘chiq.
+3. Jismoniy telefonda 1- va 40-bosqichni tik va yotiq holatda ochish. Yangi o‘yinchilar bilan dastlabki uch rasmni qo‘shimcha izohsiz sinash.
+
+## 2.13.9 QA & Build Manifest
 
 - `productVersion: "2.13.9"`
 - `AndroidBundleVersionCode: 41`
