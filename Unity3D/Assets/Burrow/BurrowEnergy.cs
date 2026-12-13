@@ -175,6 +175,7 @@ namespace MosaicBurrow
 
         private void EarnDeliveryBonuses()
         {
+            if (!ShowLessons) return;
             int milestone = DeliveryRewards.Milestone(Progress, Total);
             if (milestone == 0) return;
             bool speed = milestone == 1 && SpeedBoostsLeft == 0;
@@ -189,33 +190,14 @@ namespace MosaicBurrow
             }
         }
 
-        internal int FreeSeatPercent(int seat) => (seat - Level.Seats + 1) * 25;
-        internal bool EarnedSeat(int seat) => Tray.IsBonusSeatLocked(seat) &&
-            DeliveryRewards.Quarter(Progress, Total) >= seat - Level.Seats + 1;
-        // Retain the terminal state of an older save that already paid its loss.
-        private bool CanClaimSeat => !lossPenalized && SupportsBonusSeats && !Tray.SupplyEmpty &&
-            (EarnedSeat(Level.Seats) || EarnedSeat(Level.Seats + 1));
-
-        private void ExplainFreeReward(AdPurpose purpose, int seat)
+        private void ExplainEmptyStock(AdPurpose purpose)
         {
-            if (purpose == AdPurpose.BonusSeat)
-                ShowRewardAdNotice(() => Words.FreeSeatAt(FreeSeatPercent(seat)));
-            else if (purpose == AdPurpose.Hint)
-                ShowRewardAdNotice(() => Words.NextFreeHint((DeliveryRewards.Quarter(Progress, Total) + 1) * 25));
-            else
-                ShowRewardAdNotice(() => Words.FreeSpeed(EffectiveFast, DeliveryRewards.Quarter(Progress, Total) == 0));
-        }
-
-        private void RequestBonusSeatAd(int seat)
-        {
-            if (!HasStarted || OverlayOpen || NoMoves || !Tray.IsBonusSeatLocked(seat)) return;
-            if (Tray.SupplyEmpty) { Notify(() => Words.Working); return; }
-            if (EarnedSeat(seat))
-            {
-                UnlockSeat(seat);
-                return;
-            }
-            RequestRewardedAd(AdPurpose.BonusSeat, seat);
+            if (purpose == AdPurpose.Hint)
+                ShowRewardAdNotice(() => ShowLessons ?
+                    Words.NextFreeHint((DeliveryRewards.Quarter(Progress, Total) + 1) * 25) : Words.NoHintsLeft);
+            else if (purpose == AdPurpose.Speed)
+                ShowRewardAdNotice(() => EffectiveFast ? Words.SpeedAlreadyActive : ShowLessons ?
+                    Words.FreeSpeed(DeliveryRewards.Quarter(Progress, Total) == 0) : Words.NoSpeedBoosts);
         }
 
         private void UnlockSeat(int seat)
@@ -228,20 +210,20 @@ namespace MosaicBurrow
         private bool CanUseReward(AdPurpose purpose, int seat = -1)
         {
             if (!HasStarted || OverlayOpen || NoMoves || Tray == null) return false;
-            // Speed stock carries into the next round. Hints and seats do not.
+            // Charges carry across rounds. A rewarded seat belongs to this tray only.
             if (purpose == AdPurpose.Speed) return SpeedBoostsLeft == 0;
             if (Tray.SupplyEmpty) return false;
             if (purpose == AdPurpose.Hint)
                 return !UnlimitedHints && HintsLeft == 0 && Tray.FreeSlot >= 0 &&
                     !LastSlotAdvice.Blocked && LessonLane < 0;
-            return purpose == AdPurpose.BonusSeat && Tray.IsBonusSeatLocked(seat) && !EarnedSeat(seat);
+            return purpose == AdPurpose.BonusSeat && Tray.IsBonusSeatLocked(seat);
         }
 
         private void RequestRewardedAd(AdPurpose purpose, int bonusSeat = -1)
         {
             if (!CanUseReward(purpose, bonusSeat)) return;
             adErrorUntil = rewardAdNoticeUntil = -10f;
-            if (!RewardAdsAvailable) { ExplainFreeReward(purpose, bonusSeat); return; }
+            if (!RewardAdsAvailable) { ExplainEmptyStock(purpose); return; }
             adPurpose = purpose;
             if (purpose == AdPurpose.BonusSeat) adBonusSeat = (Tray, bonusSeat);
             dialog = Dialog.RewardOffer;

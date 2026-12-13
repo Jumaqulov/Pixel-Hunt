@@ -88,8 +88,9 @@ async function nextOfferWindow(t){
  await t.p.evaluate(()=>{
   const previous=Date.now;
   Date.now=()=>previous()+61000;
+  // Let Unity refresh its cached per-frame offer state before the next tap.
+  return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
  });
- await t.wait(180);
 }
 
 async function reopenEnergy(t){
@@ -108,17 +109,22 @@ async function assertCoolingDown(t,target){
   'repeated presses during cooldown must not reopen an ad offer');
 }
 
-async function watch(t,target){
+async function watch(t,target,expectRequest=true){
  const before=await requests(t.p);
  await t.tap(target);
+ await t.p.waitForFunction(()=>!PixelHuntCG.gameplayActive,null,{timeout:5000});
  assert.deepEqual(await requests(t.p),before,'opening the offer must not request an ad');
  await t.tap(t.g.rewardOffer(true));
+ // WebGL can yield several frames while saving and handing off to the SDK.
+ if(expectRequest)await t.p.waitForFunction(n=>window.adRequests?.length>n,before.length,{timeout:5000});
 }
 
-async function freeBonuses(browser){
- const index=10,level=levels[index],quarter=Math.ceil(level.ids.length/4);
- function checkpoint(delivered){
-  const stage={...fresh(index),delivered,fast:false,speedBoostsLeft:0,hintsLeft:0};
+async function noFreeRewards(browser){
+ const init=p=>p.addInitScript(installAds);
+ const basic=stage=>({query:'?cgBasic=1',init,seed:{[K.game]:stage,[K.prefs]:settings}});
+ function checkpoint(index,delivered){
+  const level=levels[index];
+  const stage={...fresh(index),delivered,fast:false,speedBoostsLeft:0,hintsLeft:0,bonusSeatMask:0};
   // Preserve exposed front crates by debiting delivered colours from the back.
   const spent=new Map();
   for(const id of delivered){
@@ -133,70 +139,105 @@ async function freeBonuses(browser){
   stage.cards=stage.cards.filter(c=>c.size>0);
   return inspect(stage);
  }
- const stage=checkpoint(level.ids.slice(0,quarter-1));
- await play(browser,'basic-free-bonuses',390,{query:'?cgBasic=1',init:p=>p.addInitScript(installAds),
-  seed:{[K.game]:stage,[K.prefs]:settings}},async t=>{
-  const {p,g,tap,read,reload,until,shot}=t;
-  await tap(g.play);
-  assert.equal(await p.evaluate(()=>PixelHuntCG.canRequestAd('rewarded')||PixelHuntCG.canRequestAd('midgame')),false);
-  for(const target of [g.tool(0),g.tool(1),g.bonusSeat(0)])await assertCoolingDown(t,target);
-  assert.equal((await read()).bonusSeatMask,0);
-  await shot('before-quarter');
-  await tap(g.card(index,stage.cards[0].lane));
-  await until(s=>s.delivered.length>=quarter && s.hintsLeft===1 && s.speedBoostsLeft===1);
-  await shot('quarter-earned');
-  await tap(g.bonusSeat(0));
-  await until(s=>s.bonusSeatMask===1);
-  await tap(g.bonusSeat(1));
-  await tap(g.tool(1));
-  const spentBoost=inspect(await until(s=>s.fast && s.speedBoostsLeft===0));
-  assert.equal(spentBoost.bonusSeatMask,1);
-  assert.deepEqual(await requests(p),[]);
-  await reload();
-  await tap(g.play);
-  const resumed=inspect(await read());
-  assert.equal(resumed.hintsLeft,1);
-  assert.equal(resumed.speedBoostsLeft,0);
-  assert.equal(resumed.bonusSeatMask,1);
-  await tap(g.tool(3));
-  await tap(g.restart(true));
-  const reset=inspect(await until(s=>s.delivered.length===0));
-  assert.equal(reset.speedBoostsLeft,0);
-  assert.equal(reset.bonusSeatMask,0);
-  assert.equal(reset.hintsLeft,3);
-  assert.deepEqual(await requests(p),[]);
+ // Cross the actual threshold with an ant. A replay after collecting the
+ // third postcard must not bring back the tutorial or refill spent stock.
+ for(const [i,replay] of [[2,false],[2,true],[10,false]]){
+  const tutorial=i===2&&!replay,ids=levels[i].ids;
+  for(const q of replay?[1]:[1,2,3]){
+   const mark=Math.ceil(ids.length*q/4),stage=checkpoint(i,ids.slice(0,mark-1));
+   if(replay)Object.assign(stage,{unlocked:3,collection:7});
+   await play(browser,`milestone-${i+1}-${replay?'replay-':''}${25*q}`,390,basic(stage),async t=>{
+    const {p,g,tap,read,until,key}=t;
+    await tap(g.play);
+    assert.equal(await p.evaluate(()=>PixelHuntCG.canRequestAd('rewarded')),false);
+    await tap(g.card(i,stage.cards[0].lane));
+    const crossed=inspect(await until(s=>s.delivered.length>=mark));
+    assert.equal(crossed.hintsLeft,tutorial?1:0);
+    assert.equal(crossed.speedBoostsLeft,tutorial&&q===1?1:0);
+    if(i===10){
+     for(const target of [g.tool(0),g.tool(1),g.bonusSeat(0),g.bonusSeat(1)])await assertCoolingDown(t,target);
+     await key('q');await key('w');
+     const played=inspect(await read());
+     assert.equal(played.bonusSeatMask,0);
+     assert.equal(played.hintsLeft+played.speedBoostsLeft,0);
+     assert.equal(played.fast,false);
+     await t.shot('five-seats');
+    }
+    if(q===1){
+     await tap(g.tool(3));await tap(g.restart(true));
+     const reset=inspect(await until(s=>s.delivered.length===0));
+     assert.equal(reset.hintsLeft,tutorial?3:0);
+     assert.equal(reset.speedBoostsLeft,tutorial?1:0);
+     assert.equal(reset.bonusSeatMask,0);
+    }
+    assert.deepEqual(await requests(p),[]);
+   });
+  }
+ }
+ // Spend the tutorial stock before the final delivery. Starting the fourth
+ // picture and choosing the first from the album must both preserve zero.
+ const finish={...last(2),fast:false,hintsLeft:0,speedBoostsLeft:0};
+ await play(browser,'tutorial-stock-cutoff',390,basic(finish),async t=>{
+  const {g,tap,until,read}=t;
+  await tap(g.play);await tap(g.card(2,finish.cards[0].lane));
+  await until(s=>s.collection===7,35000);
+  await tap(g.album(180,539));
+  const fourth=inspect(await until(s=>s.level===3));
+  assert.equal(fourth.speedBoostsLeft+fourth.hintsLeft,0);
+  await tap(g.tool(2));await tap(g.albumCard(0));await tap(g.album(180,539));
+  const first=inspect(await until(s=>s.level===0));
+  assert.equal(first.speedBoostsLeft+first.hintsLeft,0);
+  await tap(g.tool(0));await tap(g.tool(1));
+  const replay=inspect(await read());
+  assert.equal(replay.hintUsed,false);
+  assert.equal(replay.fast,false);
+  assert.deepEqual(await requests(t.p),[]);
  });
- // Five blocked crates would normally lose the round. Keep the neighbours
- // around their pigments intact so no worker can move until a slot is claimed.
+ // A previously unlocked slot stays usable, but no neighbouring slot is free.
+ const index=10,level=levels[index],half=level.ids.slice(0,Math.ceil(level.ids.length/2));
+ const saved=checkpoint(index,half);
+ await play(browser,'basic-restored-seat',390,basic({...saved,bonusSeatMask:2}),async t=>{
+  await t.tap(t.g.play);
+  await t.tap(t.g.bonusSeat(0));
+  await t.tap(t.g.bonusSeat(1));
+  assert.equal((await t.until(s=>s.preferred===6)).bonusSeatMask,2);
+  assert.deepEqual(await requests(t.p),[]);
+ });
+ await play(browser,'halfway-ad-seat',390,{init,seed:{[K.game]:saved,[K.prefs]:settings}},async t=>{
+  await t.tap(t.g.play);
+  await watch(t,t.g.bonusSeat(0));
+  assert.deepEqual(await requests(t.p),['rewarded']);
+  assert.equal((await t.read()).bonusSeatMask,0);
+  await signalAd(t.p,0,'adStarted');
+  await signalAd(t.p,0,'adFinished');
+  await t.until(s=>s.bonusSeatMask===1);
+ });
+ // At 50% an unavailable bonus must no longer prevent a loss. Keep all
+ // neighbours of the five blocked pigments intact so no worker can move.
  const w=level.width,edge=new Set(level.ids.filter(i=>i<w||i>=level.cells.length-w||i%w===0||i%w===w-1)
   .map(i=>level.cells[i]));
  const blocked=level.cards.filter(c=>!edge.has(c.pigment)).slice(0,5);
  assert.equal(blocked.length,5);
  const sealed=new Set(blocked.map(c=>c.pigment));
- const stalled=checkpoint(level.ids.filter(i=>![i,i-1,i+1,i-w,i+w].some(id=>sealed.has(level.cells[id])))
-  .slice(0,Math.ceil(level.ids.length/2)));
+ const stalled=checkpoint(index,level.ids.filter(i=>![i,i-1,i+1,i-w,i+w].some(id=>sealed.has(level.cells[id])))
+  .slice(0,half.length));
+ assert.equal(stalled.delivered.length,half.length);
  blocked.forEach((c,seat)=>{stalled.cards.find(box=>box.order===c.order).seat=seat});
- await play(browser,'earned-seats-before-ads',390,{init:p=>p.addInitScript(installAds),
-  seed:{[K.game]:inspect(stalled),[K.prefs]:settings}},async t=>{
-  const {p,g,tap,until,read}=t;
-  await tap(g.play);
-  assert.equal(await p.evaluate(()=>PixelHuntCG.canRequestAd('rewarded')),true);
-  assert.equal(await p.evaluate(()=>PixelHuntCG.gameplayActive),true);
-  const rescued=inspect(await read());
-  assert.deepEqual(rescued.energyState,energy(5));
-  assert.equal(occupied(rescued),5);
-  assert.equal(rescued.trips.length,0);
-  await t.shot('free-seat-prevents-loss');
-  await tap(g.bonusSeat(1));
-  await until(s=>s.bonusSeatMask===2);
-  await tap(g.bonusSeat(0));
-  await until(s=>s.bonusSeatMask===3);
-  assert.deepEqual(await requests(p),[]);
+ await play(browser,'basic-no-free-rescue',390,basic(inspect(stalled)),async t=>{
+  await t.tap(t.g.play);
+  const loss=inspect(await t.until(s=>s.energyState?.penalized));
+  assert.deepEqual(loss.energyState,energy(4,true));
+  assert.equal(occupied(loss),5);
+  assert.equal(loss.trips.length,0);
+  assert.equal(loss.bonusSeatMask,0);
+  await t.shot('lost-with-five');
+  assert.deepEqual(await requests(t.p),[]);
+  await t.reload();await t.tap(t.g.play);
+  assert.deepEqual((await t.read()).energyState,loss.energyState);
  });
 }
 
 async function bonusSeats(browser,w,localPreview=false){
- if(w===390&&!localPreview)await freeBonuses(browser);
  const index=10,level=levels[index];
  const init=p=>localPreview
   ?p.route('https://sdk.crazygames.com/crazygames-sdk-v3.js',route=>route.fulfill({
@@ -205,7 +246,7 @@ async function bonusSeats(browser,w,localPreview=false){
    }))
   :p.addInitScript(installAds);
  await play(browser,localPreview?'local-bonus-seats':'bonus-seats',w,{
-  seed:{[K.game]:{...fresh(index),fast:false},[K.prefs]:settings},init
+  seed:{[K.game]:{...fresh(index),fast:false,speedBoostsLeft:1},[K.prefs]:settings},init
  },async t=>{
   const {p,g,tap,read,wait,until,reload,shot}=t;
   await tap(g.play);
@@ -253,6 +294,7 @@ async function bonusSeats(browser,w,localPreview=false){
   const launched=inspect(await until(s=>s.trips.some(trip=>trip.seat===6&&!trip.queued)));
   assert.equal(launched.bonusSeatMask,2);
   await tap(g.pause);
+  await p.waitForFunction(()=>!PixelHuntCG.gameplayActive,null,{timeout:5000});
   const saved=inspect(await read());
   assert.ok(saved.cards.some(c=>c.seat===6)||saved.trips.some(trip=>trip.seat===6));
   await shot('right-in-use');
@@ -296,7 +338,7 @@ async function bonusSeats(browser,w,localPreview=false){
 
 async function albumResume(browser){
  const index=10,failedMask=2**index;
- const retry={...fresh(index),fast:false,bonusSeatMask:2,failedMask,energyState:energy(4)};
+ const retry={...fresh(index),fast:false,hintsLeft:3,speedBoostsLeft:1,bonusSeatMask:2,failedMask,energyState:energy(4)};
  await play(browser,'album-resume',390,{seed:{[K.game]:retry,[K.prefs]:settings}},async t=>{
   const {g,tap,read,reload,until}=t;
   await tap(g.play);
@@ -335,7 +377,7 @@ async function albumResume(browser){
   await tap(g.restart(true));
   const reset=await until(s=>!s.fast&&!s.hintUsed);
   assert.equal(reset.speedBoostsLeft,0);
-  assert.equal(reset.hintsLeft,3);
+  assert.equal(reset.hintsLeft,2);
   assert.equal(reset.bonusSeatMask,0);
   assert.equal(reset.failedMask,failedMask);
   assert.deepEqual(reset.energyState,before.energyState);
@@ -385,7 +427,7 @@ async function rewardSaveSafety(browser){
     return write(key,value);
    };
   },K.game);
-  await watch(t,g.tool(0));
+  await watch(t,g.tool(0),false);
   assert.deepEqual(await requests(p),[],'reject the ad if the initial checkpoint fails');
   assert.deepEqual(await read(),before);
   assert.ok(await p.evaluate(()=>window.rejections>0 && !PixelHuntCG.canRequestAd('rewarded')));
@@ -453,7 +495,7 @@ async function rewardFinale(browser){
   const next=await until(s=>s.level===level+1);
   assert.equal(next.speedBoostsLeft,1);
   assert.equal(next.bonusSeatMask,0);
-  assert.equal(next.hintsLeft,3);
+  assert.equal(next.hintsLeft,0);
   assert.equal((await read()).fast,false);
   await shot('next-round-stock');
  });
@@ -552,7 +594,7 @@ async function hintNoAd(browser){
   assert.equal(state.hintsLeft+state.speedBoostsLeft,0);
   for(const tool of [0,1]){
    if(tool===1)await nextOfferWindow(t);
-   await watch(t,g.tool(tool));
+   await watch(t,g.tool(tool),false);
    await wait(200);
    assert.ok(!before.equals(await notice()),'a failed reload should show an ad error');
    assert.deepEqual(await read(),state);
@@ -703,13 +745,13 @@ async function speedBoost(browser){
   await t.until(s=>s.trips.length>0);
   assert.deepEqual(await requests(t.p),[]);
  });
- const level=1,readyToFinish={...last(level),fast:false};
+ const level=2,readyToFinish={...last(level),fast:false,speedBoostsLeft:1,hintsLeft:1};
  await play(browser,'speed-boost',390,{seed:{
   [K.game]:readyToFinish,[K.prefs]:settings
  },init:p=>p.addInitScript(installAds)},async t=>{
   const {g,tap,read,reload,p,shot,until}=t;
   const state=async(fast,count)=>{
-   const saved=await read();
+   const saved=await until(s=>s.fast===fast && s.speedBoostsLeft===count,5000);
    assert.equal(saved.fast,fast,'current round speed');
    assert.equal(saved.speedBoostsLeft,count,'campaign boost stock');
    return saved;
@@ -747,7 +789,7 @@ async function speedBoost(browser){
    await signalAd(p,0,'adFinished');
   }
   await until(s=>s.level===level+1);
-  await state(false,1);
+  assert.equal((await state(false,1)).hintsLeft,1,'unused hints carry into level four');
   await shot('next-round-normal-with-stock');
 
   await tap(g.tool(1));await state(true,0);
@@ -773,8 +815,13 @@ async function speedBoost(browser){
 }
 
 async function speedAutoFinale(browser){
- const level=5,finish={...last(level),fast:false,speedBoostsLeft:1};
- await play(browser,'speed-auto-finale',390,{seed:{[K.game]:finish,[K.prefs]:settings},init:p=>p.addInitScript(key=>{
+ await checkAutoFinale(browser,5,1);
+ await checkAutoFinale(browser,49,0);
+}
+async function checkAutoFinale(browser,level,stock){
+ const finish={...last(level),fast:false,speedBoostsLeft:stock};
+ const name=stock?'speed-auto-finale':'speed-auto-finale-empty';
+ await play(browser,name,390,{query:'?cgBasic=1',seed:{[K.game]:finish,[K.prefs]:settings},init:p=>p.addInitScript(key=>{
   const set=Storage.prototype.setItem;
   window.finaleSamples=[];
   Storage.prototype.setItem=function(k,v){
@@ -791,15 +838,16 @@ async function speedAutoFinale(browser){
   assert.equal((await read()).fast,false);
   await tap(g.card(level,finish.cards[0].lane));
   await until(s=>s.trips.some(k=>!k.queued));
-  await shot('free-auto-finale-with-stock');
+  await shot(stock?'free-auto-finale-with-stock':'free-auto-finale-empty');
   await tap(g.tool(1));
   await until(s=>s.trips.some(k=>k.carrying));
   const {spawned,picked}=await p.evaluate(()=>({spawned:window.finaleSamples[0],picked:window.finaleSamples.find(s=>s.carrying)}));
-  const pace=(picked.elapsed-spawned.elapsed)*1000/(picked.at-spawned.at);
+  // V3 stores route distance at CheckpointWalkSpeed. Normal play is 5% faster.
+  const pace=(picked.elapsed-spawned.elapsed)*1000/((picked.at-spawned.at)*1.05);
   assert.ok(pace>1.64&&pace<2.36,'automatic finale pace: '+pace);
   const cleared=await until(s=>s.collection===2**(level+1)-1);
   assert.equal(cleared.fast,false);
-  assert.equal(cleared.speedBoostsLeft,1,'automatic speed must not consume stock');
+  assert.equal(cleared.speedBoostsLeft,stock,'automatic speed must not change stock');
   write('auto-speed',{spawned,picked,pace,fast:cleared.fast,speedBoostsLeft:cleared.speedBoostsLeft});
  });
 }
@@ -922,9 +970,9 @@ async function started(browser){
 }
 
 entry(module,async b=>{
- for(const suite of [atomic,hint,albumResume,restartAirborne,rewardSaveSafety,rewardFinale,
+ for(const suite of [atomic,hint,noFreeRewards,albumResume,restartAirborne,rewardSaveSafety,rewardFinale,
   hintPersistence,hintNoAd,speedBoost,speedAutoFinale,ads,regenDuringAd,midgame,started])await suite(b);
 });
-Object.assign(module.exports,{atomic,hint,albumResume,restartAirborne,rewardSaveSafety,rewardFinale,
+Object.assign(module.exports,{atomic,hint,noFreeRewards,albumResume,restartAirborne,rewardSaveSafety,rewardFinale,
  hintPersistence,hintNoAd,localAdReconnect,productionRewards,
  speedBoost,speedAutoFinale,ads,regenDuringAd,midgame,started,bonusSeats});

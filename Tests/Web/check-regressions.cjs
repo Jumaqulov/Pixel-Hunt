@@ -32,6 +32,7 @@ function cases({scoped=false}={}){
  add('reward-save-safety','energy',[],'rewardSaveSafety');
  add('reward-finale','energy',[],'rewardFinale');
  add('speed-auto-finale','energy',[],'speedAutoFinale');
+ add('no-free-rewards','energy',[],'noFreeRewards');
  add('energy-regen-during-ad','energy',[],'regenDuringAd');
  for(const w of [320,390,907])add('bonus-slots'+w,'energy',[w],'bonusSeats');
  add('local-bonus-slots','energy',[390,true],'bonusSeats');

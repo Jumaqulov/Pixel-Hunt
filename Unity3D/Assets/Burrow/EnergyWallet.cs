@@ -5,6 +5,10 @@ namespace MosaicBurrow
     // Only a newly delivered pixel can cross a milestone. No second reward on reload.
     internal static class DeliveryRewards
     {
+        // The third postcard closes the tutorial permanently, including replays.
+        internal static bool InTutorial(int levelIndex, long collection) =>
+            levelIndex >= 0 && levelIndex < 3 && (collection & (1L << 2)) == 0;
+
         internal static int Quarter(int pixels, int total) => pixels * 4 / total;
         internal static int Milestone(int pixels, int total)
         {

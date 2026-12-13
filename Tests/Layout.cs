@@ -88,9 +88,9 @@ internal static class VerifyLayout
             }
             bool wide = w * 5 >= h * 6;
             for (int i=0; i<LevelCatalog.All.Length; i++)
+            for (int extra=0; extra<=(i<10 ? 0 : ColorTray.BonusSeatCount); extra+=ColorTray.BonusSeatCount)
             {
                 var level = LevelCatalog.All[i];
-                int extra = i < 10 ? 0 : ColorTray.BonusSeatCount;
                 var l = new BurrowLayout(w,h,level,extra);
                 var screen = new Rect(0,0,l.Width,l.Height);
                 Check(l.Landscape == wide && Contains(screen,l.Stage) && Contains(screen,l.Panel), "board");

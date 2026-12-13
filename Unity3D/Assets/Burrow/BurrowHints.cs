@@ -6,15 +6,15 @@ namespace MosaicBurrow
     {
         internal const int FreeHintsPerLevel = 3, AdHintGrant = 1;
         // The album survives restarts, old saves and replays of the first three pictures.
-        private bool ShowLessons => LevelIndex < 3 && !Collected(2);
+        internal bool ShowLessons => DeliveryRewards.InTutorial(LevelIndex,collectedMask);
         private bool Tutorial => ShowLessons && LevelIndex==0 && !tutorialDone;
-        internal int AutomaticLessonLane => ShowLessons ? LessonLane : -1;
+        internal int AutomaticLessonLane => LessonLane;
         private int recallSeat=-1;
         private float slotHintUntil;
         internal int HintsLeft { get; private set; } = FreeHintsPerLevel;
-        internal bool UnlimitedHints => LevelIndex == 0;
+        internal bool UnlimitedHints => ShowLessons && LevelIndex == 0;
         internal string CardHintText => Tray.FreeSlot<0 && HudTime<slotHintUntil ?
-            (!Working && CanClaimSeat ? Words.ClaimFreeSeat : Words.WaitForFreeSlot) :
+            Words.WaitForFreeSlot :
             HudTime<messageUntil ? message?.Invoke() : null;
         private ColorTray.Card nextAfterRecall;
         private int recallLane;
@@ -37,7 +37,6 @@ namespace MosaicBurrow
             recallSeat=-1;
             nextAfterRecall=null;
             inspectingBoard=false;
-            HintsLeft=FreeHintsPerLevel;
             if(Tutorial){HintLane=0;HintDepth=0;hintUntil=float.PositiveInfinity;}
         }
         private int HighlightPigment
@@ -85,7 +84,8 @@ namespace MosaicBurrow
         private int LessonLane
         {
             get {
-                if((LevelIndex==2 || LevelIndex==6) && Progress==0 && Tray.FreePlaces==1)
+                if(!ShowLessons)return -1;
+                if(LevelIndex==2 && Progress==0 && Tray.FreePlaces==1)
                     return LastSlotAdvice.Lane;
                 if((LevelIndex!=1 && LevelIndex!=2) || Working || Tray.FreeSlot<0)return -1;
                 if(LevelIndex==2)
@@ -158,13 +158,8 @@ namespace MosaicBurrow
                 Notify(()=>Words.NoSafeHint);
                 return;
             }
-            // A free lesson stays free when requested explicitly on a replay or level 7.
-            int lesson=LevelIndex==0 && !tutorialDone ? 0 : LessonLane;
-            if(lesson>=0){
+            if(Tutorial || LessonLane>=0){
                 rewardAdNoticeUntil=messageUntil=0;
-                if(!ShowLessons){
-                    HintLane=lesson;HintDepth=0;hintUntil=HudTime+6;
-                }
                 return;
             }
             if(!UnlimitedHints && HintsLeft==0){

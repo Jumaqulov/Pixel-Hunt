@@ -8,6 +8,7 @@ namespace MosaicBurrow
         internal int LevelIndex { get; private set; }
         internal LevelInfo Level => LevelCatalog.All[LevelIndex];
         private bool SupportsBonusSeats => LevelIndex >= OriginalAlbumSize;
+        internal int VisibleSeatCount { get; private set; }
         private int Width => Level.Rows[0].Length;
         private int Height => Level.Rows.Length;
         private float Cell => Mathf.Min(8.46f/Width,10.34f/Height);
@@ -119,7 +120,7 @@ namespace MosaicBurrow
             PositionHudQuad(dockRimQuad, dockRimMat, rail, 0.225f, 14f);
             PositionHudQuad(dockBevelQuad, dockBevelMat, new(rail.x + 1.5f, rail.y + 2.5f, rail.width - 3f, rail.height - 2.5f), 0.228f, 12.5f);
             PositionHudQuad(dockBodyQuad, dockBodyMat, new(rail.x + 1.8f, rail.y + 2f, rail.width - 3.6f, rail.height - 4f), 0.231f, 12f);
-            for (int i = 0; i < Tray.Slots.Length; i++)
+            for (int i = 0; i < VisibleSeatCount; i++)
             {
                 Rect hit = Layout.Seat(i);
                 Rect r = new(hit.x + 2.5f, hit.y + 2.5f, hit.width - 5f, hit.height - 5f);
@@ -145,7 +146,7 @@ namespace MosaicBurrow
             if (dockRoot.gameObject.activeSelf != show) dockRoot.gameObject.SetActive(show);
             if (!show) return;
             int openSeats = 0, occupied = 0, waiting = 0;
-            for (int i = 0; i < Tray.Slots.Length; i++)
+            for (int i = 0; i < VisibleSeatCount; i++)
             {
                 if (!Tray.IsSeatOpen(i)) continue;
                 openSeats++;
@@ -210,7 +211,7 @@ namespace MosaicBurrow
         internal bool FindRecall(out int seat,out int lane,out int depth) =>
             Tray.FindRecall(navigation,out seat,out lane,out depth);
         internal bool NoMoves => Tray!=null && !Cleared && !Working &&
-            !Tray.HasPlacement(navigation) && !FindRecall(out _,out _,out _) && !CanClaimSeat;
+            !Tray.HasPlacement(navigation) && !FindRecall(out _,out _,out _);
         [SerializeField] private GameObject antPrefab;
         [SerializeField] private AnimationClip walkCycle;
         [SerializeField] private Shader worldShader;
@@ -424,7 +425,7 @@ namespace MosaicBurrow
         {
             viewportWidth = Screen.width;
             viewportHeight = Screen.height;
-            Layout = new BurrowLayout(viewportWidth, viewportHeight, Level, Tray.Slots.Length - Level.Seats);
+            Layout = new BurrowLayout(viewportWidth, viewportHeight, Level, VisibleSeatCount - Level.Seats);
             ground.localPosition = Vector3.zero;
             if (burrowNest != null) burrowNest.localPosition = new Vector3(0f, 0.015f, NestZ);
             Rect stage = Layout.Stage;
@@ -452,7 +453,7 @@ namespace MosaicBurrow
             InvalidateHighlights();
         }
 
-        private void PrepareLevel(int index)
+        private void PrepareLevel(int index, int savedBonusSeats = 0)
         {
             foreach(Worker worker in workers)Retire(worker.Actor);
             workers.Clear();pending.Clear();delivered.Clear();
@@ -473,6 +474,15 @@ namespace MosaicBurrow
             }
             else foreach(var batch in batches)batch?.Reset();
             Tray=new ColorTray(Level,bonusSeatCount:SupportsBonusSeats?ColorTray.BonusSeatCount:0);
+            // Keep saved seat indices and dispatch order intact even when ads are off.
+            Tray.RestoreBonusSeats(savedBonusSeats);
+            bool showBonus=Tray.BonusSeatMask!=0 || (SupportsBonusSeats &&
+                adAvailability==AdAvailability.Available && CrazyPortal.CanRequestRewardedAd());
+            VisibleSeatCount=showBonus ? Tray.Slots.Length : Level.Seats;
+            if(ShowLessons){
+                HintsLeft=FreeHintsPerLevel;
+                SpeedBoostsLeft=InitialSpeedBoosts;
+            }
             for(int i=0;i<ColorTray.Columns;i++){RaisedAt[i]=-100;ToSeat[i]=-1;MovedCard[i]=null;}
             for(int i=0;i<SeatPlacedAt.Length;i++){SeatPlacedAt[i]=-100;SeatFromLane[i]=-1;}
             HintLane=-1;messageUntil=0;slotHintUntil=0;tutorialDone=false;hintUsed=false;
@@ -495,10 +505,7 @@ namespace MosaicBurrow
             var card=Tray?.Peek(lane,depth);
             if(card==null || OverlayOpen)return;
             if(QueueBlocked(lane,depth)){Notify(()=>Words.FrontFirst);return;}
-            if(Tray.FreeSlot<0){
-                if(!Working && CanClaimSeat)Notify(()=>Words.ClaimFreeSeat);
-                return;
-            }
+            if(Tray.FreeSlot<0)return;
             if(!Usable(lane,depth))
             {
                 Notify(()=>Words.Blocked);return;
@@ -515,10 +522,10 @@ namespace MosaicBurrow
         }
         internal void TapWorkSlot(int index)
         {
-            if(OverlayOpen || NoMoves)return;
+            if(OverlayOpen || NoMoves || index>=VisibleSeatCount)return;
             if(Tray.IsBonusSeatLocked(index))
             {
-                RequestBonusSeatAd(index);
+                RequestRewardedAd(AdPurpose.BonusSeat,index);
                 return;
             }
             if(!Tray.IsSeatOpen(index) || Tray.Slots[index]!=null)return;
@@ -793,7 +800,7 @@ namespace MosaicBurrow
             if(Input.GetKeyDown(KeyCode.A)){OpenCollection();return;}
             if(Input.GetKeyDown(KeyCode.R)){RequestRestart();return;}
             if(Input.GetKeyDown(KeyCode.E)){OpenEnergy();return;}
-            if(SupportsBonusSeats && (Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.W)))
+            if(VisibleSeatCount>Level.Seats && (Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.W)))
             {
                 int seat=Level.Seats+(Input.GetKeyDown(KeyCode.W)?1:0);
                 if(!Tray.SupplyEmpty)TapWorkSlot(seat);

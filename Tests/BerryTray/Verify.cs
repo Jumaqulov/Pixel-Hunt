@@ -1099,8 +1099,18 @@ internal static class Verify
         Check(!ads.Ready(true, 959) && ads.Ready(true, 960), "Offer spacing must be at least a minute.");
         ads.EndOffer(980);
         Check(!ads.Ready(true, 1039) && ads.Ready(true, 1040), "A new offer starts its own cooldown.");
-        foreach (var level in LevelCatalog.All)
+        for (int i = 0; i < LevelCatalog.All.Length; i++)
         {
+            var level = LevelCatalog.All[i];
+            Check(DeliveryRewards.InTutorial(i, (1L << i) - 1) == (i < 3),
+                $"Wrong tutorial allowance on first play of {level.Name}.");
+            Check(!DeliveryRewards.InTutorial(i, 7) && !DeliveryRewards.InTutorial(i, (1L << 50) - 1),
+                $"A replay of {level.Name} restored free rewards after the third picture.");
+            if (i >= 3)
+            {
+                Check(!DeliveryRewards.InTutorial(i, 0), "Later levels must never grant tutorial stock.");
+                continue;
+            }
             int count = 0;
             for (int n = 0; n <= level.ActiveCount; n++)
             {
@@ -1111,7 +1121,7 @@ internal static class Verify
             }
             Check(count == 3, $"Missing quarter reward on {level.Name}.");
         }
-        Console.WriteLine("Rewards: first-picture gate, 60-second cooldown and 150 delivery milestones passed.");
+        Console.WriteLine("Rewards: first-picture gate, 60-second cooldown, nine tutorial milestones and replay cutoff passed.");
 
         var wallet = new EnergyWallet();
         Check(wallet.Current == 5 && EnergyWallet.Max == 5 && wallet.CanPlay && !wallet.CanWatchAd,

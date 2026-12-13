@@ -1,4 +1,4 @@
-# PixelHunt 2.15.11 · CrazyGames Basic Launch
+# PixelHunt 2.16.0 · CrazyGames Basic Launch
 
 ## Title
 
@@ -14,13 +14,13 @@ PixelHunt is a color puzzle where ants carry a picture home one pixel at a time.
 2. Watch the slots. A blocked box waits until another color opens a path. Keep your last slot free for a color that can get moving.
 3. Deliver every pixel to earn the postcard. Finish without losing energy or using a hint to earn all three stars.
 
-Deliveries can refill hints and a spent 2× boost. From level 11, tap the bonus slots at 25% and 50% progress to open them for the round. If you run out of energy, choose Free Retry.
+Hints and 2× boosts refill for free until you complete level 3. Save any remaining charges for later puzzles. On every level, sending the last box automatically doubles the ants’ speed without spending a boost. If you run out of energy, choose Free Retry.
 
 ## Controls
 
 - **Mouse or touch** — Click or tap a top box to send it. Use the on-screen buttons for hints, speed and pause.
 - **1–5** — Send the top box in the corresponding column, counting from the left.
-- **H** — Hint. **F** — 2× speed. **Q / W** — Left or right bonus slot.
+- **H** — Hint. **F** — 2× speed.
 - **P / Esc** — Pause. **R** — Restart prompt. **A** — Album. **E** — Energy.
 
 ## Suggested metadata
@@ -38,7 +38,7 @@ Deliveries can refill hints and a spent 2× boost. From level 11, tap the bonus 
 
 | Portal maydoni | Tayyor fayl | Hajmi, bayt |
 | --- | --- | ---: |
-| HTML5 | [PixelHunt-Web.zip](../Builds/PixelHunt-Web.zip) | 6 949 204 |
+| HTML5 | [PixelHunt-Web.zip](../Builds/PixelHunt-Web.zip) | 8 102 704 |
 | Landscape cover | [1920×1080 PNG](Covers/landscape.png) | 568 420 |
 | Portrait cover | [800×1200 PNG](Covers/portrait.png) | 295 659 |
 | Square cover | [800×800 PNG](Covers/square.png) | 194 403 |

@@ -210,7 +210,9 @@ async function endings(browser,start=3,end=levels.length){
   assert.equal(s.delivered.length,levels[i].ids.length);await shot('postcard');await tap(g.album(180,539));
    if(i+1<levels.length){
     const next=await until(v=>v.level===i+1);assert.deepEqual(next.cards,levels[i+1].cards);
-    assert.equal(next.fast,false);assert.equal(next.speedBoostsLeft,1);
+    assert.equal(next.fast,false);
+    assert.equal(next.speedBoostsLeft,i<3?1:0);
+    assert.equal(next.hintsLeft,i<3?3:0);
     await shot('next-board');
    }
   else{await shot('album');await t.reload();assert.equal((await read()).collection,2**levels.length-1)}
@@ -220,7 +222,7 @@ async function endings(browser,start=3,end=levels.length){
 async function tropical(browser,winning){
  const i=9,fork=traceOrders('TropicalFork');
  const route=winning?[...fork,...traceOrders('TropicalWin')]:[...fork,32];
- await play(browser,winning?'parrot-escape':'parrot-trap',390,{seed:{[K.game]:fresh(i),[K.prefs]:{...prefs,reducedMotion:true}}},async t=>{
+ await play(browser,winning?'parrot-escape':'parrot-trap',390,{seed:{[K.game]:{...fresh(i),hintsLeft:3},[K.prefs]:{...prefs,reducedMotion:true}}},async t=>{
   const {g,tap,until,shot,write,read,p}=t;
   await tap(g.play);await shot('opening');
   const {state,steps}=await playTrace(t,i,route,{finish:winning,captureAt:winning?[9,30]:[32]});
@@ -413,7 +415,7 @@ function installReplayClock(){
 
 async function expansionClear(browser,index=10,clockRate=1){
  const level=levels[index],orders=level.cards.map(c=>c.order).sort((a,b)=>a-b);
- const checkpoint={...fresh(index),fast:false};
+ const checkpoint={...fresh(index),fast:false,speedBoostsLeft:1};
  const init=clockRate>1?p=>p.addInitScript(installReplayClock):undefined;
  await play(browser,`five-slot-level-${index+1}`,390,{init,seed:{[K.game]:checkpoint,[K.prefs]:{...prefs,reducedMotion:true}}},async t=>{
   const {p,g,tap,until,shot}=t;
@@ -424,6 +426,8 @@ async function expansionClear(browser,index=10,clockRate=1){
   await shot('five-slot-opening');
   const {state,steps}=await playTrace(t,index,orders,{finish:true,overlapReturns:true});
   assert.equal(state.bonusSeatMask,0);
+  assert.equal(state.speedBoostsLeft,0);
+  assert.equal(state.hintsLeft,0);
   assert.equal(state.energyState.energy,5);
   assert.equal(state.stars,index<26?3*4**index:0);
   assert.equal(state.starsHigh,index<26?0:3*4**(index-26));

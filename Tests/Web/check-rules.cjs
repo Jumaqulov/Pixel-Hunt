@@ -92,9 +92,9 @@ module.exports.fullDockSpeed=fullDockSpeed;
 module.exports.guidance=async browser=>{
  for(const w of [390,907])for(const replay of [false,true]){
   const s={...fresh(2),fast:false,tutorialDone:false,hintsLeft:3,hintUsed:false};
-  if(replay){s.unlocked=3;s.collection=7}
+  if(replay){s.unlocked=3;s.collection=7;s.hintsLeft=0}
   const seed={[K.game]:s,[K.prefs]:{...prefs,reducedMotion:true}};
-  await play(browser,'lesson-'+(replay?'replay':'first'),w,{seed},async t=>{
+  await play(browser,'lesson-'+(replay?'replay':'first'),w,{seed,query:'?cgBasic=1'},async t=>{
    const {tap,g,until,read,reload}=t;
    await tap(g.play,450);
    assert.equal(await hasLesson(t),!replay,'opening prompt');
@@ -103,7 +103,8 @@ module.exports.guidance=async browser=>{
    assert.equal(before.trips.length,0);
    assert.equal(await hasLesson(t),!replay,'last slot');
    await tap(g.tool(0));
-   assert.deepEqual(await read(),before,'the free lesson must not spend a hint');
+   assert.equal(before.hintsLeft,replay?0:3);
+   assert.deepEqual(await read(),before,'the opening lesson and an empty replay must both keep their stock');
    assert.equal(await hasLesson(t),!replay,'requesting a hint');
    await reload();await tap(g.play,450);
    assert.equal(await hasLesson(t),!replay,'restored last slot');
@@ -130,12 +131,13 @@ module.exports.guidance=async browser=>{
   assert.ok(speed>0.8 && speed<1.2,'expected 1x with a full dock, got '+speed);
   const paused=await read();
   assert.equal(paused.fast,false);
-  assert.equal(paused.speedBoostsLeft,1);
+  assert.equal(paused.speedBoostsLeft,0);
+  assert.equal(paused.hintsLeft,0);
  });
 };
 
-// With only one seat left, a free lesson or an unsolvable turn must never
-// prompt for a rewarded Hint. A real offer would stop gameplay immediately.
+// Beyond the tutorial a solvable last slot may offer a rewarded hint.
+// An unsolvable turn must never prompt for an ad.
 module.exports.lastSeat=async browser=>{
  for(const [name,lane] of [['blocked',4],['one-open',3]]){
   const seed={[K.game]:{...fresh(6),hintsLeft:0},[K.prefs]:{...prefs,reducedMotion:true}};
@@ -152,8 +154,11 @@ module.exports.lastSeat=async browser=>{
    assert.ok(await p.evaluate(()=>PixelHuntCG.canRequestAd('rewarded')));
    await tap(g.tool(0));await shot('after-hint');
    assert.deepEqual(await read(),before);
-   assert.deepEqual(await p.evaluate(()=>[PixelHuntCG.gameplayActive,window.adRequests]),[true,0]);
+   assert.deepEqual(await p.evaluate(()=>[PixelHuntCG.gameplayActive,window.adRequests]),[name==='blocked',0]);
    if(name==='one-open'){
+    await tap(g.rewardOffer(false));
+    assert.deepEqual(await p.evaluate(()=>[PixelHuntCG.gameplayActive,window.adRequests]),[true,0]);
+    assert.deepEqual(await read(),before);
     await tap(g.card(6,3));
     assert.ok((await until(s=>s.delivered.length>0)).delivered.length>0);
    }

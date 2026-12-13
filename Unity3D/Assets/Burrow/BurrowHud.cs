@@ -235,7 +235,7 @@ namespace MosaicBurrow
             if(game.Tray!=null && game.Level!=null)
             {
                 int seats=game.Level.Seats;
-                for(int i=seats;i<game.Tray.Slots.Length;i++)
+                for(int i=seats;i<game.VisibleSeatCount;i++)
                 {
                     if(!game.Tray.IsBonusSeatLocked(i))continue;
                     Rect seat=Inset(l.Seat(i),2.5f,2.5f);
@@ -366,7 +366,7 @@ namespace MosaicBurrow
         private void Seats(BurrowLayout l,bool interactive)
         {
             int seats=game.Level.Seats;
-            for(int i=0;i<game.Tray.Slots.Length;i++)
+            for(int i=0;i<game.VisibleSeatCount;i++)
             {
                 Rect hit=l.Seat(i),dst=Inset(hit,2.5f,2.5f);
                 var slot=game.Tray.Slots[i];
@@ -374,8 +374,11 @@ namespace MosaicBurrow
                 {
                     if(i>=seats)
                     {
-                        if(game.Tray.IsBonusSeatLocked(i))DrawLockedSeat(hit,dst,i);
-                        if(interactive && !game.Tray.SupplyEmpty && Tap(hit))game.TapWorkSlot(i);
+                        bool locked=game.Tray.IsBonusSeatLocked(i);
+                        bool offered=locked && game.CanOfferBonusSeatAd(i);
+                        if(locked)DrawLockedSeat(hit,dst,offered);
+                        if(interactive && !game.Tray.SupplyEmpty && (!locked || offered) && Tap(hit))
+                            game.TapWorkSlot(i);
                     }
                     continue;
                 }
@@ -398,32 +401,17 @@ namespace MosaicBurrow
             }
         }
 
-        private static Rect BonusPlayIcon(Rect r) => new(r.center.x-10.5f,r.y+2f,21f,21f);
         private static Rect LockedSeatIcon(Rect r) => new(r.center.x-10f,r.center.y-10f,20f,20f);
 
-        private void DrawLockedSeat(Rect hit,Rect face,int seat)
+        private void DrawLockedSeat(Rect hit,Rect face,bool offered)
         {
             if(Event.current.type!=EventType.Repaint)return;
-            if(hit.Contains(Event.current.mousePosition) && Input.GetMouseButton(0)) face.y+=1f;
+            if(offered && hit.Contains(Event.current.mousePosition) && Input.GetMouseButton(0)) face.y+=1f;
             Box(new Rect(face.x,face.y+2f,face.width,face.height),Deep,9f);
-            bool ready=!game.Tray.SupplyEmpty && game.EarnedSeat(seat);
-            bool offered=game.CanOfferBonusSeatAd(seat);
-            Box(face,ready?Gold:offered?Glow:DockRim,9f);
-            Box(Inset(face,1.4f,1.4f),ready?Green:SlotWell,7.6f);
-            if(ready)
-            {
-                StrokedLabel(face,"+1",18,Color.white,Deep);
-                return;
-            }
-            if(game.Tray.SupplyEmpty)
-            {
-                if(padlock!=null)GUI.DrawTexture(LockedSeatIcon(face),padlock);
-                return;
-            }
-            if(offered && playTriangle!=null)GUI.DrawTexture(BonusPlayIcon(face),playTriangle);
-            else if(padlock!=null)GUI.DrawTexture(new Rect(face.center.x-8f,face.y+3f,16f,16f),padlock);
-            string threshold=game.FreeSeatPercent(seat)==25?"25%":"50%";
-            StrokedLabel(new Rect(face.x+1f,face.yMax-17f,face.width-2f,15f),threshold,12,Color.white,Deep);
+            Box(face,offered?Glow:DockRim,9f);
+            Box(Inset(face,1.4f,1.4f),SlotWell,7.6f);
+            var icon=offered?playTriangle:padlock;
+            if(icon!=null)GUI.DrawTexture(LockedSeatIcon(face),icon);
         }
 
         private void Highlight(Rect hit)
@@ -583,7 +571,8 @@ namespace MosaicBurrow
             {
                 string grant=game.HintAdReward?Words.Hint+" +"+BurrowGame.AdHintGrant:
                     game.SpeedAdReward?Words.SpeedBoost+" +"+BurrowGame.AdSpeedGrant:Words.BonusSlot+" +1";
-                string when=game.SpeedAdReward ? (game.EffectiveFast?Words.NextRound:Words.SpeedStock) : Words.ThisRound;
+                string when=game.HintAdReward?Words.HintStock:
+                    game.SpeedAdReward ? (game.EffectiveFast?Words.NextRound:Words.SpeedStock) : Words.ThisRound;
                 Label(new(x-128f,y-70f,256f,22f),grant,18,Ink);
                 Label(new(x-128f,y-49f,256f,22f),when,15,Ink);
                 // Equal visual emphasis. Focus Skip first so Enter cannot start an ad by default.
@@ -595,7 +584,6 @@ namespace MosaicBurrow
             }
             string loss=game.Fast?"2×":"";
             if(game.Tray.BonusSeatMask!=0)loss+=(loss.Length>0?" + ":"")+Words.BonusSlot;
-            if(game.HintsLeft>BurrowGame.FreeHintsPerLevel)loss+=(loss.Length>0?" + ":"")+Words.Hint;
             Label(new(x-128f,y-70f,256f,22f),loss.Length>0?Words.RestartQuestion:Words.RestartTop,18,Ink);
             Label(new(x-128f,y-49f,256f,22f),loss.Length>0?Words.ResetCost(loss):Words.RestartBottom,16,Ink);
             if(DialogButton(new(x-132f,y-18f,264f,54f),Words.Continue,EnamelKey.Emerald))
@@ -669,10 +657,11 @@ namespace MosaicBurrow
                 if(enabled && stock is int count)
                 {
                     bool offer=count==0 && (icon==hint?game.CanOfferHintAd:game.CanOfferSpeedAd);
+                    bool empty=count==0 && !offer && !game.ShowLessons;
                     Rect chip=new(rDraw.xMax-17f,rDraw.y-1f,20f,16.5f);
-                    Box(chip,Gold,8.25f);
-                    Box(Inset(chip,1.3f,1.3f),offer?Green:CobaltBtn,7f);
-                    StrokedLabel(chip,offer?"+":count.ToString(),10,Color.white,Deep);
+                    Box(chip,empty?DockRim:Gold,8.25f);
+                    Box(Inset(chip,1.3f,1.3f),offer?Green:empty?SlotWell:CobaltBtn,7f);
+                    StrokedLabel(chip,offer?"+":count.ToString(),10,empty?SubText:Color.white,Deep);
                 }
             }
             if(!string.IsNullOrEmpty(text))

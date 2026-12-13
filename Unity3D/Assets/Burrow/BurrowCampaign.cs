@@ -96,8 +96,8 @@ namespace MosaicBurrow
             {
                 // A player can already have spent a boost or earned a seat before
                 // the first card leaves. Neither restart nor Album may discard it.
-                if (Tray == null || Progress != 0 || Working || Fast || hintUsed ||
-                    HintsLeft != FreeHintsPerLevel || Tray.BonusSeatMask != 0) return false;
+                if (Tray == null || Progress != 0 || Working || Fast || hintUsed || Tray.BonusSeatMask != 0)
+                    return false;
                 for (int i = 0; i < Tray.Slots.Length; i++)
                     if (Tray.Slots[i] != null) return false;
                 return true;
@@ -213,8 +213,8 @@ namespace MosaicBurrow
                 if(!ProgressStore.ReadCampaign(out string json,out bool original))
                     throw new InvalidOperationException("Storage unavailable");
                 if(json==null){starLedger=default;failedMask=0;hintUsed=false;restoredEnergyAnchorUtc=0;PrepareLevel(0);return;}
-                // Fields omitted by older saves get their starting amounts. An explicit zero stays zero.
-                var state=new Snapshot{hintsLeft=FreeHintsPerLevel,speedBoostsLeft=InitialSpeedBoosts};
+                // Omitted stock gets tutorial defaults only. An explicit zero always stays zero.
+                var state=new Snapshot{hintsLeft=-1,speedBoostsLeft=-1};
                 JsonUtility.FromJsonOverwrite(json,state);
                 if(original && (state.version==1 || state.version==2)){
                     ArchivedCampaign=true;
@@ -224,7 +224,7 @@ namespace MosaicBurrow
                 }
                 if(state.version!=SaveVersion)throw new ArgumentException("Save version");
                 ReadAlbum(state);
-                PrepareLevel(state.level);
+                PrepareLevel(state.level,state.bonusSeatMask);
                 Fast=state.fast;
                 Restore(state);
                 restoredEnergy=state.energyState;
@@ -246,7 +246,6 @@ namespace MosaicBurrow
 
         private void Restore(Snapshot state)
         {
-            Tray.RestoreBonusSeats(state.bonusSeatMask);
             Tray.Restore(Level,state.cards,state.preferred);
             if(state.turn<0 || state.turn>=Tray.Slots.Length || float.IsNaN(state.nextLaunch) || float.IsInfinity(state.nextLaunch))
                 throw new ArgumentException("Dispatch");
@@ -340,8 +339,10 @@ namespace MosaicBurrow
             if(SupportsBonusSeats)Tray.PlanDispatch(navigation,state.dispatchPlan);
             foreach(var batch in batches)batch?.Flush();
             if(tutorialDone)HintLane=-1;else ApplyOpeningHint();
-            HintsLeft=UnlimitedHints ? FreeHintsPerLevel : Mathf.Clamp(state.hintsLeft,0,FreeHintsPerLevel);
-            SpeedBoostsLeft=Mathf.Clamp(state.speedBoostsLeft,0,InitialSpeedBoosts);
+            HintsLeft=UnlimitedHints || (ShowLessons && state.hintsLeft==-1) ?
+                FreeHintsPerLevel : Mathf.Clamp(state.hintsLeft,0,FreeHintsPerLevel);
+            SpeedBoostsLeft=ShowLessons && state.speedBoostsLeft==-1 ?
+                InitialSpeedBoosts : Mathf.Clamp(state.speedBoostsLeft,0,InitialSpeedBoosts);
             dirty=false;saveImmediate=false;deliveriesSinceSave=0;
             savedProgress=Progress;savedCarrying=HasCarryingWorker();
             nextCheckpoint=Time.unscaledTime+2.5f;

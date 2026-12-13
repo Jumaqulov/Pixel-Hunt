@@ -171,6 +171,7 @@ namespace MosaicBurrow
         internal static string NextRound => Pick("Keyingi urinish uchun", "For the next attempt", "На следующую попытку");
         internal static string Active => Pick("Faol", "Active", "Активно");
         internal static string SpeedStock => Pick("Zaxiraga qo‘shiladi. 2× ni bosing.", "Added to stock. Tap 2× to use.", "В запас. Нажмите 2× для запуска.");
+        internal static string HintStock => Pick("Yordam tugmasi bilan ishlating.", "Tap Hint to use it.", "Нажмите «Подсказка».");
         internal static string CurrentSpeed => Pick("Joriy tezlik", "Current speed", "Сейчас");
         internal static string RestartQuestion => Pick("Boshidan boshlaysizmi?", "Start over?", "Начать заново?");
         internal static string ResetCost(string items) => Pick(items+" bekor bo‘ladi", "You’ll lose "+items, "Вы потеряете "+items);
@@ -251,16 +252,15 @@ namespace MosaicBurrow
         internal static string WatchAdBtn => Pick("Reklama · +2", "Watch Ad · +2", "Реклама · +2");
         internal static string DeliveryBonus(bool speed, bool hint) =>
             speed && hint ? "2× +1   ·   " + Hint + " +1" : speed ? SpeedBoost + " +1" : Hint + " +1";
-        internal static string ClaimFreeSeat => Pick("Bepul joyni ochish uchun +1 ni bosing", "Tap +1 to open a free slot", "Нажмите +1 для бесплатной ячейки");
-        internal static string FreeSeatAt(int percent) =>
-            Pick(percent + "% da joy bepul ochiladi", "Free slot at " + percent + "%", "Бесплатная ячейка при " + percent + "%");
+        internal static string NoHintsLeft => Pick("Yordamlar tugadi.", "No hints left.", "Подсказки закончились.");
+        internal static string NoSpeedBoosts => Pick("2× zaryadi tugadi.", "No 2× boosts left.", "Ускорения 2× закончились.");
+        internal static string SpeedAlreadyActive => Pick("2× tezlik allaqachon faol", "2× speed is already active", "Ускорение 2× уже включено");
         internal static string NextFreeHint(int percent) => percent < 100 ?
             Pick(percent + "% da +1 yordam", "+1 hint at " + percent + "%", "+1 подсказка при " + percent + "%") :
-            Pick("Keyingi urinishda 3 ta yordam", "3 hints on your next attempt", "3 подсказки в новой попытке");
-        internal static string FreeSpeed(bool active, bool beforeQuarter) => active ?
-            Pick("2× tezlik allaqachon faol", "2× speed is already active", "Ускорение 2× уже включено") : beforeQuarter ?
+            NoHintsLeft;
+        internal static string FreeSpeed(bool beforeQuarter) => beforeQuarter ?
             Pick("25% da 2× zaryad beriladi", "Free 2× charge at 25%", "Бесплатное ускорение при 25%") :
-            Pick("Keyingi urinishda 25% da 2×", "Free 2× at 25% next attempt", "В новой попытке 2× при 25%");
+            NoSpeedBoosts;
         internal static string BonusSlot => Pick("Qo‘shimcha joy", "Bonus slot", "Доп. ячейка");
         internal static string AdWaiting => Pick("Reklama kutilmoqda…", "Waiting for an ad…", "Ожидание рекламы…");
         internal static string AdPlaying => Pick("Reklama ko‘rsatilmoqda…", "Watching ad…", "Идёт реклама…");

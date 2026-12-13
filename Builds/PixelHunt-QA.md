@@ -1,11 +1,20 @@
-# PixelHunt 2.15.11 QA & Build Manifest
+# PixelHunt 2.16.0 QA & Build Manifest
 
-- `productVersion: "2.15.11"`
-- `AndroidBundleVersionCode: 55`
+- `productVersion: "2.16.0"`
+- `AndroidBundleVersionCode: 56`
 - **Build Target** — Unity 6000.3.10f1 WebGL, `MosaicBurrow.Editor.BurrowBuild.Web`
-- **Archive** — [Builds/PixelHunt-Web.zip](PixelHunt-Web.zip) (`6949204` bayt)
-- **Archive SHA-256** — `422e3a13ff8b60c1f5f80ece4a1c3a98dd3b8c01384b4fe7c09410a6102aafdb`
-- **Manifest** — [Builds/PixelHunt-manifest.json](PixelHunt-manifest.json), 204 ta Unity manba fayli va 7 ta WebGL fayli
+- **Archive** — [Builds/PixelHunt-Web.zip](PixelHunt-Web.zip) (`8102704` bayt)
+- **Archive SHA-256** — `5d16873c4bac25a441bb99432942aa53344d36382cae625d13bdb698dc633748`
+- **Manifest 2.16.0** — [Builds/PixelHunt-manifest.json](PixelHunt-manifest.json), 205 ta Unity manba fayli va 7 ta WebGL fayli
+
+## 2.16.0 · Yordam, 2× va qo‘shimcha joylar
+
+3-bosqich ilk bor tugagach, sarflangan Yordam va 2× zaryadlari bepul tiklanmaydi. Qolgan zaryadlar saqlanadi. 25% va 50% da bepul joy ochish olib tashlandi. Eski saqlovdagi ochiq joy shu raundda ishlaydi. Barcha bosqichlarda oxirgi quti avtomatik 2× ni bepul yoqadi.
+
+- [C# sinovlari](../Tests/BerryTray/Verify.cs) 50 ta bosqichning beshta joy bilan yechilishini, 51 ta ekran o‘lchamini va bonus qoidalarini tekshirdi.
+- [WebGL sinovlarida](../Tests/Web/check-energy.cjs) 3- va 11-bosqichlarda 25%, 50%, 75% chegaralari, 3-bosqichdan 4-bosqichga o‘tish, qayta boshlash, albomdan qaytish va eski saqlovdagi joy tekshirildi. Oxirgi qutida 6-bosqichda bitta zaryad, 50-bosqichda nol zaryad saqlanib qoldi.
+- AMD Radeon va Direct3D 11 bilan [4-bosqichdagi beshta band joy sinovi](../Tests/Web/check-rules.cjs) 1× tezlikda o‘tdi. 6- va 50-bosqichda oxirgi quti qo‘yilganda o‘lchangan tezlik taxminan 2,01× bo‘ldi. SwiftShader bilan 907 × 510 oynada birinchi sinov sekinroq ishladi va vaqt mezonidan o‘tmadi.
+- SDK ko‘prigi, oltita paketlash sinovi, ZIP, manifest, mahalliy HTTP va Basic Launch fayllari tekshiruvdan o‘tdi. Windows Security jurnaliga kirish bo‘lmagani uchun Chrome va Edge sinovlari o‘rniga alohida Chromium Headless Shell ishlatildi. Haqiqiy qurilmalar, jonli reklama va portal Preview bu versiyada tekshirilmadi.
 
 ## 2.15.11 · Sozlamalar va albom
 

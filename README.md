@@ -1,8 +1,14 @@
-# PixelHunt 2.15.11
+# PixelHunt 2.16.0
 
 Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yo‘l ochib, ellikta mozaika otkritkasini yig‘ing.
 
 [Lokal o‘yin](http://127.0.0.1:8523/) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
+
+## 2.16.0
+
+- 3-bosqich tugagach, Yordam va qo‘lda yoqiladigan 2× zaxirasi bepul to‘ldirilmaydi. Qolgan zaryadlar saqlanadi. Qayta boshlash yoki albomdagi avvalgi rasmni o‘ynash yangi zaryad bermaydi.
+- Qo‘shimcha joylar 25% va 50% da ochilmaydi. Basic Launch’da beshta asosiy joy bor. Oldingi saqlovda ochilgan joylar o‘sha raund uchun saqlanadi.
+- Oxirgi quti qo‘yilgandagi avtomatik 2× barcha 50 bosqichda bepul ishlaydi.
 
 ## 2.15.11
 
@@ -187,8 +193,8 @@ Ellikta rasm, 16 rang va beshta asosiy ish joyi mavjud. Uch qator quti ko‘rina
 
 Yo‘l yopiq bo‘lsa, quti kutadi. Boshqa rangdagi chumolilar yo‘l ochgach, u ishlay boshlaydi. **Yordam** tavsiya etilgan qutini va unga mos ochiq piksellarni yoritadi.
 
-- **Qo‘shimcha joylar.** 11-darajadan boshlab piksellarning 25% va 50% qismi yetkazilganda bittadan bo‘sh joy olish mumkin. Yashil `+1` ni bosing. Joy raund oxirigacha ochiq qoladi. Barcha 50 ta rasmni beshta asosiy joy bilan ham yakunlash mumkin.
-- **Yordam va 2×.** Birinchi darajada Yordam cheklanmagan. Keyingi darajalarda 25%, 50% va 75% da bittadan sarflangan Yordam tiklanadi. Zaxirada ko‘pi bilan uchta Yordam bo‘ladi. 25% da sarflangan 2× zaryadi ham tiklanadi. 2× faol bo‘lsa, yangi zaryad keyingi raundga qoladi.
+- **Qo‘shimcha joylar.** Beshta asosiy joy barcha 50 ta rasm uchun yetadi. 11-bosqichdan boshlab qo‘shimcha joyni faqat mukofotli reklama mavjud bo‘lganda uni ko‘rib ochish mumkin. Joy raund oxirigacha ochiq qoladi.
+- **Yordam va 2×.** 3-bosqich ilk bor tugaguncha birinchi rasmda Yordam cheklanmagan, keyingi ikkitasida 25%, 50% va 75% da sarflangan Yordam bittadan tiklanadi. Shu uch bosqichda 25% da ishlatilgan 2× zaryadi ham tiklanadi. Keyin faqat qolgan zaxira yoki mukofotli reklama orqali olingan zaryadlardan foydalaniladi.
 - **Bepul tezlashuv.** Oxirgi quti joylashtirilib, navbat bo‘shagach, chumolilar raund oxirigacha 2× tezlikda yuradi. Bu zaryad sarflamaydi. Ish joylarining to‘lishi tezlikka ta’sir qilmaydi.
 - **Energiya.** Yurish imkoni qolmasa, bitta energiya sarflanadi. Har 10 daqiqada bittadan tiklanadi, yuqori chegara 5 ta. Energiya tugaganda **Bepul qayta urinish** darhol bitta energiya beradi.
 
@@ -200,7 +206,7 @@ Birinchi bosishdan keyin fon musiqasi boshlanadi. **Sozlamalar** ichida **Musiqa
 
 Yangi o‘yinni **O‘ynash** bilan boshlang. Saqlangan rasm **Davom etish** orqali ochiladi. O‘yin paytida yuqori chapdagi **Pauza**, klaviaturada **P** yoki **Esc** ishlaydi. Menyuda strelkalar yoki Tab bilan tanlang, Enter yoki bo‘sh joy tugmasi bilan oching. Esc oldingi oynaga qaytaradi.
 
-O‘yinda **H** Yordamni, **F** tezlikni, **A** albomni, **R** qayta boshlashni, **E** energiya oynasini boshqaradi. **Q** va **W** ikki qo‘shimcha joyni tanlaydi. Tasdiqlash oynasidan **Esc** bilan chiqish mumkin.
+O‘yinda **H** Yordamni, **F** tezlikni, **A** albomni, **R** qayta boshlashni, **E** energiya oynasini boshqaradi. Mukofotli reklama mavjud bo‘lsa, **Q** va **W** ikki qo‘shimcha joyni tanlaydi. Tasdiqlash oynasidan **Esc** bilan chiqish mumkin.
 
 ## Lokal ishga tushirish
 

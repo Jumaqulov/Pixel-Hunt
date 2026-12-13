@@ -86,7 +86,7 @@ namespace MosaicBurrow
             }
             if (EffectiveFast)
             {
-                ShowRewardAdNotice(() => Words.FreeSpeed(true, false));
+                ShowRewardAdNotice(() => Words.SpeedAlreadyActive);
                 return;
             }
 
