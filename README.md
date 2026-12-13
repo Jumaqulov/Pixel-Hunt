@@ -1,8 +1,69 @@
-# PixelHunt 2.13.10
+# PixelHunt 2.15.11
 
-Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yo‘l ochib, qirqta mozaika otkritkasini yig‘ing.
+Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yo‘l ochib, ellikta mozaika otkritkasini yig‘ing.
 
 [Lokal o‘yin](http://127.0.0.1:8523/) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
+
+## 2.15.11
+
+- Sozlamalar oynasidagi beshta qator va ularning boshqaruv tugmalari ichki ramkaga moslandi. Albomning tik va keng ko‘rinishida sahifa raqami kartalar bilan «Orqaga» tugmasi orasida alohida joy egallaydi. Albom sarlavhasi ortida avvalgi ekranning belgilari ko‘rinmaydi.
+
+## 2.15.10
+
+- TinyPNG yordamida o‘yinning 41 ta rasmi va CrazyGames uchun 3 ta muqova siqildi. Rasmlarning umumiy hajmi 9 509 580 baytdan 1 451 744 baytga tushdi. Fayl nomlari, formatlar va piksel o‘lchamlari saqlandi.
+
+## 2.15.9
+
+- Chumoli ko‘targan pikselning eni 1,4 katakka, eng zich mozaikalarda esa ko‘pi bilan 1,7 katakka yetadi. Och rangli yukning to‘q tashqi hoshiyasi, to‘q rangli yukning esa oqish ichki hoshiyasi kengroq. Maydondagi piksellar o‘zgarmadi.
+
+## 2.15.8
+
+- O‘yin paneli, pauza menyusi va bepul qayta urinish tugmalarida bir xil oltin strelka ishlatiladi. Menyu belgilari to‘plami ham [shu tasvir](Unity3D/Assets/Burrow/Resources/TrayArt/restart.png) asosida yig‘iladi.
+
+## 2.15.7
+
+- Chumoli pikselni ko‘targanda va tashiyotganda dona mozaikadagi o‘lchamini saqlaydi. Yukni kattalashtirgan qo‘shimcha hoshiya va kengayish effekti olib tashlandi. Uyaga kirayotganda piksel chumoli bilan birga kichrayadi.
+
+## 2.15.6
+
+- Mobil qurilmalarda va zich mozaikalarda qo‘shni donalarning qirralari endi tutashadi. Panda va boshqa rasmlarda ustunlar orasidan och rangli fon ko‘rinib qolishi tuzatildi. Donalarning bo‘rtma chetlari, chumolilar tashiydigan yuk va ekran aniqligi saqlandi.
+
+## 2.15.5
+
+- Slotga joylashgan qutilar burchagidagi pauza va uchburchak belgilari olib tashlandi. Moviy hoshiya ishlayotgan qutini, sariq hoshiya yo‘l ochilishini kutayotgan qutini bildiradi. Qutidagi son qolgan yukni ko‘rsatadi.
+
+## 2.15.4
+
+- Barcha joylar band bo‘lganda chumolilar avvalgi tezlikda davom etadi. Bepul avtomatik 2× faqat oxirgi quti joylashtirilganda yoqiladi va zaryad sarflamaydi.
+- Qo‘lda yoqilgan 2× saqlanadi. Oxirgi quti yuborilganda tezlik 2× dan oshmaydi.
+
+## 2.15.3
+
+- 3-bosqich tugashi bilan avtomatik o‘rgatuvchi yozuvlar va qutilarni oldindan belgilash to‘xtaydi. Qoida telefon, planshet va kompyuterda bitta saqlovdagi barcha qayta o‘yinlarga ham amal qiladi.
+- Yordam tugmasi, mukofotlar va xato xabarlari saqlandi. 3-bosqichni avval tugatgan o‘yinchilar uchun yangi saqlov kerak emas.
+
+## 2.15.2
+
+- Kompyuter brauzerida chumolilar umumiy 3D modeldan chiziladi. Harakatga mos soyalar saqlandi. Birinchi bosishdagi kechikishni kamaytirish uchun o‘yin yuklanayotganda sahna kichik yordamchi tasvirga bir marta chiziladi.
+- Katta mozaikalarda ko‘rinadigan yuzalar soddalashtirildi. Chumoli dona olganda shu rangdagi barcha donalarni qayta yuborish zarurati kamaydi. Yuqori aniqlikdagi ekranda o‘yin oynasiga mos qo‘shimcha piksellar soni cheklangan.
+- [Desktop o‘lchovlari va sinovlar](Builds/PixelHunt-QA.md) · [CrazyGames uchun fayllar](Submission/Listing.md)
+
+## 2.15.1
+
+- Telefon va planshetlarda menyu tinch turganida kamroq kadr chiziladi. Bosish va ekran burilishi to‘liq tezlikda qayta ishlanadi. Fon, yozuvlar va pauza oynasining chizish xarajati kamaytirildi.
+- Mobil WebGL nusxasida chumolilar bitta umumiy 3D modeldan foydalanadi. Oyoq harakati o‘yin vaqtiga mos, har bir donaning yaltirashi va ko‘tariladigan yukning hajmi saqlanadi. Mobil ekranda soyalar soddalashtirildi. 50 ta rasm, o‘yin qoidalari va v3 saqlov formati o‘zgarmadi.
+- [O‘lchovlar va telefon sinovi](Builds/PixelHunt-QA.md) · [CrazyGames uchun fayllar](Submission/Listing.md)
+
+## 2.15.0
+
+- [CrazyGames Basic Launch paketi](Submission/Listing.md) uchun uchta muqova, ikkita 18 soniyalik o‘yin videosi, inglizcha tavsif va boshqaruvlar tayyorlandi. [Lokal reklamasiz sinov](http://127.0.0.1:8523/?cgBasic=1) uchun WebGL serverini ishga tushiring.
+- CrazyGames’da reklama so‘rovlari o‘chirilgan. Qutilar uchun ikkita qo‘shimcha joy, Yordam va 2× zaryadni o‘ynab olish mumkin. Bepul joyni ochish imkoniyati qolgan bo‘lsa, o‘yin mag‘lubiyat yozmaydi.
+- Ish joylari to‘lganida chumolilar vaqtincha tezlashadi. Saqlov formati v3 bo‘lib qoldi. SDK albomdagi saqlangan natijani foizda oladi. Yangi profilda platforma tili qo‘llanmasa, o‘yin inglizcha ochiladi.
+
+## 2.14.0
+
+- 41–50-darajalarda «Xonqizi va kuzgi barg»dan «Oltin daraxtli qal’a»gacha o‘nta yangi mozaika ochiladi. Piksellar soni 2 968 tadan 3 477 tagacha oshadi. Har bir keyingi darajada oxirgi bo‘sh joyga quti tanlash qiyinlashadi. Barcha rasmlarni beshta asosiy joy bilan reklamasiz tugatish mumkin.
+- Albom besh sahifada 50 ta otkritka va 150 tagacha yulduzni ko‘rsatadi. Eski albomdagi 40 ta rasmni yig‘ganlar 41-darajadan davom etadi. Avvalgi yulduzlar va boshlangan raund saqlanadi.
 
 ## 2.13.10
 
@@ -103,11 +164,11 @@ Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi pi
 
 ## Saqlov
 
-- 11–40-bosqichlar uchun v3 saqloviga ixtiyoriy `dispatchPlan` maydoni qo‘shildi. Eski v3 faylida bu maydon bo‘lmasa, avval yo‘ldagi chumolilar va ular band qilgan piksellar tiklanadi. So‘ng qolgan yuk uchun navbat tuziladi.
+- 11–50-bosqichlarda v3 saqlovining `dispatchPlan` maydoni chumolilarning navbatini saqlaydi. Eski v3 faylida bu maydon bo‘lmasa, avval yo‘ldagi chumolilar va ular band qilgan piksellar tiklanadi. So‘ng qolgan yuk uchun navbat tuziladi.
 - «Saqlanmadi» ko‘rinsa, o‘yinni ochiq qoldiring. Vaqtinchalik yozish xatosida o‘yin qayta urinadi. Boshqa oynada holat o‘zgargan bo‘lsa, amaldagi saqlov ustiga yozilmaydi. Bunday holatda oxirgi saqlangan o‘yinni qayta ochish kerak.
 
 - Yangi kampaniya `pixelhunt.progress.v3` kalitiga yoziladi. `pixelhunt.progress.v1` o‘zgarishsiz qoladi. Undagi v1 yoki v2 eski kolleksiya bo‘lsa, menyu yangi rasmlar birinchi darajadan boshlanishini tushuntiradi. Eski albomni avvalgi mos versiyada ochish mumkin.
-- `stars` 1–26-darajalardagi, `starsHigh` 27–40-darajalardagi eng yaxshi natijalarni saqlaydi. Eski v3 albomlar va davom etayotgan raundlar shu kalit orqali tiklanadi.
+- `stars` 1–26-darajalardagi, `starsHigh` 27–50-darajalardagi eng yaxshi natijalarni saqlaydi. Eski v3 albomlar va davom etayotgan raundlar shu kalit orqali tiklanadi.
 - Eski kalitdagi v3 holati tekshirilib, yangi kalitga nusxalanadi. Keyingi ochilishda yangi kalit ustuvor. Eski energiya qiymati birinchi ochilishda o‘qiladi. Keyingi saqlovlarda doska va energiya bitta yozuvga tushadi, shu sabab qayta boshlash saqlanmasa, eski doska o‘zining energiya holati bilan qaytadi.
 - Berry Kitty yoki Tropical Parrot eski saqlovdan davom ettirilganda, qutilar saqlangan tartibda ochiladi. Daraja yangidan boshlanganda 2.3.0 tartibi ishlatiladi.
 - Lokal serverda oddiy o‘yin brauzer xotirasidan foydalanadi. CrazyGames’da mehmon va hisobga kirgan o‘yinchining ma’lumotlari faqat [SDK Data Module](https://docs.crazygames.com/sdk/data/) orqali olinadi. Portalda **Progress Save** yoqilishi kerak. O‘qish amalga oshmasa, sahifani qayta oching.
@@ -116,21 +177,24 @@ Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi pi
 
 [Developer Portal](https://developer.crazygames.com/) uchun `Builds/PixelHunt-Web.zip` ni **HTML5** turida tanlang. Arxiv ildizidagi `index.html` SDK v3 ni yuklaydi va saqlovni tekshirgach Unity WebGL’ni ishga tushiradi. [CrazyGames’ning Unity yuklovchisi](https://docs.crazygames.com/resources/optimization-tips/#indexhtml-and-your-custom-javascript) maxsus sahifani chetda qoldiradi. Shu sababli portal uchun HTML5 tanlovi muhim.
 
-Progress Save bo‘limida [Data Module](https://docs.crazygames.com/sdk/data/) ni tanlang. [Preview](https://docs.crazygames.com/sdk/intro/#development-testing) orqali hisobga kirish, boshqa qurilmada saqlovni tiklash, ovoz va reklama javoblarini alohida tekshiring. [Basic Launch](https://docs.crazygames.com/requirements/ads/) vaqtida reklama o‘chiq bo‘ladi. Barcha 40 rasmni beshta asosiy joy bilan yakunlash mumkin.
+Progress Save bo‘limida [Data Module](https://docs.crazygames.com/sdk/data/) ni tanlang. [Preview](https://docs.crazygames.com/requirements/intro/#quality-assurance-tool) orqali mehmon saqlovi, hisobga kirish, boshqa qurilmada saqlovni tiklash, ovoz va o‘yin signallarini tekshiring. [Basic Launch](https://docs.crazygames.com/requirements/ads/) vaqtida reklamalar o‘chiq. Uchta muqova va ikkita video arxivdan alohida yuklanadi. [Topshirish fayllari va tekshiruv ro‘yxati](Submission/Listing.md)
+
+Portal uchun shablondagi `fullLaunch` qiymati `false`. Uni faqat Full Launch tasdiqlangach o‘zgartirish va qayta eksport qilish kerak. Lokal serverda `?useLocalSdk=true&cgBasic=1` rasmiy SDK’ning lokal rejimini reklamasiz ochadi. `?cgMock=1&cgBasic=1&lang=en` alohida sinov saqlovidan foydalanadi. `?cgMock=1` rejimida Full Launch uchun simulyatsiya qilingan reklamalarni sinash mumkin.
 
 ## O‘yin
 
-Qirqta rasm, 16 rang va beshta asosiy ish joyi mavjud. Uch qator quti ko‘rinadi. Har ustunning yuqori qutisini bosing yoki klaviaturadagi **1**–**5** tugmalaridan foydalaning. Keyingi quti yuqoriga siljiydi.
+Ellikta rasm, 16 rang va beshta asosiy ish joyi mavjud. Uch qator quti ko‘rinadi. Har ustunning yuqori qutisini bosing yoki klaviaturadagi **1**–**5** tugmalaridan foydalaning. Keyingi quti yuqoriga siljiydi.
 
-Yo‘l yopiq bo‘lsa, quti kutadi. Boshqa rangdagi chumolilar yo‘l ochgach, u ishlay boshlaydi. **Yordam** tavsiya etilgan qutini va unga mos ochiq piksellarni yoritadi. Bo‘sh joy tugab, hech bir chumoli yo‘l ocha olmasa, bitta energiya sarflanadi.
+Yo‘l yopiq bo‘lsa, quti kutadi. Boshqa rangdagi chumolilar yo‘l ochgach, u ishlay boshlaydi. **Yordam** tavsiya etilgan qutini va unga mos ochiq piksellarni yoritadi.
 
-- **Bonus slotlar.** 11-darajadan boshlab ikkita qo‘shimcha slot bor. Har biri bitta mukofotli reklama tugagach joriy raund uchun ochiladi. Barcha darajalarni beshta asosiy slot bilan ham yakunlash mumkin.
-- **Yordam va 2×.** Zaxira tugaganda reklama mavjud bo‘lsa, tugmada `+` chiqadi. Taklifni ochgach, reklamani ko‘rish yoki ortga qaytish mumkin. Reklama tugagach, tanlangan vositaga `+1` Yordam yoki `+1` tezlik zaryadi qo‘shiladi. Ishlatilgan 2× raund oxirigacha faol bo‘ladi. Shu paytda olingan yangi zaryad keyingi raund uchun saqlanadi.
-- **Energiya.** Energiya tugaganda muvaffaqiyatli reklama `+2` energiya beradi. Balans `5` energiyadan oshmaydi.
+- **Qo‘shimcha joylar.** 11-darajadan boshlab piksellarning 25% va 50% qismi yetkazilganda bittadan bo‘sh joy olish mumkin. Yashil `+1` ni bosing. Joy raund oxirigacha ochiq qoladi. Barcha 50 ta rasmni beshta asosiy joy bilan ham yakunlash mumkin.
+- **Yordam va 2×.** Birinchi darajada Yordam cheklanmagan. Keyingi darajalarda 25%, 50% va 75% da bittadan sarflangan Yordam tiklanadi. Zaxirada ko‘pi bilan uchta Yordam bo‘ladi. 25% da sarflangan 2× zaryadi ham tiklanadi. 2× faol bo‘lsa, yangi zaryad keyingi raundga qoladi.
+- **Bepul tezlashuv.** Oxirgi quti joylashtirilib, navbat bo‘shagach, chumolilar raund oxirigacha 2× tezlikda yuradi. Bu zaryad sarflamaydi. Ish joylarining to‘lishi tezlikka ta’sir qilmaydi.
+- **Energiya.** Yurish imkoni qolmasa, bitta energiya sarflanadi. Har 10 daqiqada bittadan tiklanadi, yuqori chegara 5 ta. Energiya tugaganda **Bepul qayta urinish** darhol bitta energiya beradi.
 
 Birinchi rasm **Juicy Watermelon** tugaganda otkritkadan bir marta jilo o‘tadi. **Kamroq animatsiya** yoqilsa, rasm darhol tayyor ko‘rinadi.
 
-**Sozlamalar** orqali o‘zbek, ingliz yoki rus tilini tanlang. Saqlangan tanlov bo‘lmasa, avval `lang` parametri, so‘ng platforma va brauzer tili tekshiriladi. Mos keladigan til topilmasa, inglizcha ochiladi.
+**Sozlamalar** orqali o‘zbek, ingliz yoki rus tilini tanlang. Saqlangan tanlov ustuvor. CrazyGames’da SDK bergan til qo‘llanmasa, o‘yin inglizcha ochiladi. Mustaqil o‘yinda brauzer tili ham tekshiriladi. `lang` parametri faqat lokal sinov uchun ishlaydi.
 
 Birinchi bosishdan keyin fon musiqasi boshlanadi. **Sozlamalar** ichida **Musiqa** va **Effektlar** balandligini alohida o‘zgartiring. Foizni bosish ovozni o‘chiradi, **O‘chiq** tugmasi avvalgi balandlikni qaytaradi.
 
@@ -161,11 +225,13 @@ python Tools/preview_pixelhunt.py
 
 ## Sinovlar
 
-Unity bilan kelgan C# kompilyatori yordamida `Tools/test_rules.ps1` 40 bosqichning qoidalarini va 45 ekran o‘lchamini tekshiradi. `Tools/test_rules.ps1 -Pace` asosiy 10 tezlik sinoviga qo‘shimcha ravishda 160 ta yurish ketma-ketligi va 30 ta saqlovdan tiklashni tekshiradi. `node Tests/Web/check-reward-bridge.cjs` saqlov, reklama va klaviaturani brauzersiz sinaydi. Eksportdan keyin `--build` bilan WebGL sahifasini ham solishtiring.
+Topshirishdan oldin `python Tools/check_submission.py` orqali ZIP, manifest, reklama cheklovi, tavsif versiyasi, uchta PNG va ikkita MP4 faylini tekshiring. Media tekshiruvi uchun FFmpeg yoki Python’dagi `imageio-ffmpeg` paketi kerak. Lokal serverni ham tekshirish uchun `--url http://127.0.0.1:8523/` qo‘shing.
+
+Unity bilan kelgan C# kompilyatori yordamida `Tools/test_rules.ps1` 50 bosqichning qoidalarini va 45 ekran o‘lchamini tekshiradi. `Tools/test_rules.ps1 -Pace` asosiy 10 tezlik sinoviga qo‘shimcha ravishda 200 ta yurish ketma-ketligi va 40 ta saqlovdan tiklashni tekshiradi. `node Tests/Web/check-reward-bridge.cjs` saqlov, reklama va klaviaturani brauzersiz sinaydi. Eksportdan keyin `--build` bilan WebGL sahifasini ham solishtiring.
 
 `python Tests/test_package_pixelhunt.py -v` vaqtinchalik fayllar bilan paketlashdagi xatolarni sinaydi. Joriy ZIP va manifestni qayta yozmasdan tekshirish uchun `python Tools/package_pixelhunt.py --check` buyrug‘ini bajaring. Lokal server ishlayotganda `--url http://127.0.0.1:8523` qo‘shilsa, HTTP sarlavhalari va javobdagi baytlar ham tekshiriladi.
 
-[Android WebView sinovi](Tests/Android/README.md) shu eksportni alohida emulyatorda ochadi. U 65 ta umumiy ssenariyni Playwright orqali bajaradi. [Windows brauzer sinovlari](Tests/Web/Windows-Playwright.md) uchun jurnal kuzatuvi va ishga tushirish himoyasi saqlangan.
+[Android WebView sinovi](Tests/Android/README.md) shu eksportni alohida emulyatorda ochadi. U 68 ta umumiy ssenariyni Playwright orqali bajaradi. [Windows brauzer sinovlari](Tests/Web/Windows-Playwright.md) uchun jurnal kuzatuvi va ishga tushirish himoyasi saqlangan.
 
 `Art3D/make_cobalt_ui.py` odatda tayyor `MenuDiorama.png` faylini saqlab qoladi. Korgi rasmini yangilash uchun `--mascot-source PATH` orqali asl rangli fonli tasvirni ko‘rsating. `time-berry.cjs` va `check-visual-captures.py` tarixiy 1.1.x va 1.2.0 versiyalardagi 36×44 rasmga mo‘ljallangan.
 
@@ -186,8 +252,9 @@ Git’da manba, sinovlar, hisobotlar va avval qo‘shilgan media saqlanadi. Yang
 | Joy | Vazifasi |
 |---|---|
 | [Unity3D](Unity3D/) | Unity 6.3 va C#. LanternGlade sahnasi, BurrowGame, HUD, chumoli modeli va animatsiyasi. WebGL eksporti uchun MosaicBurrow.Editor.BurrowBuild.Web ishlatiladi. |
-| [Art3D](Art3D/) | [Blender manbasi](Art3D/Copper%20Ant.blend), [40 ta daraja generatori](Art3D/generate_10_levels.py), daraja ma’lumotlari va [interfeys grafikasi](Art3D/make_cobalt_ui.py). |
+| [Art3D](Art3D/) | [Blender manbasi](Art3D/Copper%20Ant.blend), [50 ta daraja generatori](Art3D/generate_10_levels.py), daraja ma’lumotlari va [interfeys grafikasi](Art3D/make_cobalt_ui.py). |
 | [Builds](Builds/) | Joriy eksport, ZIP, `Builds/PixelHunt-manifest.json`, QA hisobotlari va brauzer kadrlari. |
+| [Submission](Submission/Listing.md) | CrazyGames uchun tavsif, boshqaruvlar, muqovalar, videolar va Preview sinovlari. |
 | [Tests](Tests/) va [Tools](Tools/) | Qoidalar, temp, saqlov namunalari, brauzer sinovlari, lokal server, paket va taqqoslash sahifasini tayyorlash. |
 | [1.1.0 hisoboti](Builds/PixelHunt-1.1.0-QA.md) | Eski eksport Builds/QA-1.1.1/old ichida. Oldingi va yangi temp o‘lchovlari saqlandi. |
 | [1.1.1 hisoboti](Builds/PixelHunt-1.1.1-QA.md) | Eksport Builds/Visual/before ichida. Taqqoslash sahifasini media papkalari bilan birga saqlang. |

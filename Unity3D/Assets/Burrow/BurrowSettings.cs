@@ -84,7 +84,11 @@ namespace MosaicBurrow
                 RequestRewardedAd(AdPurpose.Speed);
                 return;
             }
-            if (EffectiveFast) return;
+            if (EffectiveFast)
+            {
+                ShowRewardAdNotice(() => Words.FreeSpeed(true, false));
+                return;
+            }
 
             SpeedBoostsLeft--;
             Fast = true;

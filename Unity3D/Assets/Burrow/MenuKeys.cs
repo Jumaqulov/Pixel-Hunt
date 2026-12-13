@@ -12,6 +12,7 @@ namespace MosaicBurrow
         private static int pending=-1;
         private static float downAt,fireAt;
         private static bool painted,reduced;
+        internal static bool NeedsLayout => pending>=0;
         internal static bool Depressed => pending==index || (heldKey!=KeyCode.None && index==current);
 
         internal static void Begin(int view,bool reducedMotion)

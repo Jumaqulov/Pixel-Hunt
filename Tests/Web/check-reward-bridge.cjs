@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const read=file=>fs.readFileSync(path.resolve(__dirname,'../..',file),'utf8');
 function bridge(file){
- const html=read(file),start=html.indexOf('const canvas ='),end=html.indexOf('window.pixelHuntLanguage(params.');
+ const html=read(file),start=html.indexOf('const canvas ='),end=html.indexOf('      (async () => {');
  assert.ok(start>=0 && end>start);
  return html.slice(start,end).replaceAll('\r\n','\n');
 }
@@ -14,7 +14,9 @@ if(process.argv.includes('--build'))assert.equal(bridge('Builds/PixelHunt-Web/in
 const plugin=read('Unity3D/Assets/Plugins/WebGL/PixelHuntProgress.jslib');
 const key='pixelhunt.progress.v3',energy='pixelhunt.energy.v1',base='{"speedBoostsLeft":0}',earned='{"speedBoostsLeft":1}';
 
-async function fixture({local=false,newPlayer=false,configure,query='',browserLocale='en'}={}){
+// A preloaded SDK on loopback exercises Full ads. Only a real portal URL tests
+// the shipping launch policy. local=true instead starts without an SDK.
+async function fixture({local=false,portal=false,newPlayer=false,configure,query='',browserLocale='en',device={}}={}){
  const values=new Map(newPlayer?[]:[[key,base]]),messages=[],ads=[],life=[],listeners=new Map(),flags={};
  const data={
   getItem(k){
@@ -37,21 +39,21 @@ async function fixture({local=false,newPlayer=false,configure,query='',browserLo
   game:{settings:{muteAudio:local},addSettingsChangeListener(fn){flags.settings=fn},
    loadingStart(){life.push('loadingStart')},loadingStop(){life.push('loadingStop')},
    gameplayStart(){life.push('gameplayStart')},gameplayStop(){life.push('gameplayStop')},
-   happytime(){life.push('happytime')}},
+   happytime(){life.push('happytime')},reportGameCompletedPercentage(n){life.push('progress:'+n)}},
   ad:{requestAd(kind,callbacks){ads.push(kind);callbacks.adStarted();callbacks.adFinished()}}
  };
  const canvas={setAttribute(){},addEventListener(type,fn){listeners.set(type,fn)}};
  const loader={querySelector(){return {setAttribute(){}}}};
  const document={documentElement:{},referrer:'',querySelector:q=>q==='#unity-canvas'?canvas:loader,
   createElement:()=>({remove(){}}),head:{appendChild(script){script.onerror()}}};
- const location=new URL((local?'http://127.0.0.1:8523/':'https://www.crazygames.com/game/offline')+query);
+ const location=new URL((portal?'https://www.crazygames.com/game/offline':'http://127.0.0.1:8523/')+query);
  location.reload=()=>{flags.reload=true};
  const window={location,localStorage:data};
  if(!local)window.CrazyGames={SDK:sdk};
- configure?.({sdk,values,window,document,flags});
- const js={},context={window,location,document,URL,URLSearchParams,navigator:{language:browserLocale},performance,
+ configure?.({sdk,values,window,document,flags,life});
+ const js={},context={window,location,document,URL,URLSearchParams,navigator:{language:browserLocale,...device},performance,
   setTimeout,clearTimeout,mergeInto:Object.assign,LibraryManager:{library:js},UTF8ToString:s=>s};
- vm.runInNewContext(source+'\n'+plugin,context);
+ vm.runInNewContext(source+'\n'+plugin+'\nwindow.testDpr=pixelRatio()',context);
  const cg=window.PixelHuntCG;
  const [lang]=await Promise.all([cg.boot(),cg.boot()]);
  assert.equal(document.documentElement.lang,lang);
@@ -67,7 +69,7 @@ async function fixture({local=false,newPlayer=false,configure,query='',browserLo
 }
 
 async function platform(){
- const t=await fixture({configure({sdk}){
+ const t=await fixture({portal:true,configure({sdk}){
   sdk.user={isUserAccountAvailable:false,systemInfo:{locale:'ru-RU'},addAuthListener(){throw Error('accounts unavailable')}};
   sdk.game.settings.muteAudio=true;
  }});
@@ -93,10 +95,80 @@ async function platform(){
  assert.equal(forced.lang,'uz');
  forced.flags.settings({muteAudio:false});
  assert.equal(forced.js.PixelHunt_IsPlatformMuted(),1);
- const saved=await fixture({query:'?lang=ru',configure({values}){values.set('pixelhunt.language.v1','uz')}});
+ const saved=await fixture({portal:true,query:'?lang=ru',configure({values}){values.set('pixelhunt.language.v1','uz')}});
  assert.equal(saved.lang,'uz');
- const fallback=await fixture({browserLocale:'ru-RU',configure({sdk}){sdk.user.systemInfo={locale:'fr-FR'}}});
- assert.equal(fallback.lang,'ru');
+ for(const locale of ['fr-FR',undefined]){
+  const fallback=await fixture({portal:true,browserLocale:'ru-RU',configure({sdk}){sdk.user.systemInfo={locale}}});
+  assert.equal(fallback.lang,'en','unsupported or missing SDK locale uses English on the portal');
+ }
+ assert.equal((await fixture({local:true,browserLocale:'ru-RU'})).lang,'ru');
+}
+
+async function basicLaunch(){
+ for(const options of [
+  {portal:true,query:'?cgMock=1&cgBasic=0&lang=uz'},
+  {configure({document}){document.referrer='https://www.crazygames.com/preview'}},
+  {query:'?cgBasic=1'}
+ ]){
+  const t=await fixture(options);
+  assert.equal(t.allowed(),0);
+  assert.equal(t.ad(),0);
+  assert.equal(t.ad('midgame'),0);
+  assert.deepEqual(t.ads,[],'the first ad must also be suppressed');
+  assert.equal(t.save(earned),1);
+  if(options.portal)assert.equal(t.lang,'en');
+  for(const n of [0,80,100])t.js.PixelHunt_ReportCompletion(n);
+  assert.deepEqual(t.life.slice(-3),['progress:0','progress:80','progress:100']);
+  t.flags.auth();
+  t.js.PixelHunt_ReportCompletion(0);
+  assert.equal(t.life.at(-1),'progress:100','ignore stale reports after account switch');
+ }
+ const t=await fixture({portal:true});
+ t.sdk.game.reportGameCompletedPercentage=()=>Promise.reject(Error('unavailable'));
+ t.js.PixelHunt_ReportCompletion(2);
+ delete t.sdk.game.reportGameCompletedPercentage;
+ t.js.PixelHunt_ReportCompletion(4);
+ assert.equal(t.save(earned),1);
+}
+
+async function startup(){
+ let attempts=0;
+ const retry=await fixture({portal:true,configure({sdk,window,document}){
+  delete window.CrazyGames;
+  document.head.appendChild=s=>{
+   if(++attempts===1){s.onerror();return}
+   window.CrazyGames={SDK:sdk};s.onload();
+  };
+ }});
+ assert.equal(attempts,2);
+ assert.deepEqual(retry.life,['init','loadingStart','loadingStop']);
+ // A slow but healthy request should finish once without duplicate SDK execution.
+ let pending=0;
+ const slow=await fixture({portal:true,configure({sdk,window,document}){
+  delete window.CrazyGames;
+  document.head.appendChild=s=>{
+   pending++;
+   setTimeout(()=>{window.CrazyGames={SDK:sdk};s.onload()},3150);
+  };
+ }});
+ assert.equal(pending,1);
+ assert.deepEqual(slow.life,retry.life);
+ for(const reason of ['script','init','data']){
+  let state,rawCalls=0;
+  await assert.rejects(fixture({portal:true,configure(args){
+   state=args;
+   args.window.localStorage={getItem(){rawCalls++;return null},setItem(){rawCalls++}};
+   if(reason==='script')delete args.window.CrazyGames;
+   if(reason==='init')args.sdk.init=async()=>{throw Error('network')};
+   if(reason==='data')args.sdk.data.getItem=()=>{throw {code:'dataModuleDisabled'}};
+  }}));
+  assert.equal(rawCalls,0);
+  assert.equal(state.window.PixelHuntCG.setData(key,'blank'),0);
+  assert.equal(state.window.PixelHuntCG.canRequestAd('rewarded'),false);
+  assert.ok(!state.life.includes('loadingStart'),'no Unity loading events on failed preflight');
+  assert.equal(state.flags.settings,undefined);
+  assert.equal(state.values.get(key),base);
+ }
 }
 
 async function adLifecycle(){
@@ -144,8 +216,33 @@ async function adLifecycle(){
  assert.equal(t.messages.length,4,'do not apply an old account reward after auth');
 }
 
+async function rendering(){
+ for(const [ua,platform,points,fine,w,h,mobile,dpr] of [
+  ['Android','Linux',5,false,390,844,1,1.125],
+  ['iPhone','iPhone',5,false,844,390,1,1.125],
+  ['Safari','MacIntel',5,true,1024,768,1,Math.sqrt(560000/(1024*768))],
+  ['Safari','MacIntel',0,true,1440,900,0,Math.sqrt(2073600/(1440*900))],
+  ['Chrome','Win32',0,true,1920,1080,0,1],
+  ['Chrome','Win32',0,true,2560,1440,0,1],
+  ['Chrome','Win32',10,true,1280,720,0,1.5],
+  ['Chrome','Win32',10,true,907,510,0,1.5],
+  ['Chrome','Linux',5,false,1280,1024,1,.75],
+  ['Chrome','Linux',0,true,360,720,0,1.5]
+ ]){
+  const x=await fixture({local:true,device:{userAgent:ua,platform,maxTouchPoints:points},
+   configure:({window})=>Object.assign(window,{innerWidth:w,innerHeight:h,devicePixelRatio:3,matchMedia:()=>({matches:fine})})});
+  assert.equal(x.js.PixelHunt_MobileRendering(),mobile);
+  assert.equal(x.window.testDpr,dpr);
+ }
+ const low=await fixture({local:true,device:{userAgent:'Android'},configure:({window})=>window.devicePixelRatio=1});
+ assert.equal(low.window.testDpr,1);
+}
+
 async function main(){
+ await rendering();
  await platform();
+ await basicLaunch();
+ await startup();
  await adLifecycle();
  for(const fail of ['read','throw','false','promise','discard']){
   const t=await fixture();
@@ -225,6 +322,6 @@ async function main(){
   t.listeners.get(kind)({...event,preventDefault(){prevented=true}});
   assert.equal(prevented,expected);
  }
- console.log('Reward bridge PASS: lifecycle, locale, mute, embedded Data, ads, retry, conflicts, account isolation, canvas controls');
+ console.log('Reward bridge PASS: Basic Launch, SDK startup retry, lifecycle, progress, locale, mute, embedded Data, ads, conflicts, account isolation, canvas controls');
 }
 main().catch(error=>{console.error(error);process.exitCode=1});

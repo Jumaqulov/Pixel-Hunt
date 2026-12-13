@@ -17,7 +17,9 @@ namespace MosaicBurrow
         private static (int current,int max,string timer) homeMeter;
         private static (int level,bool started,string language) homeAction;
         private static string meterLabel,actionLabel;
-        private static readonly Vector2[] StrokeOffsets={new(-1,0),new(1,0),new(0,-1),new(0,1),new(0,1.6f)};
+        private static readonly Vector2[] StrokeOffsets=CrazyPortal.MobileRendering
+            ? new Vector2[]{new(0,1.5f)}
+            : new Vector2[]{new(-1,0),new(1,0),new(0,-1),new(0,1),new(0,1.6f)};
         private enum Symbol { Play, Album, Settings, Restart, Home, Back, Check }
 
         private static void Init()
@@ -45,9 +47,9 @@ namespace MosaicBurrow
             if(backdrop==null)Init();
             if(Event.current.type!=EventType.Repaint)return;
             Rect screen=new(0,0,l.Width,l.Height);
-            Box(screen,Hex("#354D6E"),0);
             if(backdrop!=null)
-                GUI.DrawTextureWithTexCoords(screen,backdrop,new Rect(0,0,l.Width/270f,l.Height/270f));
+                GUI.DrawTextureWithTexCoords(screen,backdrop,new Rect(0,0,l.Width/270f,l.Height/270f),false);
+            else Box(screen,Hex("#354D6E"),0);
             if(vignette!=null)
                 GUI.DrawTexture(screen,vignette,ScaleMode.StretchToFill);
         }
@@ -56,6 +58,15 @@ namespace MosaicBurrow
         {
             if(Event.current.type!=EventType.Repaint || tex==null || alpha<=0.001f)return;
             var old=GUI.color;
+            // The modal curtain already dims the background. On small screens
+            // a single subdued sprite avoids nine overlapping alpha blends.
+            if(CrazyPortal.MobileRendering)
+            {
+                GUI.color=new Color(old.r,old.g,old.b,old.a*alpha*.72f);
+                GUI.DrawTexture(r,tex,ScaleMode.StretchToFill);
+                GUI.color=old;
+                return;
+            }
             GUI.color=new Color(old.r,old.g,old.b,old.a*alpha*0.26f);
             GUI.DrawTexture(r,tex,ScaleMode.StretchToFill);
             GUI.color=new Color(old.r,old.g,old.b,old.a*alpha*0.11f);
@@ -75,6 +86,7 @@ namespace MosaicBurrow
         internal static void DrawBlurredBox(Rect r,Color col,float corner,float radius=3.5f)
         {
             if(Event.current.type!=EventType.Repaint)return;
+            if(CrazyPortal.MobileRendering){Box(r,col,corner);return;}
             Box(Inset(r,-radius,-radius),new Color(col.r,col.g,col.b,col.a*0.22f),corner+radius);
             Box(Inset(r,-radius*0.45f,-radius*0.45f),new Color(col.r,col.g,col.b,col.a*0.38f),corner+radius*0.45f);
             Box(r,new Color(col.r,col.g,col.b,col.a*0.45f),corner);
@@ -395,7 +407,7 @@ namespace MosaicBurrow
             Card(card);
             Text(new(54,card.y+7,252,24),empty?Words.FreeRetryPrompt:Words.EnergyReady,15,Ink);
             bool warn=empty && (g.SaveFailed || g.AdErrorNotice);
-            NoteText(new(54,card.y+33,252,52),warn?(g.SaveFailed?Words.SaveBeforeAd:g.AdErrorText):Words.EnergyRule,13,warn?Hex("#C92A42"):SubInk);
+            NoteText(new(54,card.y+33,252,52),warn?(g.SaveFailed?Words.GameNotSaved:g.AdErrorText):Words.EnergyRule,13,warn?Hex("#C92A42"):SubInk);
 
             if(empty)
             {
@@ -474,25 +486,27 @@ namespace MosaicBurrow
         private static void Settings(BurrowGame g)
         {
             if(CloseButton(new(310,19,40,40))){g.CloseSettings();return;}
-            Card(new(28,66,304,58));
-            LanguageKey(34,Words.Uzbek,"O‘zbekcha");
-            LanguageKey(133,Words.English,"English");
-            LanguageKey(232,Words.Russian,"Русский");
+            Card(SettingsLayout.Languages);
+            LanguageKey(0,Words.Uzbek,"O‘zbekcha");
+            LanguageKey(1,Words.English,"English");
+            LanguageKey(2,Words.Russian,"Русский");
 
-            Card(new(28,130,304,56));
-            Text(new(38,130,178,56),Words.CurrentSpeed,19,Ink);
-            Text(new(216,130,106,56),g.EffectiveFast?"2×":"1×",23,SubInk);
+            Rect speed=SettingsLayout.Speed;
+            Card(speed);
+            Text(new(speed.x+6,speed.y,174,speed.height),Words.CurrentSpeed,19,Ink);
+            Text(new(speed.xMax-94,speed.y,88,speed.height),g.EffectiveFast?"2×":"1×",23,SubInk);
 
-            Volume(g,192,true);
-            Volume(g,254,false);
+            Volume(g,SettingsLayout.Music,true);
+            Volume(g,SettingsLayout.Effects,false);
 
-            Rect row=new(28,316,304,52);
+            Rect row=SettingsLayout.Motion;
             Card(row);
-            Text(new(40,row.y,190,row.height),Words.Motion,19,Ink);
+            Text(new(row.x+6,row.y,174,row.height),Words.Motion,19,Ink);
             float y=row.center.y;
-            Box(new(246,y-16,68,32),Navy,16);
-            Box(new(248,y-14,64,28),g.ReducedMotion?PlayGreen:Hex("#86A3D4"),14);
-            Rect knob=new(g.ReducedMotion?283:249,y-14f,28,28);
+            Rect track=new(row.xMax-84,y-16,68,32);
+            Box(track,Navy,16);
+            Box(Inset(track,2,2),g.ReducedMotion?PlayGreen:Hex("#86A3D4"),14);
+            Rect knob=new(g.ReducedMotion?track.xMax-31:track.x+3,y-14f,28,28);
             Box(knob,GoldRim,14);
             Box(Inset(knob,1.2f,1.2f),Gold,12.8f);
             Box(Inset(knob,3f,3f),Paper,11f);
@@ -500,21 +514,21 @@ namespace MosaicBurrow
             if(MenuKeys.Button(row))g.ToggleMotion();
 
             Text(new(40,373,280,24),(g.SettingsFailed || Words.SaveFailed)?Words.SettingsError:Words.MuteTip,14,SubInk);
-            if(Key(new(42,406,276,58),Words.Back,EnamelKey.Amber,22,Symbol.Back))g.CloseSettings();
+            if(Key(SettingsLayout.Back,Words.Back,EnamelKey.Amber,22,Symbol.Back))g.CloseSettings();
         }
 
-        private static void LanguageKey(float x,string code,string name)
+        private static void LanguageKey(int index,string code,string name)
         {
-            Rect hit=new(x,71,94,48);
+            Rect hit=SettingsLayout.Language(index);
             bool active=Words.Language==code;
             Color face=active?EnamelKey.Sapphire:EnamelKey.Slate;
             Rect cap=EnamelKey.Draw(hit,face);
             Color stroke=EnamelKey.StrokeFor(face);
-            Rect txtRect=Inset(cap,10f,0f);
+            Rect txtRect=Inset(cap,6f,0f);
             if(active)
             {
-                TintedIcon(new(cap.x+10,cap.center.y-6.5f,13,13),Symbol.Check,Color.white);
-                txtRect.xMin+=12f;
+                TintedIcon(new(cap.x+6,cap.center.y-6.5f,13,13),Symbol.Check,Color.white);
+                txtRect.xMin+=14f;
             }
             font.font=Words.Multilingual;
             StrokedText(txtRect,name,14,Color.white,stroke);
@@ -522,13 +536,14 @@ namespace MosaicBurrow
             if(MenuKeys.Button(hit))Words.Select(code);
         }
 
-        private static void Volume(BurrowGame g,float y,bool music)
+        private static void Volume(BurrowGame g,Rect row,bool music)
         {
             int level=music?g.MusicLevel:g.EffectsLevel;
-            Card(new(28,y,304,56));
-            Text(new(38,y,96,56),music?Words.Music:Words.Effects,19,Ink);
-            if(SoundKey(new(140,y+5,48,46),"-",EnamelKey.Slate,24))g.SetSound(music,-1);
-            Rect toggle=new(194,y+5,76,46);
+            Card(row);
+            Rect minus=SettingsLayout.Minus(row);
+            Text(new(row.x+4,row.y,minus.x-row.x-8,row.height),music?Words.Music:Words.Effects,19,Ink);
+            if(SoundKey(minus,"-",EnamelKey.Slate,24))g.SetSound(music,-1);
+            Rect toggle=SettingsLayout.Volume(row);
             var tint=level>0?EnamelKey.Sapphire:EnamelKey.Slate;
             var cap=EnamelKey.Draw(toggle,tint);
             if(Event.current.type==EventType.Repaint)
@@ -538,10 +553,10 @@ namespace MosaicBurrow
                 for(int i=0;i<5;i++)Box(new(x+3+i,cy-3-i,1.3f,6+2*i),Color.white,0);
                 if(level>0)Box(new(x+10,cy-4,2,8),Color.white,1);
                 else Box(new(x-1,cy-1,14,2),Hex("#FC5F73"),1);
-                StrokedText(new(cap.x+23,cap.y,cap.width-26,cap.height),level>0?(25*level)+"%":Words.Off,15,Color.white,EnamelKey.StrokeFor(tint));
+                StrokedText(new(cap.x+23,cap.y,cap.width-31,cap.height),level>0?(25*level)+"%":Words.Off,15,Color.white,EnamelKey.StrokeFor(tint));
             }
             if(MenuKeys.Button(toggle))g.SetSound(music,0);
-            if(SoundKey(new(276,y+5,46,46),"+",EnamelKey.Slate,24))g.SetSound(music,1);
+            if(SoundKey(SettingsLayout.Plus(row),"+",EnamelKey.Slate,24))g.SetSound(music,1);
         }
 
         private static bool SoundKey(Rect r,string caption,Color color,int size)

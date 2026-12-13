@@ -132,6 +132,16 @@ namespace MosaicBurrow
                 "Pearl Octopus"=>Pick("Marvaridli ahtapot",name,"Осьминог с жемчужиной"),
                 "Hall of Mirrors"=>Pick("Ko‘zgular zali",name,"Зеркальный зал"),
                 "Solar Eclipse"=>Pick("Quyosh tutilishi",name,"Солнечное затмение"),
+                "Ladybug and Maple Leaf"=>Pick("Xonqizi va kuzgi barg",name,"Божья коровка на листе"),
+                "Winter Cocoa"=>Pick("Qorli deraza yonida kakao",name,"Какао у зимнего окна"),
+                "Riverside Beaver"=>Pick("Daryo bo‘yidagi qunduz",name,"Бобр у реки"),
+                "Old Map and Compass"=>Pick("Eski xaritadagi kompas",name,"Компас на старой карте"),
+                "Lamplit Library"=>Pick("Chiroqli kutubxona",name,"Библиотека при свете лампы"),
+                "Pottery Workshop"=>Pick("Kulol ustaxonasi",name,"Гончарная мастерская"),
+                "Sunken Sailboat"=>Pick("Cho‘kkan yelkanli kema",name,"Затонувший парусник"),
+                "Puppet Theatre"=>Pick("Qo‘g‘irchoq teatri",name,"Кукольный театр"),
+                "Moonlit Greenhouse"=>Pick("Oy nuridagi issiqxona",name,"Оранжерея в лунном свете"),
+                "Golden Tree Castle"=>Pick("Oltin daraxtli qal’a",name,"Замок с золотым деревом"),
                 _=>name
             };
         }
@@ -239,6 +249,18 @@ namespace MosaicBurrow
         internal static string FreeRetryPrompt => Pick("Bepul qayta urinish mumkin.", "A free retry is available.", "Доступна бесплатная попытка.");
         internal static string FreeRetry => Pick("Bepul urinish · +1", "Free Retry · +1", "Бесплатно · +1");
         internal static string WatchAdBtn => Pick("Reklama · +2", "Watch Ad · +2", "Реклама · +2");
+        internal static string DeliveryBonus(bool speed, bool hint) =>
+            speed && hint ? "2× +1   ·   " + Hint + " +1" : speed ? SpeedBoost + " +1" : Hint + " +1";
+        internal static string ClaimFreeSeat => Pick("Bepul joyni ochish uchun +1 ni bosing", "Tap +1 to open a free slot", "Нажмите +1 для бесплатной ячейки");
+        internal static string FreeSeatAt(int percent) =>
+            Pick(percent + "% da joy bepul ochiladi", "Free slot at " + percent + "%", "Бесплатная ячейка при " + percent + "%");
+        internal static string NextFreeHint(int percent) => percent < 100 ?
+            Pick(percent + "% da +1 yordam", "+1 hint at " + percent + "%", "+1 подсказка при " + percent + "%") :
+            Pick("Keyingi urinishda 3 ta yordam", "3 hints on your next attempt", "3 подсказки в новой попытке");
+        internal static string FreeSpeed(bool active, bool beforeQuarter) => active ?
+            Pick("2× tezlik allaqachon faol", "2× speed is already active", "Ускорение 2× уже включено") : beforeQuarter ?
+            Pick("25% da 2× zaryad beriladi", "Free 2× charge at 25%", "Бесплатное ускорение при 25%") :
+            Pick("Keyingi urinishda 25% da 2×", "Free 2× at 25% next attempt", "В новой попытке 2× при 25%");
         internal static string BonusSlot => Pick("Qo‘shimcha joy", "Bonus slot", "Доп. ячейка");
         internal static string AdWaiting => Pick("Reklama kutilmoqda…", "Waiting for an ad…", "Ожидание рекламы…");
         internal static string AdPlaying => Pick("Reklama ko‘rsatilmoqda…", "Watching ad…", "Идёт реклама…");

@@ -99,6 +99,31 @@ namespace MosaicBurrow
         }
     }
 
+    // The cabinet texture includes its own frame and shadow. Align the rows
+    // with the Back key, inset from the inner edge of the frame.
+    internal static class SettingsLayout
+    {
+        internal static Rect Row(float y, float height = 56) => new Rect(42, y, 276, height);
+        internal static Rect Languages => Row(66, 58);
+        internal static Rect Speed => Row(130);
+        internal static Rect Music => Row(192);
+        internal static Rect Effects => Row(254);
+        internal static Rect Motion => Row(316, 52);
+        internal static Rect Back => Row(406, 58);
+
+        internal static Rect Language(int index)
+        {
+            const float padding = 4, gap = 5;
+            Rect row = Languages;
+            float width = (row.width - 2 * (padding + gap)) / 3;
+            return new Rect(row.x + padding + index * (width + gap), row.y + 5, width, row.height - 10);
+        }
+
+        internal static Rect Plus(Rect row) => new Rect(row.xMax - 52, row.y + 5, 46, 46);
+        internal static Rect Volume(Rect row) => new Rect(Plus(row).x - 82, row.y + 5, 76, 46);
+        internal static Rect Minus(Rect row) => new Rect(Volume(row).x - 52, row.y + 5, 46, 46);
+    }
+
     // Album pages retain their ten picture IDs through rotation. Result and detail
     // keep the upright postcard size, including the area sampled by the sheen.
     internal readonly struct AlbumLayout
@@ -106,11 +131,13 @@ namespace MosaicBurrow
         internal const int PicturesPerPage = 10;
         internal readonly bool Wide;
         internal readonly float Width, Height;
-        internal AlbumLayout(bool wide)
+        internal AlbumLayout(bool wide, bool grid = true)
         {
-            Wide=wide;
-            Width=wide?864f:360f;
-            Height=wide?452f:680f;
+            Wide=grid && wide;
+            Width=Wide?864f:360f;
+            // Leave 33 units between the last row and navigation on both grids.
+            // A single postcard keeps its original 360 x 680 layout.
+            Height=grid ? (Wide?460f:698f) : 680f;
         }
         internal Rect Tile(int tile)
         {
@@ -122,6 +149,7 @@ namespace MosaicBurrow
             ? new Rect(card.x+6,card.yMax-33,card.width-12,30)
             : new Rect(card.x+4,card.y+(Wide?27:18),card.width-8,30);
         internal Rect Play(Rect r) => new Rect(r.x+9,r.y+(Wide?66:49),r.width-18,Wide?42:34);
+        internal Rect PageNumber => new Rect(Back.center.x-40,Back.y-24,80,16);
         internal Rect Previous => new Rect(Width*.5f-154,Height-73,60,47);
         internal Rect Back => new Rect(Width*.5f-82,Height-73,164,47);
         internal Rect Next => new Rect(Width*.5f+94,Height-73,60,47);

@@ -42,6 +42,20 @@
     <script src="Build/{{{ LOADER_FILENAME }}}"></script>
     <script>
       const canvas = document.querySelector("#unity-canvas");
+      // iPadOS can report a desktop user agent. Keep the desktop profile on
+      // laptops whose primary pointer is a mouse even if a touchscreen exists.
+      const touch = navigator.maxTouchPoints > 0;
+      window.pixelHuntMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+        (touch && (/Mac/.test(navigator.platform) || !window.matchMedia?.("(pointer: fine)").matches));
+      const pixelRatio = () => {
+        const dpr = window.devicePixelRatio || 1;
+        const area = (window.innerWidth || 1) * (window.innerHeight || 1);
+        // Allow extra detail in small desktop embeds without supersampling
+        // a full HD or larger canvas. Always retain the CSS resolution.
+        if (!window.pixelHuntMobile)
+          return Math.min(dpr, 1.5, Math.max(1, Math.sqrt(2073600 / area)));
+        return Math.min(dpr, 1.125, Math.max(0.75, Math.sqrt(560000 / area)));
+      };
       const loader = document.querySelector("#loader");
       const progress = loader.querySelector("progress");
       const copy = {
@@ -81,6 +95,11 @@
       const portalHost = host => /(^|\.)crazygames\.(com|net)$/i.test(host);
       const portal = [location.href, document.referrer, ...Array.from(location.ancestorOrigins || [])]
         .some(url => { try { return portalHost(new URL(url).hostname); } catch (_) { return false; } });
+      // Basic Launch ships with all ads off. Switch to true and rebuild only for Full Launch.
+      // Local QA can test both flows. No URL parameter can enable ads on CrazyGames.
+      const fullLaunch = false;
+      const localPreview = loopback && !portal;
+      const adsEnabled = localPreview ? params.get("cgBasic") !== "1" : fullLaunch;
       const installLocalMockIfRequested = () => {
         const isLocal = window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost";
         if (portal || !isLocal || window.CrazyGames || params.get("cgMock") !== "1") return;
@@ -98,6 +117,7 @@
               gameplayStart() { log.push("gameplayStart"); },
               gameplayStop() { log.push("gameplayStop"); },
               happytime() { log.push("happytime"); },
+              reportGameCompletedPercentage(n) { log.push("progress:" + n); },
               addSettingsChangeListener(cb) { listeners.add(cb); },
               removeSettingsChangeListener(cb) { listeners.delete(cb); },
               _emitSettings(next) {
@@ -127,23 +147,35 @@
         };
       };
 
-      const loadSdkScript = () => new Promise(resolve => {
-        if (window.CrazyGames && window.CrazyGames.SDK) { resolve(true); return; }
-        const s = document.createElement("script");
-        s.src = "https://sdk.crazygames.com/crazygames-sdk-v3.js";
-        s.async = true;
-        let done = false;
+      const loadSdkScript = standalone => new Promise(resolve => {
+        const available = () => typeof window.CrazyGames?.SDK?.init === "function";
+        if (available()) { resolve(true); return; }
+        // Retry only a completed, failed fetch. Reinserting an in-flight script can
+        // execute two SDKs and replace the data module after Unity has started.
+        let script, retry;
         const finish = ok => {
-          if (done) return;
-          done = true;
           clearTimeout(timer);
-          if (!ok) s.remove();
+          clearTimeout(retry);
+          script.onload = script.onerror = null;
+          if (!ok) script.remove();
           resolve(ok);
         };
-        const timer = setTimeout(() => finish(false), 3000);
-        s.onload = () => finish(true);
-        s.onerror = () => finish(false);
-        document.head.appendChild(s);
+        const timer = setTimeout(() => finish(false), standalone ? 3000 : 10000);
+        const request = canRetry => {
+          if (available()) { finish(true); return; }
+          script = document.createElement("script");
+          script.src = "https://sdk.crazygames.com/crazygames-sdk-v3.js";
+          script.async = true;
+          script.onload = script.onerror = () => {
+            if (available()) { finish(true); return; }
+            if (!canRetry) { finish(false); return; }
+            script.onload = script.onerror = null;
+            script.remove();
+            retry = setTimeout(() => request(false), 250);
+          };
+          document.head.appendChild(script);
+        };
+        request(!standalone);
       });
 
       // Bind one storage authority for this document. An unavailable SDK is never
@@ -198,9 +230,9 @@
           try { instance.SendMessage("Lantern Glade", "OnPlatformMuteChanged", this.platformMuted ? 1 : 0); } catch (_) {}
         },
         async connectSdk(standalone) {
-          let timeout;
+          let timeout, preferred;
           try {
-            if (!await loadSdkScript()) return;
+            if (!await loadSdkScript(standalone)) throw new Error("CrazyGames SDK unavailable");
             sdk = window.CrazyGames.SDK;
             await Promise.race([
               sdk.init(),
@@ -212,6 +244,12 @@
             this.ready = env === "local" || (!standalone && env === "crazygames");
             if (this.ready && !standalone) {
               source = "sdk";
+              // Validate every startup read before issuing game events or registering
+              // listeners. A failed portal read must never select an empty local game.
+              preferred = this.getData("pixelhunt.language.v1");
+              this.getData("pixelhunt.settings.v1");
+              this.getData(energyKey);
+              if (this.getData(campaignKey) === null) this.getData(legacyKey);
               // Embedded games may have access to Data without account features.
               if (sdk.user?.isUserAccountAvailable !== false && typeof sdk.user?.addAuthListener === "function") {
                 sdk.user.addAuthListener(() => {
@@ -221,6 +259,7 @@
                 });
               }
             } else if (env === "disabled" && !portal) source = "standalone";
+            else if (!standalone) throw new Error("CrazyGames SDK unavailable");
             if (this.ready && sdk.game) {
               // A late connection happens after Unity has read the initial mute flag.
               this.updateMute(sdk.game.settings);
@@ -231,9 +270,13 @@
                 try { sdk.game.loadingStart(); } catch (_) {}
               }
             }
-          } catch (_) {
+            return preferred;
+          } catch (error) {
             this.ready = false;
-            if (!standalone) source = "unavailable";
+            if (!standalone) {
+              invalidated = true;
+              throw error;
+            }
           } finally {
             clearTimeout(timeout);
           }
@@ -249,23 +292,18 @@
           if (standalone) source = "standalone";
           // The loopback SDK supplies demo ads. Existing local saves stay in localStorage.
           localAdPreview = standalone && loopback && typeof window.pixelHuntRewardedAd !== "function";
-          if (!standalone || localAdPreview) await this.connectSdk(standalone);
-          // Refuse to start a blank portal session if even one required read failed.
           let preferred;
-          if (source !== "standalone") {
-            preferred = this.getData("pixelhunt.language.v1");
-            this.getData("pixelhunt.settings.v1");
-            this.getData(energyKey);
-            if (this.getData(campaignKey) === null) this.getData(legacyKey);
-          } else {
+          if (!standalone || localAdPreview) preferred = await this.connectSdk(standalone);
+          if (source === "standalone") {
             try { preferred = this.getData("pixelhunt.language.v1"); } catch (_) {}
           }
           let locale;
           if (this.ready) {
             try { locale = sdk.user?.systemInfo?.locale; } catch (_) {}
           }
-          this.language = languageCode(preferred) || languageCode(params.get("lang")) ||
-            languageCode(locale) || languageCode(navigator.language) || "en";
+          const standaloneLanguage = source === "standalone" ? languageCode(navigator.language) : "";
+          this.language = languageCode(preferred) || (localPreview && languageCode(params.get("lang"))) ||
+            languageCode(locale) || standaloneLanguage || "en";
           window.pixelHuntLanguage?.(this.language);
           return this.language;
         },
@@ -326,8 +364,14 @@
             try { sdk.game?.happytime(); } catch (_) {}
           }
         },
+        reportCompletion(percentage) {
+          if (!this.ready || invalidated || window.CrazyGames?.SDK !== sdk) return;
+          try {
+            Promise.resolve(sdk.game?.reportGameCompletedPercentage?.(percentage)).catch(() => {});
+          } catch (_) {} // Optional reporting cannot invalidate a committed save.
+        },
         sdkAds(kind) {
-          if (!this.ready || window.CrazyGames?.SDK !== sdk) return null;
+          if (!adsEnabled || !this.ready || window.CrazyGames?.SDK !== sdk) return null;
           if (kind === "midgame" && sdk.game?.isOfflineMode) return null;
           if (source === "standalone" && (kind !== "rewarded" || sdk.environment !== "local")) return null;
           return typeof sdk.ad?.requestAd === "function" ? sdk.ad : null;
@@ -336,7 +380,7 @@
           return localAdPreview && kind === "rewarded" && !this.ready;
         },
         canRequestAd(kind) {
-          if (adsDisabled || invalidated || (kind === "rewarded" && rewardWriteFailed)) return false;
+          if (!adsEnabled || adsDisabled || invalidated || (kind === "rewarded" && rewardWriteFailed)) return false;
           return !!this.sdkAds(kind) || this.canReconnectLocalAds(kind) ||
             (source === "standalone" && kind === "rewarded" && typeof window.pixelHuntRewardedAd === "function");
         },
@@ -398,19 +442,20 @@
         }
       };
 
-      window.pixelHuntLanguage(params.get("lang") || (navigator.language || "en").toLowerCase().split("-")[0]);
+      window.pixelHuntLanguage(localPreview ? languageCode(params.get("lang")) || languageCode(navigator.language) : "en");
 
       (async () => {
         try { await cg.boot(); }
-        catch (_) {
+        catch (error) {
           invalidated = true;
           const errors = {
-            en: ["Cannot open your save. Reconnect and try again.", "Retry"],
-            ru: ["Не удалось открыть сохранение. Проверьте связь.", "Повторить"],
-            uz: ["Saqlovni ochib bo‘lmadi. Aloqani tekshiring.", "Qayta urinish"]
+            en: ["Cannot connect to CrazyGames. Check your connection.", "Cannot open your save. Try again later.", "Retry"],
+            ru: ["Не удалось подключиться к CrazyGames. Проверьте связь.", "Не удалось открыть сохранение. Попробуйте позже.", "Повторить"],
+            uz: ["CrazyGames bilan aloqa o‘rnatilmadi. Internetni tekshiring.", "Saqlovni ochib bo‘lmadi. Keyinroq urinib ko‘ring.", "Qayta urinish"]
           };
-          const [message, label] = errors[document.documentElement.lang] || errors.en;
-          loader.querySelector("span").textContent = message;
+          if (error?.code === "dataModuleDisabled") console.warn("PixelHunt requires Progress Save with the CrazyGames Data Module.");
+          const [connect, save, label] = errors[document.documentElement.lang] || errors.en;
+          loader.querySelector("span").textContent = source === "unavailable" ? connect : save;
           progress.hidden = true;
           const retry = document.createElement("button");
           retry.textContent = label;
@@ -429,7 +474,7 @@
             companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
             productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
             productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
-            devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
+            devicePixelRatio: pixelRatio(),
           }, value => { progress.value = value; });
           cg.attachUnity(instance);
           loader.hidden = true;

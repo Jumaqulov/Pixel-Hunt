@@ -1,4 +1,7 @@
 mergeInto(LibraryManager.library, {
+    PixelHunt_MobileRendering: function () {
+        return window.pixelHuntMobile ? 1 : 0;
+    },
     PixelHunt_InitialLanguage: function () {
         var code = document.documentElement.lang;
         return code === 'uz' ? 1 : code === 'ru' ? 2 : 0;
@@ -55,6 +58,9 @@ mergeInto(LibraryManager.library, {
         try {
             if (window.PixelHuntCG) window.PixelHuntCG.happytime();
         } catch (_) {}
+    },
+    PixelHunt_ReportCompletion: function (percentage) {
+        if (window.PixelHuntCG) window.PixelHuntCG.reportCompletion(percentage);
     },
     PixelHunt_CanRequestRewardedAd: function () {
         try {

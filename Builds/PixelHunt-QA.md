@@ -1,4 +1,278 @@
-# PixelHunt 2.13.10 QA & Build Manifest
+# PixelHunt 2.15.11 QA & Build Manifest
+
+- `productVersion: "2.15.11"`
+- `AndroidBundleVersionCode: 55`
+- **Build Target** — Unity 6000.3.10f1 WebGL, `MosaicBurrow.Editor.BurrowBuild.Web`
+- **Archive** — [Builds/PixelHunt-Web.zip](PixelHunt-Web.zip) (`6949204` bayt)
+- **Archive SHA-256** — `422e3a13ff8b60c1f5f80ece4a1c3a98dd3b8c01384b4fe7c09410a6102aafdb`
+- **Manifest** — [Builds/PixelHunt-manifest.json](PixelHunt-manifest.json), 204 ta Unity manba fayli va 7 ta WebGL fayli
+
+## 2.15.11 · Sozlamalar va albom
+
+**2026-yil 13-dekabr.** [Sozlamalar qatorlari](../Unity3D/Assets/Burrow/MenuUI.cs) ramkaning ichida, «Orqaga» tugmasi bilan bir kenglikda joylashadi. [Albom sahifasi raqami](../Unity3D/Assets/Burrow/BurrowLayout.cs) kartalar va navigatsiya orasida alohida joy egallaydi. Albom ortidan bosh menyu belgilarining ko‘rinishi bartaraf etildi.
+
+- [Joylashuv sinovi](../Tests/Layout.cs) 51 o‘lcham va 50 bosqichni qamradi. [WebGL sinovlari](../design-qa.md) uch tilda, sakkiz ekran o‘lchamida o‘tkazildi. Sahifa raqamini bosish, kartani ochib yopish va oldingi sahifaga qaytish tekshirildi.
+- O‘yin qoidalari, SDK ko‘prigi, oltita paketlash sinovi, Basic Launch fayllari, lokal va Wi-Fi nusxalari hamda 50 ta havolaning oddiy va FPS variantlari tekshiruvdan o‘tdi.
+- Windows Security jurnalini o‘qish imkoniyati bo‘lmagani uchun repodagi Playwright sinovlari ishga tushirilmadi. Sinovlar ichki brauzerda bajarildi. Haqiqiy mobil qurilmalar va CrazyGames Preview alohida tekshiriladi.
+
+## 2.15.10 · TinyPNG orqali siqilgan rasmlar
+
+**2026-yil 13-dekabr.** Chrome’da TinyPNG orqali o‘yinning 40 ta PNG va bitta JPEG rasmi, shuningdek uchta PNG muqova siqildi. Har bir natijaning hajmi kichraydi. Fayl nomlari, piksel o‘lchamlari, formatlar va Unity import sozlamalari saqlandi. Ranglar va yarim shaffof chetlar siqishda biroz o‘zgardi. Eski sinov kadrlariga tegilmadi.
+
+| Fayllar | 2.15.9, bayt | 2.15.10, bayt | Tejaldi |
+|---|---:|---:|---:|
+| O‘yin rasmlari (41) | 1 498 691 | 393 262 | 73,8% |
+| CrazyGames muqovalari (3) | 8 010 889 | 1 058 482 | 86,8% |
+| Jami rasmlar (44) | 9 509 580 | 1 451 744 | 84,7% |
+| Alohida WebGL arxivi | 8 247 956 | 6 946 874 | 15,8% |
+
+- Har bir fayl qayta ochilib, shaffofligi hamda oq va qora fonda ko‘rinishi asl nusxa bilan solishtirildi. WebGL menyusi, 1-bosqichda qutini yuborish va pauza, 6- va 17-bosqichlar brauzerda tekshirildi. Ekran o‘lchamlari 393 × 695, 768 × 1024 va 1366 × 768.
+- Unity eksporti, 6 ta paketlash sinovi, SDK ko‘prigi, Basic Launch fayllari, lokal va Wi-Fi nusxalari, 50 ta havola va FPS variantlari tekshiruvdan o‘tdi. Haqiqiy qurilmalar va CrazyGames Preview sinovi hali ochiq.
+
+## 2.15.9 · Chumoli ko‘targan piksel
+
+**2026-yil 13-dekabr.** [Ko‘tarish paytida](../Unity3D/Assets/Burrow/BurrowAnts.cs) yuk bitta donadan boshlab asta kattalashadi. [Mozaika zichligiga qarab](../Unity3D/Assets/Burrow/BurrowGame.cs) eni hoshiya bilan 1,4–1,7 dona oralig‘ida cheklangan. [Ikki rangli hoshiya](../Unity3D/Assets/Burrow/GladeArt.cs) faqat yuk uchun har bir rangga bir marta chiziladi. Maydondagi donalar, chumolilarning tezligi va uyaga tushish tartibi o‘zgarmagan.
+
+- 6-, 17- va 50-bosqichlarda saqlangan holatlar 2.15.8 va 2.15.9 da tiklandi. [Kadrlar](../design-qa.md) telefon, planshet va kompyuter o‘lchamlaridagi WebGL sinovidan olingan.
+- 50 ta mozaika uchun hisoblangan eng katta nisbat 1,6844. Unity WebGL eksporti, SDK ko‘prigi, 6 ta paketlash sinovi, Basic Launch fayllari, lokal va Wi-Fi nusxalari hamda 50 ta havolaning oddiy va FPS variantlari tekshirildi. Haqiqiy qurilmalar va CrazyGames Preview sinovi hali ochiq.
+
+## 2.15.8 · Qayta boshlash belgisi
+
+**2026-yil 13-dekabr.** O‘yin paneli, pauza va bepul qayta urinish tugmalari [bitta oltin strelka](../Unity3D/Assets/Burrow/Resources/TrayArt/restart.png) asosida tayyorlandi. [Menyu generatori](../Art3D/make_cobalt_ui.py) shu tasvirni menyu to‘plamiga joylaydi. Eski skript tasvirni qayta yozmaydi.
+
+- [Beshta kadr juftligi](../design-qa.md) telefon, planshet va kompyuter o‘lchamlarida solishtirildi. Boshqa oltita menyu belgisi pikselma-piksel bir xil. O‘yin paneli va pauza oynasidan tasdiqlash, bosqichni qayta boshlash va ikkala bepul urinish tugmasi tekshirildi.
+- Unity WebGL eksporti, SDK ko‘prigi, 6 ta paketlash sinovi, Basic Launch lokal fayllari, lokal va Wi-Fi nusxalari, 50 ta bosqich havolasi hamda FPS variantlari tekshiruvdan o‘tdi. Haqiqiy qurilmalar va CrazyGames Preview sinovi hali ochiq.
+
+## 2.15.7 · Tashilayotgan piksel o‘lchami
+
+**2026-yil 13-dekabr.** [BurrowGame](../Unity3D/Assets/Burrow/BurrowGame.cs) har bir bosqichda joyidagi dona va yuk uchun bir xil en va qalinlikni tanlaydi. [BurrowAnts](../Unity3D/Assets/Burrow/BurrowAnts.cs) chumoli o‘lchamini yukdan alohida boshqaradi. Piksel ko‘tarilganda kengaymaydi, burilishda mozaikaga parallel qoladi va uyaga tushayotganda chumoli bilan kichrayadi. Ikki qo‘shimcha hoshiya olib tashlandi.
+
+- 17-bosqichda bir xil saqlovni 2.15.6 va 2.15.7 da tiklab, 1600 × 900 kadrlar solishtirildi. O‘ngdagi firuza rangli yukning o‘rtasi 32 pikseldan 14 pikselga tushdi. Shu mozaikada har bir katak taxminan 14,5 piksel. Har ikki kadrda 13/1672, quti sonlari bir xil.
+- Mobil ekranda 17- va 50-bosqichlar, planshetda 6-bosqichning kamaytirilgan animatsiyasi tekshirildi. [Taqqoslash hisoboti](../design-qa.md) mahalliy kadrlarga havolalarni o‘z ichiga oladi.
+- Unity eksporti, 6 ta paketlash testi, Basic Launch fayllari, SDK ko‘prigi, lokal va Wi-Fi arxiv tekshiruvi o‘tdi. Barcha 50 ta sinov havolasi va FPS variantlarining boshlang‘ich holati tekshirildi. Brauzer o‘lchamlari simulyatsiya qilingan. Haqiqiy telefonlar va CrazyGames Preview sinovi hali ochiq.
+
+## 2.15.6 · Mobil mozaikadagi vertikal chiziqlar
+
+**2026-yil 13-dekabr.** [BurrowGame](../Unity3D/Assets/Burrow/BurrowGame.cs) mobil qurilmalarda va zich WebGL mozaikalarida joyida turgan donalarni katakning to‘liq enida va bo‘yida chizadi. Avval donalar orasida katak enining 3,7 foiziga teng tirqish qolgan. Ayrim ustunlarda undan maydonning och rangli foni ko‘ringan. Bo‘rtma chetlar, ko‘tarilgan dona modeli va ekran aniqligi saqlandi.
+
+### 6-bosqich, Panda, 0/784
+
+Ichki brauzerdagi mobil sinovda bir xil boshlang‘ich holat ishlatildi. Kadrdagi mozaikaning ichki qismi bo‘ylab piksel rangi maydon foniga mos keladigan ustunlar sanaldi. X bo‘yicha kadrning 17,4–82,6 foizi, Y bo‘yicha 13,5–46 foizi tekshirildi. Rang farqi har bir RGB kanalida 6 dan oshmagan va ustun balandligining 93 foizidan ko‘pini egallagan chiziqlar hisobga olindi.
+
+| Brauzer o‘lchami | WebGL kadri | 2.15.5 | 2.15.6 |
+|---|---|---:|---:|
+| 393 × 695 | 443 × 782 | 11 | 0 |
+| 391 × 695 | 440 × 782 | 8 | 0 |
+
+- 2.15.1 da ham 443 × 782 kadrda 11 ta chiziq kuzatildi. Bir xil ko‘rinishda eng ko‘p chizish buyruqlari soni 103 ta, uchburchaklar soni 16 863 ta bo‘lib qoldi. O‘lchovlar vaqtinchalik lokal sinov sahifasida olindi.
+- 6-bosqichda beshta quti bilan yurish va dona tashish, 768 × 1024 planshet ko‘rinishi, 50-bosqichda 390 × 740 mobil va 907 × 510 kompyuter ko‘rinishlari tekshirildi.
+- Unity WebGL eksporti, 6 ta paketlash sinovi, SDK ko‘prigi va Basic Launch lokal fayllari tekshiruvdan o‘tdi. Lokal va Wi-Fi orqali olingan yettita fayl ZIP tarkibiga mos. Haqiqiy qurilmalarda 2.15.6 va CrazyGames Preview sinovlari hali o‘tkazilmadi.
+
+## 2.15.5 · Qutilar burchagidagi belgilar
+
+**2026-yil 12-dekabr.** [BurrowHud](../Unity3D/Assets/Burrow/BurrowHud.cs) band slotlarda dumaloq pauza va uchburchak belgilarini chizmaydi. Kutayotgan qutining sariq hoshiyasi, ishlayotgan qutining moviy hoshiyasi va qolgan yuk soni saqlandi. Chumolilar tezligi va o‘yin qoidalari o‘zgarmadi.
+
+- Ichki brauzerda 907 × 510 o‘lchamda 2.15.4 va 2.15.5 versiyalari bir xil 11-bosqich saqlovida solishtirildi. Beshta asosiy va ikkita qo‘shimcha joy band bo‘lganda eski belgilar ko‘rinmadi. Asosiy pauza va davom ettirish tugmalari ishladi.
+- 390 × 740 telefon ko‘rinishida 3-bosqichdagi beshta quti, 768 × 1024 planshet ko‘rinishida 11-bosqichdagi qutilar va 25% hamda 50% da ochiladigan joylarning qulf belgilari tekshirildi.
+- WebGL eksporti, 6 ta paketlash sinovi, SDK ko‘prigi va brauzer sozlamalari tekshirildi. Windows xavfsizlik jurnaliga ruxsat yetishmagani sababli Playwright to‘plami ishga tushmadi. Haqiqiy mobil qurilmalardagi sinov va CrazyGames Preview hali ochiq.
+
+## 2.15.4 · Bepul avtomatik 2× faqat oxirgi qutidan keyin
+
+**2026-yil 12-dekabr.** [BurrowGame](../Unity3D/Assets/Burrow/BurrowGame.cs) endi ish joylari to‘lganda tezlikni o‘zgartirmaydi. 1,5 soniyalik taymer va unga tegishli “Free speed-up” yozuvi olib tashlandi. Navbatda quti qolmaganida o‘yin avtomatik 2× ga o‘tadi. Zaryad sarflanmaydi. Qo‘lda yoqilgan 2× ustiga yana tezlik qo‘shilmaydi. Harakat va oyoq animatsiyasi bir xil tezlikdan foydalanadi.
+
+### Chrome’da o‘lchangan tezlik
+
+Alohida lokal Basic Launch SDK sinovida bir chumolining saqlovlardagi yurish vaqti haqiqiy vaqtga solishtirildi. v3 saqlovlaridagi 1,05 koeffitsiyent hisobga olindi. 2.15.3 da 3-bosqichdagi beshta joy band bo‘lib, navbatda 29 ta quti qolganida “Free speed-up” yozuvi qayta kuzatildi. Quyidagi o‘lchovlar 2.15.4 ga tegishli.
+
+| Holat | O‘lchov vaqti | Tezlik | Qolgan zaryad |
+|---|---:|---:|---:|
+| 3-bosqich, 5 ta joy band | 4,39 s | 0,997× | 1 |
+| 3-bosqich, mobil rejim va kamroq animatsiya, 5 ta joy band | 4,39 s | 0,998× | 1 |
+| 4-bosqich, 5 ta joy band | 4,38 s | 0,998× | 1 |
+| 4-bosqich, 5 ta joy band, qo‘lda 2× | 4,39 s | 1,991× | 0 |
+| 6-bosqich, oxirgi quti | 3,03 s | 2,001× | 1 |
+| 6-bosqich, qo‘lda 2× va oxirgi quti | 3,03 s | 2,000× | 0 |
+| 6-bosqich, oxirgi qutidan keyin saqlovdan tiklandi | 2,75 s | 2,002× | 1 |
+
+### Tekshiruvlar
+
+- 50 bosqich, 45 ekran o‘lchami, 150 ta mukofot marrasi, 1× va 2× bilan 200 ta yurish ketma-ketligi hamda o‘yin o‘rtasida 40 ta tiklash tekshiruvi o‘tdi. [Pace.cs](../Tests/Pace.cs) navbat faqat oxirgi qutida bo‘shashini ham tekshiradi.
+- Paketlashning 6 ta sinovi, SDK ko‘prigi, brauzer sozlamalari, kompyuter va Wi-Fi serveridagi 7 ta fayl tekshirildi.
+- [Brauzer sinoviga](../Tests/Web/check-rules.cjs) joylar to‘lganida haqiqiy tezlikni o‘lchash qo‘shildi. Windows xavfsizlik jurnaliga ruxsat yetishmagani sababli Playwright to‘plami ishga tushmadi. Mobil rejim kompyuterdagi Chrome’da tekshirildi. Haqiqiy telefonlar va CrazyGames Preview alohida tekshiruvni talab qiladi.
+
+## 2.15.3 · O‘rgatuvchi yozuvlar 3-bosqich tugaganda to‘xtaydi
+
+**2026-yil 12-dekabr.** [BurrowHints](../Unity3D/Assets/Burrow/BurrowHints.cs) uchinchi otkritka olinganini v3 albomidan tekshiradi. Birinchi uch bosqichda maslahatlar avvalgidek chiqadi. Uchinchi rasm bitgach, avtomatik yozuvlar va qutilarning oldindan ajratib ko‘rsatilishi barcha o‘lchamlarda o‘chadi. Eski bosqichni qayta o‘ynash yoki saqlovni qayta ochish bu qoidani o‘zgartirmaydi. Yangi saqlov alohida o‘yin hisoblanadi.
+
+- Tezlashuv, mukofotlar, xatolar va foydalanuvchi so‘ragan yordam saqlandi. Bo‘sh joy qolmaganida bepul qo‘shimcha joy haqidagi izoh yordam yoki quti bosilganda chiqadi. Bepul maslahatni so‘rash yulduz va yordam soniga ta’sir qilmaydi.
+- Ichki brauzerda alohida lokal SDK saqlovlari ishlatildi. 390 × 740 telefon ko‘rinishida 3-bosqichdagi boshlang‘ich yozuv va oxirgi joy eslatmasi ko‘rindi. Uchinchi otkritkali saqlovda ikkisi ham yo‘qoldi. To‘rtta joy band holatda sahifa qayta yuklanganda ham yozuv chiqmadi.
+- 768 × 1024 planshet ko‘rinishida birinchi rasmni qayta ochishda avtomatik belgi chiqmadi. Yordam bosilganda qora quti va mos donalar ajralib ko‘rindi.
+- 907 × 510 kompyuter ko‘rinishida 3-bosqich 783 / 784 saqlovidan tugatildi. Uchinchi otkritka olindi. `Play again` bosilganda maslahat chiqmadi. `Hint` bosilganda yashil quti ajralib ko‘rindi, yordam soni 3 bo‘lib qoldi. 4-bosqichda to‘rt va besh joy band bo‘lganda avtomatik yozuv chiqmadi.
+- 50 bosqich, 45 ekran o‘lchami, 150 mukofot marrasi va paketlashga doir 6 ta sinov o‘tdi. WebGL ko‘prigi, lokal topshirish fayllari, kompyuter va mahalliy tarmoq serverlaridagi barcha 7 ta fayl tekshirildi.
+- [lesson-cutoff](../Tests/Web/check-rules.cjs) sinovi qo‘shildi. Windows xavfsizlik jurnalini o‘qish huquqi yetishmagani sababli Playwright to‘plami ishga tushmadi. Haqiqiy mobil qurilmalar va CrazyGames Preview’da qayta sinash qolgan.
+
+## 2.15.2 · Kompyuter brauzeridagi kadr tezligi
+
+**2026-yil 12-dekabr.** Kompyuterda har bir chumolining 31 qismi alohida chizilgan. Soyalar va katta mozaikalardagi minglab donalarni chizish grafik yukni yanada oshirgan. Birinchi o‘yin ochilganda shaderlar ham shu payt tayyorlangan.
+
+- WebGL kompyuterda ham [umumiy model](../Unity3D/Assets/Burrow/MobileAnt.cs) ishlatadi. [Shader](../Unity3D/Assets/Burrow/Resources/MobileAnt.shader) oyoqlarni va ularga mos soyani harakatlantiradi. Mos kelmaydigan qurilmalar asl modelga qaytadi.
+- [BurrowGame](../Unity3D/Assets/Burrow/BurrowGame.cs) yuklash paytida yashirin 64 × 64 tasvirga sahnani bir marta chizadi. O‘yin ochilganda maydon qaytadan ikki marta qurilmaydi.
+- [BeadBatch](../Unity3D/Assets/Burrow/BeadBatch.cs) zich mozaikalarda dona geometriyasini soddalashtiradi va indekslar buferining o‘zgargan qismini yangilaydi. Katta ekranlarda qo‘shimcha piksellar soni cheklangan.
+
+### Google Chrome’da bir xil sahnalar
+
+Har bir versiya va bosqich bir martadan shu kompyuterda tekshirildi. Oyna 1536 × 776, piksel koeffitsiyenti 1,25 va WebGL tasviri 1920 × 970 edi. Mahalliy Basic Launch SDK maketi, bir xil v3 saqlovi va dastlabki besh quti ishlatildi. Faol o‘yinda 5,4 soniya davomida `requestAnimationFrame` oralig‘i o‘lchandi. Bu sinovda WebGL buyruqlarini sanash o‘chirilgan edi.
+
+| Bosqich | Versiya | O‘rtacha FPS | Kadr oralig‘i p95 | 17 ms dan uzun oraliqlar | Yetkazilgan dona |
+|---|---|---:|---:|---:|---:|
+| 1 | 2.15.1 | 84,7 | 14,0 ms | 11 / 457 | 20 |
+| 1 | 2.15.2 | 143,4 | 7,0 ms | 1 / 774 | 20 |
+| 50 | 2.15.1 | 66,2 | 20,9 ms | 113 / 358 | 63 |
+| 50 | 2.15.2 | 143,8 | 7,0 ms | 0 / 776 | 63 |
+
+50-bosqich ochilayotganda asosiy oqimdagi eng uzun kadr funksiyasi 100,7 ms dan 25,1 ms gacha qisqardi. Natijalar shu kompyuter va sinov davomiyligiga tegishli.
+
+Alohida sinovda 50-bosqichda 22 ta tashish jarayoni va 5 ta band joy qayd etildi. Chrome’da bir kadrga to‘g‘ri kelgan eng ko‘p chizish buyrug‘i 2 198 tadan 356 taga, uchburchaklar soni 2 505 021 tadan 201 741 taga tushdi. [Yangi tekshiruv](../Tests/Web/check-rendering.cjs) chegaralari 600 ta buyruq va 650 000 ta uchburchak. O‘lchovlarga qo‘llangan tekshiruv 2.15.1 da chegaradan oshishni aniqladi va 2.15.2 da muvaffaqiyatli o‘tdi.
+
+### Qamrov va qolgan sinovlar
+
+- O‘yin qoidalari bo‘yicha 50 bosqich, 16 rang, 45 o‘lcham va 150 marraga oid tekshiruvlar o‘tdi. WebGL shabloni, brauzer sozlamalari va arxiv tekshirildi.
+- Alohida sinov saqlovida 50-bosqich 3 476 / 3 477 donadan tiklandi. Oxirgi dona yetkazilganda uch yulduz va 50 / 50 yakun ekrani chiqdi.
+- Windows xavfsizlik jurnalini o‘qish huquqi yetishmagani uchun Chrome va Edge’dagi 68 ta avtomatik ssenariy to‘liq bajarilmadi. Android va iPhone’da qayta sinov, boshqa odamning to‘liq o‘yini va CrazyGames Preview tekshiruvi hali ochiq.
+
+## 2.15.1 · Mobil menyu va o‘yin tezligi
+
+**2026-yil 12-dekabr.** Android va iPhone’da 2.15.0 yuklangach, menyu sekin javob bergan va o‘yin harakatlari uzilib turgan. 2.15.1 lokal WebGL va Wi-Fi sinovi uchun yig‘ildi. Qurilmalardagi qayta sinov va CrazyGames Preview tekshiruvi hali ochiq. [Portal uchun materiallar](../Submission/Listing.md)
+
+### O‘zgarishlar
+
+- Bosh menyuda 3D kamera avval ham o‘chiq edi. Mobil ekranda ortiqcha fon qatlami, yozuv konturlarining takroriy chizilishi va modal oyna orqasidagi bir xil tasvirning to‘qqiz nusxasi qisqartirildi. Tinch menyu va pauzada har to‘rtinchi kadr chiziladi. Kirish signallari har yangilanishda tekshiriladi. Bosish yoki ekran o‘lchami o‘zgarishi to‘liq chizish tezligini qaytaradi.
+- Telefonlar uchun piksel koeffitsiyenti ko‘pi bilan 1,125. Katta sensorli ekranlarda koeffitsiyent yuklash paytidagi maydonga moslanadi. Kompyuterda avvalgi 1,5 chegarasi saqlangan.
+- Mobil chumolining 31 ta alohida qismi o‘rniga [bitta umumiy model](../Unity3D/Assets/Burrow/MobileAnt.cs) va [oyoq harakati uchun shader](../Unity3D/Assets/Burrow/Resources/MobileAnt.shader) ishlaydi. Yangi shader qo‘llanmasa, asl model ochiladi. Yuk ko‘tarish, tashish, o‘yin tezligi, 50 ta mozaika va v3 saqlov qoidalari saqlandi.
+- Mobil sahnada harakatlanmaydigan dona qopqog‘i va old yuziga 12 ta uchburchak yetadi. Chumoli ko‘taradigan dona barcha tomonlari bilan chiziladi. Dinamik soyalar o‘chirildi, ikkinchi yorug‘lik manbai hisoblari uchlarga ko‘chirildi. Quti joylari faqat vizual holati o‘zgarganda yangilanadi.
+
+### Brauzerda grafik yukni taqqoslash
+
+Kompyuterning ichki brauzerida 390 × 844 o‘lcham, qurilma piksel koeffitsiyenti 3, Android brauzeri belgisi, 5 ta teginish nuqtasi va lokal Basic Launch SDK maketi ishlatildi. Bir xil v3 saqlovidan [player.cjs](../Tests/Web/player.cjs) orqali tartib bo‘yicha dastlabki besh quti yuborildi. Beshinchi bosishdan keyin 0,75 soniya kutilib, 5 soniya davomida WebGL2 chizish chaqiriqlari hisoblandi. Jadvalda chizilgan bir kadr uchun o‘rtacha qiymat keltirilgan. Barcha beshta joy band bo‘lgan, SDK ishga tushish va pauza hodisalarini qayd etgan. Fon oynasida kadrlar oralig‘i bir soniyagacha cheklangan o‘lchovlar chiqarib tashlandi.
+
+| Holat | 2.15.0 chizish buyruqlari | 2.15.1 chizish buyruqlari | Uchburchaklar soni, avval → keyin |
+| --- | ---: | ---: | ---: |
+| Bosh menyu, 1-bosqich | 45 | 24 | 557 → 203 |
+| 1-bosqich, quti yuborishdan oldin | 170 | 96 | 171 911 → 11 449 |
+| 1-bosqich, tashish paytida | 1 269 | 159 | 711 043 → 31 613 |
+| 1-bosqich, pauza | 231 | 55 | 1 019 → 379 |
+| 50-bosqich, quti yuborishdan oldin | 224 | 124 | 1 610 189 → 49 195 |
+| 50-bosqich, tashish paytida | 1 746 | 206 | 2 318 425 → 76 416 |
+| 50-bosqich, pauza | 309 | 65 | 1 179 → 403 |
+
+Ushbu oynada chizish yuzasi 586 × 1 266 dan 439 × 950 ga tushdi. Birinchi bosqichda faol kadr uchun taxminan 87,5%, oxirgisida 88,2% kamroq chizish buyrug‘i ishlatildi. O‘lchovlar grafik yuk kamayganini ko‘rsatadi. Haqiqiy telefon FPS ko‘rsatkichlari alohida tekshiriladi.
+
+### Yakuniy tekshiruvlar
+
+- Mobil profilda qisqa bosish, sozlamalar, o‘zbek tiliga o‘tish, albom, orqaga qaytish, 1- va 50-bosqichdagi besh quti, tanaffus va davom ettirish tekshirildi. 50-bosqichda 390 × 844 dan 844 × 390 ga o‘tilgach hisob 57/3477 dan 61/3477 ga oshdi. Kompyuter profilida asl model va soyalar ko‘rindi. Ushbu sinovlarda konsol xatosi kuzatilmadi.
+- iPhone brauzeri belgisi bilan kompyuterda 2× yoqildi va 16 chumoli yo‘ldaligida sahifa yangilandi. 6/322 holati, uchta quti, 16 ta yo‘l va sarflangan zaryad tiklandi. 2× faol qoldi, hisob 18/322 gacha oshdi.
+- `Tools/test_rules.ps1` orqali 50 bosqich, 16 rang, 45 ekran o‘lchami va 150 bonus chegarasi tekshirildi. `-Pace` sinovida 200/200 yurish va raund o‘rtasidan tiklangan 40/40 yurish yakunlandi.
+- `Tests/Web/check-reward-bridge.cjs --build` shablon, SDK, telefon, planshet va sensorli noutbuk profillarini tekshirdi. `check-browser-config.cjs` va oldingi qutilar tartibi tekshiruvi o‘tdi. 68 ta Chrome/Edge ssenariysi ro‘yxati tekshirildi. Windows Security jurnalini o‘qish huquqi bo‘lmagani uchun [himoyalangan brauzer sinovlari](../Tests/Web/Windows-Playwright.md) bu versiyada to‘liq bajarilmadi.
+- `Tests/test_package_pixelhunt.py -v` orqali 6/6 sinov o‘tdi. `Tools/package_pixelhunt.py --check --url` ZIP va ikkala mahalliy HTTP manzilidagi 7 faylni solishtirdi. Boshlang‘ich yuk hajmi 8 323 840 bayt. `Tools/check_submission.py` uchta muqova, ikkita 18 soniyalik video va lokal paketni tekshirdi. Videolar 2.15.0 da yozilgan.
+- Qayta sinovda Android Chrome va iPhone Safari’da menyu va sozlamalarni ochish, beshta qutini yuborish, 2× ni yoqish, pauzadan qaytish, telefonni burish va sahifani yangilab saqlovdan davom ettirish kerak. Tinch menyu va faol o‘yindagi kadr tezligi alohida baholanadi.
+
+## 2.15.0 · CrazyGames Basic Launch
+
+**2026-yil 12-dekabr.** Lokal paket [Developer Portal Preview](https://docs.crazygames.com/requirements/intro/#quality-assurance-tool) sinoviga tayyor. Platformaga hech narsa yuborilmadi. [Tavsif, 3 ta muqova, 2 ta video va portal tekshiruvi](../Submission/Listing.md)
+
+### O‘zgarishlar
+
+- 50 ta rasm va v3 saqlovi saqlandi. Platformada [Basic Launch](https://docs.crazygames.com/requirements/ads/) uchun `fullLaunch = false`. URL parametri bilan reklama yoqib bo‘lmaydi. Lokal Full Launch sinov rejimida birinchi rasm yig‘ilguncha taklif yo‘q. Taklif yopilgach, rad etilgach yoki xatodan so‘ng 60 soniya tanaffus bor. Kutish tugashi ochiq oynadagi «Orqaga» tugmasini reklama tugmasiga aylantirmaydi.
+- 25%, 50% va 75% da sarflangan Yordamdan bittasi, 25% da sarflangan 2× zaryadi qaytadi. 11-darajadan boshlab 25% va 50% da qo‘shimcha joylarni bepul ochish mumkin. Asosiy joylar to‘lsa ham, ochish mumkin bo‘lgan bepul joy borligida mag‘lubiyat yozilmaydi. Oldin jarima olingan saqlovga ikkinchi jarima qo‘shilmaydi.
+- Barcha joylar band, navbatda quti va yo‘lda ish bo‘lsa, 1,5 soniyadan keyin chumolilar tezlashadi. Uch soniyada tezlik 4× ga yetadi. Kamroq animatsiya rejimida 2× dan oshmaydi. Yangi quti qo‘yilganda kutish vaqti qaytadan hisoblanadi. Energiya, reklama, saqlov va menyu vaqtini bu tezlashuv o‘zgartirmaydi.
+- SDK skripti portalda 10 soniyagacha kutiladi. Yuklash xatosidan so‘ng bir marta qayta so‘raladi. SDK ishga tushishiga alohida 15 soniya beriladi. Platforma tili qo‘llanmasa, saqlangan tanlovi yo‘q o‘yinchi inglizcha o‘ynaydi. Saqlov o‘qilmay qolsa, bo‘sh o‘yin bilan ustidan yozilmaydi. SDK’ga albomning saqlangan foizi yuboriladi.
+
+### Lokal sinovlar
+
+| Tekshiruv | Natija |
+| --- | --- |
+| Unity WebGL | Yakuniy eksport muvaffaqiyatli tugadi. HTML va ZIP versiyasi 2.15.0. |
+| `Tools/test_rules.ps1` | 50 bosqich, 16 rang, 45 ekran o‘lchami, ikkala albom tartibi va 150 bonus chegarasi o‘tdi. |
+| `Tools/test_rules.ps1 -Pace` | Beshta asosiy joy bilan 200/200 yurish yo‘li va raund o‘rtasidan tiklashda 40/40 o‘tdi. Tezlashuv 30, 60, 144 va 165 Hz da tekshirildi. |
+| `Tests/Web/check-reward-bridge.cjs --build` | Shablon va eksport mos. Birinchi reklama so‘rovi, SDK sekin yuklanishi va qayta urinish, til, ovoz, boshqaruvlar, saqlovdagi ziddiyatlar va hisob almashishi SDK maketida tekshirildi. |
+| `Tests/test_package_pixelhunt.py -v` | 6/6 o‘tdi. Arxivdagi takroriy nomlar, noto‘g‘ri yo‘llar, yetishmagan yoki almashtirilgan fayllar va HTTP orqali ichki papkadan yuklash sinovlari bor. |
+| `Tools/package_pixelhunt.py --check --url http://127.0.0.1:8523/` | ZIP, manifest, eksport va HTTP orqali kelgan baytlar mos. Ildizda `index.html`, ikkala shrift litsenziyasi arxivda. |
+| `Tools/check_submission.py --url http://127.0.0.1:8523/` | Uchta PNG va ikkita MP4 to‘liq dekodlandi. [O‘lcham va davomiylik](https://docs.crazygames.com/requirements/game-covers/) mos. Har bir video 18,00 soniya, 540 kadr va ovozsiz. |
+| `check-browser-config.cjs` va `check-launch-lock.cjs` | Chrome va Edge parametrlari, ishga tushirish himoyasi va uchta qulf sinovi o‘tdi. |
+
+ZIP ichidagi 7 ta fayl jami 8 320 151 bayt. Lokal boshlang‘ich resurslar 8 311 374 bayt. Bu [mobil bosh sahifa uchun 20 MB chegarasi](https://docs.crazygames.com/requirements/technical/) ichida. Portalda birinchi `gameplayStart` gacha uzatiladigan jami hajm alohida o‘lchanadi.
+
+### O‘yin sur’ati
+
+60 Hz simulyatsiyasida 1× tanlangan. Sinov tayyor yechimdagi navbatdagi qutini har 0,2 soniyada joylashga urinadi. «Avval» ustunida band joylar uchun bepul tezlashuv o‘chirilgan. Bu raqamlar o‘yinchilarning haqiqiy seanslari yoki platforma bahosini ifodalamaydi.
+
+| Bosqich | Avval | 2.15.0 | Ikki yurish orasidagi eng uzun tanaffus |
+| --- | ---: | ---: | ---: |
+| 1 · Juicy Watermelon | 141,4 s | 69,5 s | 26,4 → 8,4 s |
+| 11 · Lantern Hedgehog | 606,1 s | 226,5 s | 55,6 → 15,8 s |
+| 50 · Golden Tree Castle | 2 000,8 s | 751,8 s | 101,8 → 27,4 s |
+
+### Yakuniy WebGL eksportida brauzer sinovi
+
+- Rasmiy SDK lokal rejimda saqlangan 27/322 holatini ochdi. Jurnalda yuklash boshlanishi va tugashi, albom foizi, `gameplayStart` hamda pauzada `gameplayStop` qayd etildi. Rasmiy SDK va Basic Launch maketi bilan bevosita ochilgan sahifalarda konsol xatosi kuzatilmadi.
+- 390×844 dan 844×390 ga aylantirildi. Keyin 320×568 da sahifa yangilandi. Yo‘ldagi chumolilar qaytdi, hisob 22/322 dan 34/322 ga ko‘tarildi. O‘zbekcha sozlamalar, musiqani o‘chirish va qayta yoqish tugmalari tekshirildi.
+- Quyidagi tekshiruvlar ajratilgan SDK maketi, haqiqiy WebGL va sinov uchun tayyorlangan v3 saqlovlari bilan bajarildi. Birinchi yurishdan avval 2× ikki marta bosilganda zaryad bir marta sarflandi va tezlik faolligi haqida xabar chiqdi. Birinchi otkritkadan 2-bosqichga reklamasiz o‘tildi.
+- 3-bosqichda beshta noto‘g‘ri tanlovdan keyin oxirgi energiya sarflandi. Bepul qayta urinish 1/5 energiya bilan bo‘sh joylarni tikladi va o‘yin davom etdi.
+- 11-bosqich 305/1224 holatidan 25% chegarasini kesib o‘tdi. Yordam va 2× bittadan tiklandi. `Q` va `F` ishlatilgach, qayta ochilganda birinchi joy ochiq, 2× faol, tezlik zaxirasi 0 va Yordam 1 bo‘lib qoldi.
+- 11-bosqichda 612/1224 piksel yetkazilgan, barcha beshta joy band va chumolilar to‘xtagan holatda energiya 5/5 qoldi. «+1» ko‘rsatmasi chiqdi, ikkala qo‘shimcha joy ham reklamasiz ochildi.
+- 40 ta otkritkali eski albomdan 41-bosqich ochildi. 50-bosqich 3476/3477 holatidan tugatildi. Ekranda 50/50 va 150/150 ko‘rindi. SDK maketi albom foizining 98 dan 100 ga o‘tishini qayd etdi.
+
+### Tekshirilmagan qismlar
+
+Windows Security jurnalini o‘qish huquqi yo‘q. [Himoyalangan Chrome sinovlari](../Tests/Web/Windows-Playwright.md) uchun 68 ta ssenariy ro‘yxatdan o‘tdi, lekin to‘liq to‘plam bajarilmadi. Joriy muhitda Android SDK va `adb` topilmadi. Android WebView hamda haqiqiy telefonda 2.15.0 sinovdan o‘tmadi.
+
+Portal uchun **HTML5** turini tanlash va **Progress Save** bo‘limida [Data Module](https://docs.crazygames.com/sdk/data/) ni yoqish kerak. Preview’da mehmon, hisobga kirish, ikkinchi qurilmada tiklash, platforma ovozi va signallari tasdiqlanishi kerak. Nashr huquqlarini egasi tasdiqlaydi. Full Launch saralashi va jonli reklamalar bu sinovga kirmaydi.
+
+## PixelHunt 2.14.0 QA & Build Manifest
+
+- `productVersion: "2.14.0"`
+- `AndroidBundleVersionCode: 43`
+- **Build Target** — Unity 6000.3.10f1 WebGL, `MosaicBurrow.Editor.BurrowBuild.Web`
+- **Archive** — `Builds/PixelHunt-Web.zip` (`8205330` bayt)
+- **Archive SHA-256** — `d7c7385d8f6a716e90c30243a7d86c6b995c719b1a92f9615a3df4a283457844`
+- **Manifest** — `Builds/PixelHunt-manifest.json`, 200 ta Unity manba fayli va 7 ta WebGL fayli
+
+## 2.14.0 o‘zgarishlari va sinov natijalari
+
+Beshinchi sahifaga o‘nta yangi otkritka qo‘shildi. 1–40-darajalarning rasmlari, qutilari va yurish tartiblari `68acec3` dagi nusxaga mos. Generator alohida papkada qayta ishga tushirilganda ham uchala C# fayli baytma-bayt bir xil chiqdi.
+
+| Daraja | Rasm | Piksel | Quti | Beshinchi joyda yo‘lni to‘sadigan qutilar |
+|---:|---|---:|---:|---:|
+| 41 | Xonqizi va kuzgi barg | 2968 | 127 | 35 |
+| 42 | Qorli deraza yonida kakao | 3021 | 128 | 36 |
+| 43 | Daryo bo‘yidagi qunduz | 3078 | 129 | 37 |
+| 44 | Eski xaritadagi kompas | 3132 | 131 | 38 |
+| 45 | Chiroqli kutubxona | 3190 | 134 | 39 |
+| 46 | Kulol ustaxonasi | 3245 | 136 | 40 |
+| 47 | Cho‘kkan yelkanli kema | 3304 | 137 | 41 |
+| 48 | Qo‘g‘irchoq teatri | 3360 | 139 | 42 |
+| 49 | Oy nuridagi issiqxona | 3420 | 141 | 43 |
+| 50 | Oltin daraxtli qal’a | 3477 | 147 | 44 |
+
+Sinov dasturi yutuqqa olib boradigan ketma-ketlikda to‘rtta joy band bo‘lgan har bir qadamni tekshiradi. Oxirgi joyga boshqa ustunlarning yuqoridagi qutilarini bittadan qo‘yib ko‘radi. Barcha chumolilar ishini tugatgach ham bo‘sh joy qolmasa va rasm tugamasa, shu quti bir marta sanaladi. 40-darajada bunday qutilar 34 ta edi. Bu ko‘rsatkich o‘yinchilarning yutqazish foizini o‘lchamaydi.
+
+- `Tools/test_rules.ps1` barcha 50 ta rasmni, 45 ta ekran o‘lchamini, ikkala albom tartibini va yulduz hisobini tekshirdi. 41–50-darajalarda beshta asosiy joy yetdi, ikkala reklama joyi yopiq qoldi. Har bir yangi rasmda sinovdan o‘tgan uchta sodda tanlash usulining hech biri oxirigacha yetmadi. Dastlabki ikki yurishning 250 ta variantidan 11 tasida hali piksel yetkazilmagan edi.
+- `Tools/test_rules.ps1 -Pace` orqali 1× va 2× tezlikda, navbatdagi qutini darhol yoki avvalgi ishlar tugagach tanlab, 200/200 yo‘l yakunlandi. 11–50-darajalarni o‘rtadan tiklash sinovi ham 40/40 o‘tdi.
+- `pixelhunt.progress.v3` saqlovida `stars` 1–26-darajalar uchun 52 bitni, `starsHigh` 27–50-darajalar uchun 48 bitni ishlatadi. Ikkala son ham JavaScript’da aniq ifodalanadi. Avvalgi 40 ta otkritkaning 120 ta yulduzi saqlanadi. To‘liq albomda eng yuqori natija 150 ta yulduz.
+- `python Tests/test_package_pixelhunt.py -v` sinovlari 6/6 o‘tdi. `node Tests/Web/check-reward-bridge.cjs --build` eksportni shablon bilan solishtirdi va SDK maketida saqlov, reklama, til, ovoz hamda klaviatura boshqaruvini tekshirdi.
+- `python Tools/package_pixelhunt.py --check --url http://127.0.0.1:8523/` arxiv, manifest va lokal serverdagi WebGL fayllari mosligini tasdiqladi.
+
+### WebGL’da o‘yin va saqlov
+
+Lokal eksport 1280×720 ekranda yangi o‘yinchi uchun birinchi darsni ochdi. Bosh menyu va dars ochilganda konsolda xato chiqmadi. Quyidagi tekshiruvlar alohida brauzer seansida, mahalliy SDK maketi va tayyor v3 saqlovlari bilan bajarildi.
+
+- 390×740 ekranda 40 ta otkritka va 120 yulduzli albom 41-darajani ochdi. Albomning 5/5 sahifasida 41-rasm ochiq, 42–50 yopiq edi. 41-darajada birinchi quti yuborildi va 2× yoqildi. Sahifa yangilanganda 18 ta yetkazilgan piksel, yo‘ldagi 6 ta chumoli va 2× saqlandi. Davom ettirilganda hisob oshdi.
+- 38-darajani qayta o‘ynayotgan eski saqlov 2 804/2 805 piksel, 1 ta Yordam, 2× va o‘ngdagi qo‘shimcha joyni saqladi. 41-daraja ham ochildi.
+- 50-darajada 3 476/3 477 holatidan so‘nggi quti tanlandi. Reklama so‘rovisiz uch yulduz olindi, yakun ekranida 50/50 otkritka va 150/150 yulduz ko‘rindi. 907×510 ekranda qayta yuklangach beshinchi sahifada o‘nta rasm va ularning nomlari ko‘rindi. Oxirgi rasmni qayta o‘ynash 147 ta quti bilan boshlandi va rekord saqlandi.
+
+Windows sinov dasturi Security jurnalini o‘qiy olmadi. Shu sabab Chrome’dagi barcha 68 ta ssenariy ishga tushirilmadi. Android WebView va CrazyGames Preview’da jonli sinov o‘tkazilmadi.
+
+## 2.13.10 QA & Build Manifest
 
 - `productVersion: "2.13.10"`
 - `AndroidBundleVersionCode: 42`
@@ -276,14 +550,14 @@ Chrome `158.0.8127.108` da 2.13.0 WebGL yig‘ilmasi orqali o‘nta yangi daraja
 - `Tests/Web/check-regressions.cjs` orqali 2.12.0 uchun tanlangan Chrome ssenariylarining 12/12 tasi o‘tdi.
 - 2.11.1 uchun tanlangan Chrome ssenariylarining 9/9 tasi, jumladan bonus slotlar va albomning avvalgi ikki sahifasi o‘tgan.
 
-## WebGL File Hashes (`Builds/PixelHunt-manifest.json`, 2.13.9)
+## WebGL File Hashes (`Builds/PixelHunt-manifest.json`, 2.15.11)
 
 | File | SHA-256 |
 |---|---|
-| `Build/PixelHunt-Web.data.gz` | `29027670ab44c1e0a8a591be4939729becf3a35d64b20e07ef026dfbe7d32d8c` |
-| `Build/PixelHunt-Web.framework.js.gz` | `9ccdd0ceeb46375233ef784ebcffd884d5786ad632b5613da9c72908c0729241` |
-| `Build/PixelHunt-Web.loader.js` | `e1f2847ce908a0215a913a5f5112da3ed41dce2cc7b4db69e0e885048f0920fd` |
-| `Build/PixelHunt-Web.wasm.gz` | `4b8ca34a5896fbba3f3fd4340ad89296c195c6763136ed008f4a06ce5ecaf5ab` |
-| `index.html` | `43b6c32cdfa60aeaeb81730c8422a1014887c5670242238a3d41e2c1ed44462b` |
+| `Build/PixelHunt-Web.data.gz` | `6d68432c0b8afe6a5e7ba3397107258a2ad43d7cbfa5ce3ce51a240e8e344166` |
+| `Build/PixelHunt-Web.framework.js.gz` | `e4d720512d230a68c12ab1755c91827f1ed33c8990ec1650aeb23f9ba8783197` |
+| `Build/PixelHunt-Web.loader.js` | `710432ce48372d143a4bb8abf36e187c5bed3b71bc318c069ddf7b2615f664e7` |
+| `Build/PixelHunt-Web.wasm.gz` | `969d98cf6d5e61589d3d2b69038e65116b10624f606a3942b020cf71859baa69` |
 | `Licenses/LilitaOne-OFL.txt` | `255d5debbb80eb2ea762644311f266a279e8778f00156655a516e2b7781a63e1` |
 | `Licenses/Nunito-OFL.txt` | `580df76c95a1ec5ab878ceb25bb3d85c6a076804e9c970c8c6972aea775fdf65` |
+| `index.html` | `78a23fb5c789c1a3643db0e7a4673a9710e35e7bf4ce414dfe8debbbfc86c7a9` |

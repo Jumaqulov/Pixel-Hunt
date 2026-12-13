@@ -1,5 +1,5 @@
 // Sensitivity experiment, not a browser benchmark. Run Tools/test_rules.ps1 -Pace.
-// Replay the same solved deal at 60 Hz with a fixed multiplier and a tap every
+// Replay the same solved deal at 60 Hz with a tap every
 // 0.2 seconds when legal. Use Spawn's canonical crate exit (no camera or HUD).
 using System;
 using System.Collections.Generic;
@@ -60,7 +60,8 @@ internal static class Pace
     }
 
     static void Run(LevelInfo level, int[] orders, double gap, int cap, double speed, int multiplier,
-        int[] laneTrace = null, bool waitForIdle = false, bool report = true, bool reload = false)
+        int[] laneTrace = null, bool waitForIdle = false, bool report = true, bool reload = false,
+        bool campaign = false, bool measure = false)
     {
         int height = level.Rows.Length, width = level.Rows[0].Length;
         var tray = new ColorTray(level, laneTrace == null ? 0 : ColorTray.BonusSeatCount);
@@ -74,10 +75,10 @@ internal static class Pace
         var queued = new Queue<Trip>();
         var live = new List<Trip>();
         int move = 0, turn = 0, done = 0, full = 0;
-        double next = 0, travel = 0, max = 0;
+        double next = 0, travel = 0, max = 0, t = 0;
+        int lastMove = 0, maxWait = 0;
         for (int frame = 0; frame < 300000; frame++)
         {
-            double t = frame * multiplier / 60.0;
             bool idle = live.Count == 0 && queued.Count == 0 && !tray.Working(nav);
             if (idle && tray.FreeSlot < 0 && done < level.ActiveCount)
                 throw new Exception($"Stalled at {done}/{level.ActiveCount} pixels after {move}/{orders.Length} cards");
@@ -91,10 +92,18 @@ internal static class Pace
                     throw new Exception($"Cannot play card {orders[move]} at move {move + 1}");
                 // A waiting card occupies a slot but has no queued departure yet.
                 if (first.Path != null) queued.Enqueue(new Trip { seat = seat, d = first });
+                maxWait = Math.Max(maxWait, frame - lastMove);
+                lastMove = frame;
                 move++;
                 if (reload && move == orders.Length / 2)
+                {
                     Reload(level, ref tray, ref nav, queued, live);
+                }
             }
+            bool fast = multiplier == 2 || (campaign && tray.SupplyEmpty);
+            if (campaign && tray.SupplyEmpty != (move == orders.Length))
+                throw new Exception("Automatic 2x must start with the last box");
+            t += (fast ? 2.0 : 1.0) / 60.0;
             for (int i = live.Count - 1; i >= 0; i--)
             {
                 var w = live[i];
@@ -108,6 +117,8 @@ internal static class Pace
                     throw new Exception("Completed before all cards and trips were consumed");
                 if (report)
                     Console.WriteLine($"{multiplier}x gap {gap:F3}, cap {cap}, speed {speed:F4}: {done} pixels in {frame / 60.0:F1}s, at cap {100.0 * full / frame:F1}%, mean / max round trip {travel / done:F2} / {max:F2} game seconds.");
+                if (measure)
+                    Console.WriteLine($"{level.Name}: {frame / 60.0:F1}s, longest tap gap {maxWait / 60.0:F1}s.");
                 return;
             }
             if (live.Count >= cap) { full++; continue; }
@@ -141,7 +152,9 @@ internal static class Pace
             BerryDeck.Win21, BerryDeck.Win22, BerryDeck.Win23, BerryDeck.Win24, BerryDeck.Win25,
             BerryDeck.Win26, BerryDeck.Win27, BerryDeck.Win28, BerryDeck.Win29, BerryDeck.Win30,
             BerryDeck.Win31, BerryDeck.Win32, BerryDeck.Win33, BerryDeck.Win34, BerryDeck.Win35,
-            BerryDeck.Win36, BerryDeck.Win37, BerryDeck.Win38, BerryDeck.Win39, BerryDeck.Win40 };
+            BerryDeck.Win36, BerryDeck.Win37, BerryDeck.Win38, BerryDeck.Win39, BerryDeck.Win40,
+            BerryDeck.Win41, BerryDeck.Win42, BerryDeck.Win43, BerryDeck.Win44, BerryDeck.Win45,
+            BerryDeck.Win46, BerryDeck.Win47, BerryDeck.Win48, BerryDeck.Win49, BerryDeck.Win50 };
         int passed = 0, resumes = 0;
         for (int i = 0; i < LevelCatalog.All.Length; i++)
         {
@@ -163,7 +176,8 @@ internal static class Pace
             foreach (int x in new[] { 1, 2 })
                 foreach (bool wait in new[] { false, true })
                 {
-                    try { Run(level, orders, gap, cap, speed, x, trace, wait, report: false); }
+                    bool measure = x == 1 && !wait && (i == 0 || i == 10 || i == 49);
+                    try { Run(level, orders, gap, cap, speed, x, trace, wait, report: false, campaign: true, measure: measure); }
                     catch (Exception ex)
                     {
                         throw new Exception($"L{i + 1} {level.Name} {x}x wait={wait}: {ex.Message}", ex);
@@ -172,7 +186,7 @@ internal static class Pace
                 }
             if (trace != null)
             {
-                Run(level, orders, gap, cap, speed, 2, trace, report: false, reload: true);
+                Run(level, orders, gap, cap, speed, 2, trace, report: false, reload: true, campaign: true);
                 resumes++;
             }
         }

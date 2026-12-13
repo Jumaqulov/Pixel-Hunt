@@ -39,6 +39,101 @@ entry(module,async(browser,width)=>{
  }
 });
 
+// The gold heading is shared by all languages. Look only at the top of
+// the notice, away from the cards, counters and single-line feedback.
+async function hasLesson({p,g}){
+ const clip={...g.notice,height:Math.floor(g.notice.height/2)};
+ const png=await p.screenshot({clip});
+ return p.evaluate(async url=>{
+  const img=new Image();img.src=url;await img.decode();
+  const canvas=document.createElement('canvas');
+  canvas.width=img.width;canvas.height=img.height;
+  const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);
+  const data=ctx.getImageData(0,0,img.width,img.height).data;
+  let gold=0;
+  for(let i=0;i<data.length;i+=4)
+   if(data[i]>225 && data[i+1]>150 && data[i+2]<100)gold++;
+  return gold>15;
+ },'data:image/png;base64,'+png.toString('base64'));
+}
+
+// Compare the same moving ant across v3 checkpoints. A hidden speed-up
+// used to leave both the toolbar and the saved manual boost flag unchanged.
+function observeFullDock(key){
+ const set=Storage.prototype.setItem;
+ const samples=window.fullDockSamples=[];
+ Storage.prototype.setItem=function(k,v){
+  const result=set.call(this,k,v);
+  if(this===localStorage && k===key){
+   const s=JSON.parse(v);
+   if(s.cards.filter(c=>c.seat>=0).length===5 && s.cards.some(c=>c.seat<0))
+    samples.push({at:performance.now(),trips:s.trips.filter(t=>!t.queued)});
+  }
+  return result;
+ };
+}
+
+function fullDockSpeed(samples){
+ const end=samples.at(-1);
+ assert.ok(end && end.at-samples[0].at>3500,'expected a sustained full dock');
+ for(const start of samples){
+  const seconds=(end.at-start.at)/1000;
+  if(seconds<0.5)break;
+  for(const trip of start.trips){
+   const next=end.trips.find(t=>t.target===trip.target);
+   // Checkpoints store distance at the old walking speed, before the 5% adjustment.
+   if(next)return (next.elapsed-trip.elapsed)/(1.05*seconds);
+  }
+ }
+ throw Error('no worker common to the full-dock checkpoints');
+}
+module.exports.fullDockSpeed=fullDockSpeed;
+
+module.exports.guidance=async browser=>{
+ for(const w of [390,907])for(const replay of [false,true]){
+  const s={...fresh(2),fast:false,tutorialDone:false,hintsLeft:3,hintUsed:false};
+  if(replay){s.unlocked=3;s.collection=7}
+  const seed={[K.game]:s,[K.prefs]:{...prefs,reducedMotion:true}};
+  await play(browser,'lesson-'+(replay?'replay':'first'),w,{seed},async t=>{
+   const {tap,g,until,read,reload}=t;
+   await tap(g.play,450);
+   assert.equal(await hasLesson(t),!replay,'opening prompt');
+   for(let i=0;i<4;i++)await tap(g.card(2,2),260);
+   const before=await until(v=>v.cards.filter(c=>c.seat>=0).length===4);
+   assert.equal(before.trips.length,0);
+   assert.equal(await hasLesson(t),!replay,'last slot');
+   await tap(g.tool(0));
+   assert.deepEqual(await read(),before,'the free lesson must not spend a hint');
+   assert.equal(await hasLesson(t),!replay,'requesting a hint');
+   await reload();await tap(g.play,450);
+   assert.equal(await hasLesson(t),!replay,'restored last slot');
+  });
+ }
+ // Check both the notice and the clock after the former acceleration window.
+ const s={...fresh(3),fast:false,countAtDeparture:true};
+ const first=[...s.cards].sort((a,b)=>a.order-b.order).slice(0,5);
+ await play(browser,'lesson-level-four',907,{seed:{[K.game]:s},
+  init:p=>p.addInitScript(observeFullDock,K.game)},async t=>{
+  const {tap,g,until,wait,read}=t;
+  const busy=(v,n)=>v.trips.length>0 && v.cards.filter(c=>c.seat>=0).length===n;
+  await tap(g.play,450);
+  for(const c of first.slice(0,4))await tap(g.card(3,c.lane),260);
+  await until(v=>busy(v,4));
+  assert.equal(await hasLesson(t),false,'no last-slot banner on level four');
+  await tap(g.card(3,first[4].lane));
+  await until(v=>busy(v,5));
+  await wait(4100);
+  assert.ok(busy(await read(),5),'five occupied slots with boxes still queued');
+  assert.equal(await hasLesson(t),false,'no speed-up banner on level four');
+  await tap(g.pause);
+  const speed=fullDockSpeed(await t.p.evaluate(()=>window.fullDockSamples));
+  assert.ok(speed>0.8 && speed<1.2,'expected 1x with a full dock, got '+speed);
+  const paused=await read();
+  assert.equal(paused.fast,false);
+  assert.equal(paused.speedBoostsLeft,1);
+ });
+};
+
 // With only one seat left, a free lesson or an unsolvable turn must never
 // prompt for a rewarded Hint. A real offer would stop gameplay immediately.
 module.exports.lastSeat=async browser=>{
@@ -67,7 +162,7 @@ module.exports.lastSeat=async browser=>{
 };
 
 module.exports.celebrations=async browser=>{
- for(const [level,replay,expected] of [[0,false,1],[1,false,0],[9,false,1],[9,true,0],[39,false,1]]){
+ for(const [level,replay,expected] of [[0,false,1],[1,false,0],[9,false,1],[9,true,0],[39,false,1],[49,false,1]]){
   const state=last(level);
   if(replay){state.collection=2**(level+1)-1;state.unlocked=level+1}
   await play(browser,'celebrate-'+level+(replay?'-replay':''),390,{query:'?cgMock=1',init:p=>

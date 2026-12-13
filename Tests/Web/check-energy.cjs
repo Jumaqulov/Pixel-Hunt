@@ -82,6 +82,32 @@ function installAds(cloud){
 const requests=p=>p.evaluate(()=>(window.adRequests||[]).map(r=>r.kind));
 const signalAd=(p,index,method,error)=>p.evaluate(([i,m,e])=>window.adRequests[i].callbacks[m](e),[index,method,error]);
 
+// Jump only this document's wall clock. Unity's frame time, network timeouts
+// and other WebView scenarios remain on their normal clocks.
+async function nextOfferWindow(t){
+ await t.p.evaluate(()=>{
+  const previous=Date.now;
+  Date.now=()=>previous()+61000;
+ });
+ await t.wait(180);
+}
+
+async function reopenEnergy(t){
+ const before=await requests(t.p);
+ // A cooldown expired with the dialog open. Back must still be Back.
+ await t.tap(t.g.panel(180,380));
+ assert.deepEqual(await requests(t.p),before);
+ await t.tap(t.g.play);
+}
+
+async function assertCoolingDown(t,target){
+ const before=await requests(t.p);
+ await t.tap(target);
+ assert.deepEqual(await requests(t.p),before);
+ assert.equal(await t.p.evaluate(()=>PixelHuntCG.gameplayActive),true,
+  'repeated presses during cooldown must not reopen an ad offer');
+}
+
 async function watch(t,target){
  const before=await requests(t.p);
  await t.tap(target);
@@ -89,7 +115,88 @@ async function watch(t,target){
  await t.tap(t.g.rewardOffer(true));
 }
 
+async function freeBonuses(browser){
+ const index=10,level=levels[index],quarter=Math.ceil(level.ids.length/4);
+ function checkpoint(delivered){
+  const stage={...fresh(index),delivered,fast:false,speedBoostsLeft:0,hintsLeft:0};
+  // Preserve exposed front crates by debiting delivered colours from the back.
+  const spent=new Map();
+  for(const id of delivered){
+   const colour=level.cells[id];
+   spent.set(colour,(spent.get(colour)||0)+1);
+  }
+  for(const box of [...stage.cards].reverse()){
+   const outstanding=spent.get(box.pigment)||0,take=Math.min(outstanding,box.size);
+   spent.set(box.pigment,outstanding-take);
+   box.size-=take;
+  }
+  stage.cards=stage.cards.filter(c=>c.size>0);
+  return inspect(stage);
+ }
+ const stage=checkpoint(level.ids.slice(0,quarter-1));
+ await play(browser,'basic-free-bonuses',390,{query:'?cgBasic=1',init:p=>p.addInitScript(installAds),
+  seed:{[K.game]:stage,[K.prefs]:settings}},async t=>{
+  const {p,g,tap,read,reload,until,shot}=t;
+  await tap(g.play);
+  assert.equal(await p.evaluate(()=>PixelHuntCG.canRequestAd('rewarded')||PixelHuntCG.canRequestAd('midgame')),false);
+  for(const target of [g.tool(0),g.tool(1),g.bonusSeat(0)])await assertCoolingDown(t,target);
+  assert.equal((await read()).bonusSeatMask,0);
+  await shot('before-quarter');
+  await tap(g.card(index,stage.cards[0].lane));
+  await until(s=>s.delivered.length>=quarter && s.hintsLeft===1 && s.speedBoostsLeft===1);
+  await shot('quarter-earned');
+  await tap(g.bonusSeat(0));
+  await until(s=>s.bonusSeatMask===1);
+  await tap(g.bonusSeat(1));
+  await tap(g.tool(1));
+  const spentBoost=inspect(await until(s=>s.fast && s.speedBoostsLeft===0));
+  assert.equal(spentBoost.bonusSeatMask,1);
+  assert.deepEqual(await requests(p),[]);
+  await reload();
+  await tap(g.play);
+  const resumed=inspect(await read());
+  assert.equal(resumed.hintsLeft,1);
+  assert.equal(resumed.speedBoostsLeft,0);
+  assert.equal(resumed.bonusSeatMask,1);
+  await tap(g.tool(3));
+  await tap(g.restart(true));
+  const reset=inspect(await until(s=>s.delivered.length===0));
+  assert.equal(reset.speedBoostsLeft,0);
+  assert.equal(reset.bonusSeatMask,0);
+  assert.equal(reset.hintsLeft,3);
+  assert.deepEqual(await requests(p),[]);
+ });
+ // Five blocked crates would normally lose the round. Keep the neighbours
+ // around their pigments intact so no worker can move until a slot is claimed.
+ const w=level.width,edge=new Set(level.ids.filter(i=>i<w||i>=level.cells.length-w||i%w===0||i%w===w-1)
+  .map(i=>level.cells[i]));
+ const blocked=level.cards.filter(c=>!edge.has(c.pigment)).slice(0,5);
+ assert.equal(blocked.length,5);
+ const sealed=new Set(blocked.map(c=>c.pigment));
+ const stalled=checkpoint(level.ids.filter(i=>![i,i-1,i+1,i-w,i+w].some(id=>sealed.has(level.cells[id])))
+  .slice(0,Math.ceil(level.ids.length/2)));
+ blocked.forEach((c,seat)=>{stalled.cards.find(box=>box.order===c.order).seat=seat});
+ await play(browser,'earned-seats-before-ads',390,{init:p=>p.addInitScript(installAds),
+  seed:{[K.game]:inspect(stalled),[K.prefs]:settings}},async t=>{
+  const {p,g,tap,until,read}=t;
+  await tap(g.play);
+  assert.equal(await p.evaluate(()=>PixelHuntCG.canRequestAd('rewarded')),true);
+  assert.equal(await p.evaluate(()=>PixelHuntCG.gameplayActive),true);
+  const rescued=inspect(await read());
+  assert.deepEqual(rescued.energyState,energy(5));
+  assert.equal(occupied(rescued),5);
+  assert.equal(rescued.trips.length,0);
+  await t.shot('free-seat-prevents-loss');
+  await tap(g.bonusSeat(1));
+  await until(s=>s.bonusSeatMask===2);
+  await tap(g.bonusSeat(0));
+  await until(s=>s.bonusSeatMask===3);
+  assert.deepEqual(await requests(p),[]);
+ });
+}
+
 async function bonusSeats(browser,w,localPreview=false){
+ if(w===390&&!localPreview)await freeBonuses(browser);
  const index=10,level=levels[index];
  const init=p=>localPreview
   ?p.route('https://sdk.crazygames.com/crazygames-sdk-v3.js',route=>route.fulfill({
@@ -111,6 +218,8 @@ async function bonusSeats(browser,w,localPreview=false){
   await tap(g.rewardOffer(false));
   assert.deepEqual(await requests(p),[]);
   assert.deepEqual(await read(),initial);
+  await assertCoolingDown(t,g.bonusSeat(1));
+  await nextOfferWindow(t);
   await watch(t,g.bonusSeat(1));
   assert.deepEqual(await requests(p),['rewarded']);
   await signalAd(p,0,'adStarted');
@@ -120,6 +229,8 @@ async function bonusSeats(browser,w,localPreview=false){
   assert.deepEqual(await p.evaluate(()=>window.playEvents),['start','stop','start','stop','start'],
    'one stop per offer, one resume on cancellation or failed ad');
 
+  await assertCoolingDown(t,g.bonusSeat(0));
+  await nextOfferWindow(t);
   await watch(t,g.bonusSeat(1));
   assert.deepEqual(await requests(p),['rewarded','rewarded']);
   await signalAd(p,0,'adFinished');
@@ -167,6 +278,7 @@ async function bonusSeats(browser,w,localPreview=false){
   if(w===390&&!localPreview){
    // Basic Launch has no rewarded or interstitial ads for the rest of this session.
    const count=(await requests(p)).length;
+   await nextOfferWindow(t);
    await watch(t,g.bonusSeat(0));
    await signalAd(p,count,'adError',{code:'adsDisabled'});
    await signalAd(p,count,'adFinished');
@@ -283,6 +395,8 @@ async function rewardSaveSafety(browser){
 
   await key('f');await key('Enter');
   assert.deepEqual(await requests(p),[],'Enter defaults to cancelling an offer');
+  await assertCoolingDown(t,g.tool(1));
+  await nextOfferWindow(t);
   await key('f');await key('ArrowUp');await key('Enter');
   assert.deepEqual(await requests(p),['rewarded']);
   await signalAd(p,0,'adStarted');
@@ -369,12 +483,15 @@ async function hintPersistence(browser){
   await shot('hint-offer');
   await t.key('Escape');
   assert.deepEqual(await requests(p),[]);
+  await assertCoolingDown(t,g.tool(0));
+  await nextOfferWindow(t);
   await watch(t,g.tool(0));
   assert.deepEqual(await requests(p),['rewarded']);
   await signalAd(p,0,'adStarted');
   await signalAd(p,0,'adError');
   await signalAd(p,0,'adFinished');
   assert.equal((await read()).hintsLeft,0,'a failed request cannot grant a Hint');
+  await nextOfferWindow(t);
   await watch(t,g.tool(0));
   assert.deepEqual(await requests(p),['rewarded','rewarded']);
   await signalAd(p,1,'adStarted');
@@ -389,7 +506,9 @@ async function hintPersistence(browser){
   assert.equal((await read()).hintsLeft,0,'the first press after the ad uses the banked Hint');
   await shot('plus-after-using-rewarded-hint');
 
-  // The last highlight is still on screen, but pressing + opens a new request.
+  // A successful reward must not be immediately followed by another offer.
+  await assertCoolingDown(t,g.tool(0));
+  await nextOfferWindow(t);
   await watch(t,g.tool(0));
   assert.deepEqual(await requests(p),['rewarded','rewarded','rewarded']);
   await signalAd(p,2,'adStarted');
@@ -432,6 +551,7 @@ async function hintNoAd(browser){
   const before=await notice(),state=await read();
   assert.equal(state.hintsLeft+state.speedBoostsLeft,0);
   for(const tool of [0,1]){
+   if(tool===1)await nextOfferWindow(t);
    await watch(t,g.tool(tool));
    await wait(200);
    assert.ok(!before.equals(await notice()),'a failed reload should show an ad error');
@@ -474,10 +594,9 @@ async function productionRewards(browser){
  const level=10,decoy=fresh(5);
  const cloud={[K.game]:{...fresh(level),fast:false,speedBoostsLeft:0,hintsLeft:0,energyState:energy(0)},
   [K.prefs]:settings};
- const init=save=>async p=>{
-  await p.addInitScript(()=>Object.defineProperty(document,'referrer',{value:'https://www.crazygames.com/preview/'}));
-  await p.addInitScript(installAds,save);
- };
+ // Use the SDK's production data path on loopback. A CrazyGames referrer
+ // deliberately enforces the shipped Basic Launch build's no-ad policy.
+ const init=save=>p=>p.addInitScript(installAds,save);
  const checkpoint=p=>p.evaluate(k=>JSON.parse(sessionStorage.getItem(k)),K.game);
  await play(browser,'production-reward-callbacks',390,{seed:{[K.game]:decoy},init:init(cloud)},async t=>{
   const {p,g,tap,read,reload,shot,wait}=t;
@@ -489,6 +608,11 @@ async function productionRewards(browser){
    return index;
   };
   async function reward(click,key,expected,rejectPromise=false){
+   if((await requests(p)).length){
+    await nextOfferWindow(t);
+    // The long sequence crosses a 10-minute regeneration boundary.
+    await wait(1100);
+   }
    const prior=await readCloud();
    if(rejectPromise)await p.evaluate(()=>{window.rejectNextRewardedAd=true});
    const failed=await begin(click);
@@ -501,6 +625,8 @@ async function productionRewards(browser){
     assert.equal(checked.collection,prior.collection);
     assert.deepEqual(checked.cards,prior.cards);
    }else assert.deepEqual(checked,prior);
+   await nextOfferWindow(t);
+   if(key==='energyState')await reopenEnergy(t);
    const accepted=await begin(click);
    await signalAd(p,failed,'adFinished');
    await signalAd(p,accepted,'adStarted');
@@ -534,8 +660,8 @@ async function productionRewards(browser){
  });
 
  const lossLevel=2,lossCloud={[K.game]:{...fresh(lossLevel),fast:false,hintsLeft:0,energyState:energy(1)},[K.prefs]:settings};
- await play(browser,'production-loss-ad',390,{init:init(lossCloud)},async t=>{
-  const {p,g,tap,w,h,shot}=t;
+ await play(browser,'production-free-loss-retry',390,{init:init(lossCloud)},async t=>{
+  const {p,g,tap,shot}=t;
   await tap(g.play);
   // The free opening and last-seat lessons must not solicit a rewarded hint
   // when stock is empty. A stray confirmation would block the next card.
@@ -549,21 +675,35 @@ async function productionRewards(browser){
   assert.equal(lost.hintsLeft,0);
   assert.equal(lost.hintUsed,false);
   assert.deepEqual(lost.energyState,energy(0,true));
-  await tap([w/2,h/2+48*Math.min(w/358,h/692)]);
-  assert.deepEqual(await requests(p),['rewarded']);
-  assert.deepEqual(await checkpoint(p),lost);
-  await signalAd(p,0,'adStarted');
-  await signalAd(p,0,'adFinished');
-  await p.waitForFunction(k=>JSON.parse(sessionStorage.getItem(k)).energyState?.energy===2,K.game);
-  const reset=await checkpoint(p);
-  assert.deepEqual(reset.energyState,energy(2));
-  assert.equal(occupied(reset),0);
+  for(let attempt=0;attempt<2;attempt++){
+   await shot('no-ad-on-loss-'+attempt);
+   await tap(g.loss);
+   await p.waitForFunction(k=>JSON.parse(sessionStorage.getItem(k)).energyState?.energy===1,K.game);
+   const reset=await checkpoint(p);
+   assert.deepEqual(reset.energyState,energy(1));
+   assert.equal(occupied(reset),0);
+   assert.deepEqual(await requests(p),[]);
+   if(attempt===0){
+    for(let i=0;i<5;i++)await tap(g.card(lossLevel,2));
+    await p.waitForFunction(k=>JSON.parse(sessionStorage.getItem(k)).energyState?.penalized,K.game);
+   }
+  }
   await shot('loss-recovered');
  });
 }
 
 async function speedBoost(browser){
- const level=0,readyToFinish={...last(level),fast:false};
+ await play(browser,'first-picture-no-ad',390,{init:p=>p.addInitScript(installAds)},async t=>{
+  await t.tap(t.g.play);
+  await t.key('f');
+  await t.key('f');
+  assert.equal(await t.p.evaluate(()=>PixelHuntCG.gameplayActive),true,
+   'two speed presses must not open a reward dialog on a fresh campaign');
+  await t.tap(t.g.card(0,0));
+  await t.until(s=>s.trips.length>0);
+  assert.deepEqual(await requests(t.p),[]);
+ });
+ const level=1,readyToFinish={...last(level),fast:false};
  await play(browser,'speed-boost',390,{seed:{
   [K.game]:readyToFinish,[K.prefs]:settings
  },init:p=>p.addInitScript(installAds)},async t=>{
@@ -598,7 +738,7 @@ async function speedBoost(browser){
   await reload();await tap(g.play);
   await state(true,1);
   await tap(g.card(level,readyToFinish.cards[0].lane));
-  await until(s=>s.collection===1);
+  await until(s=>s.collection===2**(level+1)-1);
   await tap(g.album(180,539));
   // The reload starts a new SDK session, so the normal midgame ad can run.
   if((await read()).level===level){
@@ -606,7 +746,7 @@ async function speedBoost(browser){
    await signalAd(p,0,'adStarted');
    await signalAd(p,0,'adFinished');
   }
-  await until(s=>s.level===1);
+  await until(s=>s.level===level+1);
   await state(false,1);
   await shot('next-round-normal-with-stock');
 
@@ -614,12 +754,14 @@ async function speedBoost(browser){
   await tap(g.tool(3));await state(true,0);
   await tap(g.restart(true));await state(false,0);
   const ad=(await requests(p)).length;
+  await nextOfferWindow(t);
   await watch(t,g.tool(1));
   assert.equal((await requests(p))[ad],'rewarded');
   await signalAd(p,ad,'adStarted');
   await signalAd(p,ad,'adError');
   await signalAd(p,ad,'adFinished');
   await state(false,0);
+  await nextOfferWindow(t);
   await watch(t,g.tool(1));
   assert.equal((await requests(p))[ad+1],'rewarded');
   await signalAd(p,ad+1,'adStarted');
@@ -691,6 +833,8 @@ async function ads(browser){
   assert.deepEqual(await calls(),['rewarded']);
   await shot('request-in-flight');
   await wait(15800);
+  await nextOfferWindow(t);
+  await reopenEnergy(t);
   await clickAd();
   assert.deepEqual(await calls(),['rewarded','rewarded']);
   await callback(0,'adFinished');
@@ -699,6 +843,8 @@ async function ads(browser){
   await callback(1,'adError');
   assert.deepEqual((await read()).energyState,energy(0));
   await shot('free-retry-still-offered');
+  await nextOfferWindow(t);
+  await reopenEnergy(t);
   await clickAd();
   await callback(2,'adStarted');
   await callback(2,'adFinished');

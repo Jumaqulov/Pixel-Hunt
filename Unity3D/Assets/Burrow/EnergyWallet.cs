@@ -2,6 +2,26 @@ using System;
 
 namespace MosaicBurrow
 {
+    // Only a newly delivered pixel can cross a milestone. No second reward on reload.
+    internal static class DeliveryRewards
+    {
+        internal static int Quarter(int pixels, int total) => pixels * 4 / total;
+        internal static int Milestone(int pixels, int total)
+        {
+            if (pixels <= 0 || pixels >= total) return 0;
+            int quarter = Quarter(pixels, total);
+            return quarter != Quarter(pixels - 1, total) ? quarter : 0;
+        }
+    }
+
+    // One session-wide pause between offers, including cancellations and failed requests.
+    internal sealed class AdCadence
+    {
+        private long nextOffer;
+        internal bool Ready(bool firstPictureComplete, long now) => firstPictureComplete && now >= nextOffer;
+        internal void EndOffer(long now) => nextOffer = now + 60;
+    }
+
     // Tracks the player's 5/5 retry energy wallet with 10-minute automatic regeneration.
     internal sealed class EnergyWallet
     {
@@ -103,16 +123,16 @@ namespace MosaicBurrow
     internal readonly struct StarLedger
     {
         internal const int MaxStarsPerLevel = 3;
-        private const int MaxLevels = 40;
-        // Preserve v3's original boundary. Each JSON number is individually exact in JavaScript.
+        private const int MaxLevels = 50;
+        // Preserve v3's original split. The 52-bit and 48-bit fields are both exact in JavaScript.
         private const int LowLevels = 26;
         private const long LowMask = (1L << (LowLevels * 2)) - 1;
-        private const int HighMask = (1 << ((MaxLevels - LowLevels) * 2)) - 1;
+        private const long HighMask = (1L << ((MaxLevels - LowLevels) * 2)) - 1;
 
         internal long Low { get; }
-        internal int High { get; }
+        internal long High { get; }
 
-        internal StarLedger(long low, int high)
+        internal StarLedger(long low, long high)
         {
             Low = low & LowMask;
             High = high & HighMask;
@@ -123,7 +143,7 @@ namespace MosaicBurrow
 
         private int Raw(int levelIndex) => levelIndex < LowLevels
             ? (int)((Low >> (levelIndex * 2)) & 3)
-            : (High >> ((levelIndex - LowLevels) * 2)) & 3;
+            : (int)((High >> ((levelIndex - LowLevels) * 2)) & 3);
 
         internal int Get(long collectedMask, int levelIndex)
         {
@@ -144,7 +164,7 @@ namespace MosaicBurrow
                 return new StarLedger((Low & ~(3L << shift)) | ((long)clamped << shift), High);
             }
             int highShift = (levelIndex - LowLevels) * 2;
-            return new StarLedger(Low, (High & ~(3 << highShift)) | (clamped << highShift));
+            return new StarLedger(Low, (High & ~(3L << highShift)) | ((long)clamped << highShift));
         }
 
         internal StarLedger Sanitize(long collectedMask, int levelCount)

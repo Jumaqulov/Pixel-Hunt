@@ -65,14 +65,12 @@ namespace MosaicBurrow
                 musicStarted=true;
                 music.Play();
             }
-            if(AudioSilenced)
-            {
-                if(music!=null)music.volume=0f;
-                return;
-            }
+            if(!musicStarted || AudioSilenced)return;
             float duck=Time.unscaledTime<duckUntil && EffectsLevel>0 ? .29f : 1f;
             float target=Mathf.Max(0,MusicLevel)*.25f*.78f*duck;
-            music.volume=Mathf.MoveTowards(music.volume,target,Time.unscaledDeltaTime*3);
+            float current=music.volume;
+            if(!Mathf.Approximately(current,target))
+                music.volume=Mathf.MoveTowards(current,target,Time.unscaledDeltaTime*3);
         }
 
         private void SoundBead(bool arrival)

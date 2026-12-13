@@ -488,13 +488,7 @@ def make_medallions_and_chrome() -> None:
         al.alpha_composite(front, (8, 8))
         al.resize((128, 128), Image.Resampling.LANCZOS).save(TRAY / fname, optimize=True)
 
-    # 6. Gameplay golden circular Restart arrow (128x128)
-    rs = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
-    rd = ImageDraw.Draw(rs)
-    rd.arc((44, 48, 212, 216), -50, 255, fill=navy, width=42)
-    rd.arc((48, 52, 208, 212), -50, 255, fill=gold_mid, width=26)
-    rd.polygon([(140, 32), (206, 58), (160, 108)], fill=gold_hi, outline=navy, width=8)
-    rs.resize((128, 128), Image.Resampling.LANCZOS).save(TRAY / "restart.png", optimize=True)
+    # 6. restart.png is the authored source shared with the menu atlas.
 
     # 7. Crisp 8-tooth Silver-Blue 3D Cogwheel (tab_gear.png, 128x128)
     gr = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
@@ -656,7 +650,7 @@ def make_medallions_and_chrome() -> None:
 
 
 def make_modal_chrome() -> None:
-    """Sculpted 3D gold/cobalt modal cabinet, title ribbon, crimson close medallion & white MenuIcons."""
+    """Sculpted 3D gold/cobalt modal cabinet, title ribbon, crimson close medallion & menu icons."""
     TRAY.mkdir(parents=True, exist_ok=True)
     navy = "#082056"
     gold_hi = "#FFF4A6"
@@ -744,7 +738,11 @@ def make_modal_chrome() -> None:
         cld.ellipse((ex - 10, ey - 10, ex + 10, ey + 10), fill="#FFFFFF")
     cl.resize((128, 128), Image.Resampling.LANCZOS).save(TRAY / "close_btn.png", optimize=True)
 
-    # 4. Crisp Pure-White MenuIcons.png (700x100) so UI tints cleanly with zero brown artifacts
+    make_menu_icons()
+
+
+def make_menu_icons() -> None:
+    """Pack the HUD restart art alongside the six tintable menu symbols."""
     icons = Image.new("RGBA", (700, 100), (255, 255, 255, 0))
     wh = "#FFFFFF"
     for n in range(7):
@@ -768,9 +766,9 @@ def make_modal_chrome() -> None:
                 poly([(50 + x * cos(a) - y * sin(a), 50 + x * sin(a) + y * cos(a)) for x, y in [(26, -11), (45, -8), (45, 8), (26, 11)]])
             oval(50, 50, 35, wh)
             oval(50, 50, 16, (255, 255, 255, 0))
-        elif n == 3:  # Restart circular arrow
-            d.arc((48, 48, 352, 352), -110, 170, fill=wh, width=54)
-            poly([(14, 12), (56, 44), (10, 56)])
+        elif n == 3:  # MenuUI.Symbol.Restart
+            with Image.open(TRAY / "restart.png") as restart:
+                tile = restart.convert("RGBA")
         elif n == 4:  # Home house
             poly([(4, 48), (50, 8), (96, 48), (82, 48), (82, 88), (58, 88), (58, 58), (42, 58), (42, 88), (18, 88), (18, 48)])
         elif n == 5:  # Back arrow

@@ -6,6 +6,10 @@ namespace MosaicBurrow
 {
     internal sealed class GladeArt
     {
+        // Rendering many FBX children is expensive in WebGL even with a mouse.
+        // Keep this separate from the mobile UI, DPR and idle redraw policies.
+        internal static bool SharedGeometry => Application.platform == RuntimePlatform.WebGLPlayer || CrazyPortal.MobileRendering;
+
         private readonly Shader shader;
         private Light rimLight;
         private Material floorMaterial;
@@ -65,7 +69,7 @@ namespace MosaicBurrow
             sun.transform.rotation = Quaternion.Euler(48,-42,0);
             sun.color = new Color(1f,.96f,.91f);
             sun.intensity = 1.02f;
-            sun.shadows = LightShadows.Soft;
+            sun.shadows = CrazyPortal.MobileRendering ? LightShadows.None : LightShadows.Soft;
             sun.shadowStrength = .52f;
             sun.shadowBias = 0.032f;
             sun.shadowNormalBias = 0.33f;
@@ -75,6 +79,15 @@ namespace MosaicBurrow
             rim.transform.rotation = Quaternion.Euler(34, 145, 0);
             rim.color = new Color(0.73f, 0.89f, 1f);
             rim.intensity = .19f;
+            if(SharedGeometry)
+            {
+                // One pixel light and one shadow region cover the fixed camera.
+                // Phones keep shadows disabled, desktop keeps soft shadows.
+                if (!CrazyPortal.MobileRendering) QualitySettings.shadowCascades = 0;
+                QualitySettings.pixelLightCount = 1;
+                sun.renderMode = LightRenderMode.ForcePixel;
+                rim.renderMode = LightRenderMode.ForceVertex;
+            }
             rimLight = rim;
         }
 
@@ -169,12 +182,12 @@ namespace MosaicBurrow
                 float dot=Bell((x-.17f)/.035f)*Bell((y-.285f)/.042f);
                 float shine=.74f*glint+.55f*dot+.17f*Bell((y-.15f)/.17f)*(1-.56f*x)
                     +.12f*Bell((y-.82f)/.045f)*Bell((x-.69f)/.21f);
-                mask[j*FinishSize+i]=new Color(shade,Mathf.Clamp01(shine)*lip,0);
+                mask[j*FinishSize+i]=new Color(shade,Mathf.Clamp01(shine)*lip,Mathf.Clamp01(edge));
             }
             return mask;
         }
 
-        internal void ConfigureEnamel(Material paint,Color32[] mask)
+        internal Material ConfigureEnamel(Material paint,Color32[] mask)
         {
             Color dye=paint.color;
             var pixels=new Color32[mask.Length];
@@ -183,6 +196,20 @@ namespace MosaicBurrow
             paint.color=Color.white;
             paint.mainTexture=Finish(paint.name+" glaze",pixels);
             paint.SetFloat("_Glossiness",.55f);
+
+            // The blue channel stores distance to the rounded edge. Only carried
+            // tiles get a two-tone rim, baked once per pigment into the same draw.
+            var cargo=new Material(paint) { name=paint.name+" cargo" };
+            // Give more of the narrow rim to whichever band contrasts with the dye.
+            float outline=dye.grayscale>=.5f ? .095f : .06f;
+            for(int i=0;i<mask.Length;i++)
+            {
+                float edge=mask[i].b/255f;
+                if(edge<outline) pixels[i]=new Color32(15,12,35,255);
+                else if(edge<.155f) pixels[i]=new Color32(255,252,240,255);
+            }
+            cargo.mainTexture=Finish(cargo.name+" glaze",pixels);
+            return cargo;
         }
 
         internal void ConfigureTray(Material trim,Material inset,Material bed)

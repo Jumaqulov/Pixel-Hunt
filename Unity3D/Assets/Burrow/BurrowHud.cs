@@ -21,7 +21,9 @@ namespace MosaicBurrow
         private Vector2 pressedAt;
         private int lastProg=-1, lastTot=-1, lastEnergy=-1, lastMaxEnergy=-1, lastLvl=-1;
         private string lastLang, lastTimerSrc, cachedProgress="", cachedEnergy="", cachedLevel="", cachedHudTimer="";
-        private static readonly Vector2[] StrokeOffsets={new(-1,0),new(1,0),new(0,-1),new(0,1),new(0,1.5f)};
+        private static readonly Vector2[] StrokeOffsets=CrazyPortal.MobileRendering
+            ? new Vector2[]{new(0,1.5f)}
+            : new Vector2[]{new(-1,0),new(1,0),new(0,-1),new(0,1),new(0,1.5f)};
 
         private static Color Hex(string s){ColorUtility.TryParseHtmlString(s,out var c);return c;}
         private static readonly Color Ink=Hex("#102961"), Cream=Hex("#F3F8FF"), SubText=Hex("#DCEAFF"),
@@ -100,6 +102,9 @@ namespace MosaicBurrow
         private void OnGUI()
         {
             if(game.Tray==null)return;
+            // The HUD uses fixed rectangles. Only a deferred short tap needs
+            // the layout pass to finish after the depressed state was painted.
+            if(GladeArt.SharedGeometry && Event.current.type==EventType.Layout && !MenuKeys.NeedsLayout)return;
             if(display==null)display=new GUIStyle{clipping=TextClipping.Clip};
             display.font=Words.Display;
             var e=Event.current;
@@ -144,6 +149,15 @@ namespace MosaicBurrow
             {
                 TrackCard(l);
                 bool confirming=game.RestartOpen, stuck=game.NoMoves;
+                // The album already has a full-page header. Keep the caller's
+                // logo, gear and HUD out of the space behind its counters.
+                if(game.CollectionOpen && !game.AdWatching)
+                {
+                    MenuUI.DrawBackdrop(l);
+                    MenuUI.DrawModalCurtain(l);
+                    PostcardUI.Draw(game,l);
+                    return;
+                }
                 bool modalOverGame=!game.HomeOpen && (game.AdWatching || confirming || game.OverlayOpen || stuck);
                 if(modalOverGame)
                 {
@@ -152,17 +166,16 @@ namespace MosaicBurrow
                     else if(game.RewardOfferOpen || confirming)ConfirmDialog(l,game.RewardOfferOpen);
                     else if(game.OverlayOpen)
                     {
-                        if(game.CollectionOpen || game.Cleared)PostcardUI.Draw(game,l);
+                        if(game.Cleared)PostcardUI.Draw(game,l);
                         else MenuUI.Draw(game,l);
                     }
                     else Retry(l);
                     return;
                 }
-                if(game.HomeOpen && (game.CollectionOpen || game.AdWatching))
+                if(game.HomeOpen && game.AdWatching)
                 {
                     MenuUI.DrawBlurredHome(game,l);
-                    if(game.AdWatching)MenuUI.DrawAdOverlay(game,l);
-                    else PostcardUI.Draw(game,l);
+                    MenuUI.DrawAdOverlay(game,l);
                     return;
                 }
                 if(game.OverlayOpen)
@@ -381,49 +394,36 @@ namespace MosaicBurrow
                     Face state=game.SlotWorking(slot)?Face.Working:Face.Waiting;
                     Piece(Inset(r,1f,1f),hit,slot.Pigment,slot.Left,state,false);
                 }
-                else
-                {
-                    DrawCrateNumber(Inset(dst,1f,1f),slot.Left);
-                    if(Event.current.type==EventType.Repaint)SeatState(dst,game.SlotWorking(slot));
-                }
+                else DrawCrateNumber(Inset(dst,1f,1f),slot.Left);
             }
         }
 
         private static Rect BonusPlayIcon(Rect r) => new(r.center.x-10.5f,r.y+2f,21f,21f);
         private static Rect LockedSeatIcon(Rect r) => new(r.center.x-10f,r.center.y-10f,20f,20f);
 
-        private static void SeatState(Rect face,bool active)
-        {
-            Rect mark=new(face.xMax-13,face.y-3,15,15);
-            Box(mark,Deep,7.5f);
-            if(active)
-            {
-                // Arrow for a moving load, pause bars for a waiting box.
-                for(int i=0;i<5;i++)Box(new(mark.x+5+i,mark.y+3+i,1.5f,9-2*i),Aqua,0);
-            }
-            else
-            {
-                Box(new(mark.x+4,mark.y+4,2.5f,7),Gold,0);
-                Box(new(mark.x+8.5f,mark.y+4,2.5f,7),Gold,0);
-            }
-        }
-
         private void DrawLockedSeat(Rect hit,Rect face,int seat)
         {
             if(Event.current.type!=EventType.Repaint)return;
             if(hit.Contains(Event.current.mousePosition) && Input.GetMouseButton(0)) face.y+=1f;
             Box(new Rect(face.x,face.y+2f,face.width,face.height),Deep,9f);
+            bool ready=!game.Tray.SupplyEmpty && game.EarnedSeat(seat);
             bool offered=game.CanOfferBonusSeatAd(seat);
-            Box(face,offered?Glow:DockRim,9f);
-            Box(Inset(face,1.4f,1.4f),SlotWell,7.6f);
-            if(!offered)
+            Box(face,ready?Gold:offered?Glow:DockRim,9f);
+            Box(Inset(face,1.4f,1.4f),ready?Green:SlotWell,7.6f);
+            if(ready)
+            {
+                StrokedLabel(face,"+1",18,Color.white,Deep);
+                return;
+            }
+            if(game.Tray.SupplyEmpty)
             {
                 if(padlock!=null)GUI.DrawTexture(LockedSeatIcon(face),padlock);
                 return;
             }
-            if(playTriangle!=null)GUI.DrawTexture(BonusPlayIcon(face),playTriangle);
-            if(padlock!=null)GUI.DrawTexture(new Rect(face.xMax-15f,face.y+3f,13f,13f),padlock);
-            StrokedLabel(new Rect(face.x+1f,face.yMax-17f,face.width-2f,15f),"+1",12,Color.white,Deep);
+            if(offered && playTriangle!=null)GUI.DrawTexture(BonusPlayIcon(face),playTriangle);
+            else if(padlock!=null)GUI.DrawTexture(new Rect(face.center.x-8f,face.y+3f,16f,16f),padlock);
+            string threshold=game.FreeSeatPercent(seat)==25?"25%":"50%";
+            StrokedLabel(new Rect(face.x+1f,face.yMax-17f,face.width-2f,15f),threshold,12,Color.white,Deep);
         }
 
         private void Highlight(Rect hit)
@@ -459,7 +459,7 @@ namespace MosaicBurrow
                     e.mousePosition.x<0 || e.mousePosition.x>=clip.width ||
                     e.mousePosition.y<0 || e.mousePosition.y>=clip.height))return;
                 bool full=paint && game.Tray.FreeSlot<0;
-                int lesson=paint?game.LessonLane:-1;
+                int lesson=paint?game.AutomaticLessonLane:-1;
                 for(int col=0;col<cols;col++)
                 {
                     float t=Flight(col);
@@ -519,8 +519,9 @@ namespace MosaicBurrow
         private void Retry(BurrowLayout l)
         {
             float cx=l.Width*0.5f, cy=l.Height*0.5f;
-            bool empty=game.OutOfEnergy, offerAd=empty && game.CanWatchRewardedAd;
-            float cabH=offerAd?280f:222f;
+            // The automatic loss screen is always ad-free, including consecutive free retries.
+            bool empty=game.OutOfEnergy;
+            const float cabH=222f;
             float topY=cy-(20f+cabH)*0.5f;
             Rect rib=new(cx-116f,topY,232f,52f);
             Rect cab=new(cx-160f,topY+20f,320f,cabH);
@@ -540,8 +541,8 @@ namespace MosaicBurrow
             Rect ePill=new(cx-118f,cab.y+56f,236f,27f);
             Box(ePill,empty?Hex("#FF647C"):DockRim,14);
             Box(Inset(ePill,1.5f,1.5f),empty?Hex("#5A1428"):Hex("#102754"),12.5f);
-            if(empty && (game.SaveFailed || game.AdErrorNotice))
-                StrokedLabel(Inset(ePill,6,0),game.SaveFailed?Words.SaveBeforeAd:game.AdErrorText,13,Color.white,Deep);
+            if(game.SaveFailed)
+                StrokedLabel(Inset(ePill,6,0),Words.GameNotSaved,13,Color.white,Deep);
             else
                 DrawBoltLabel(ePill,"-1   ·   "+game.Energy+"/"+game.MaxEnergy,14,18f,5f);
 
@@ -555,15 +556,7 @@ namespace MosaicBurrow
                 else game.RestartAfterLoss();
                 return;
             }
-            if(offerAd)
-            {
-                Rect ad=new(button.x,cab.y+154f,button.width,button.height);
-                Rect adCap=EnamelKey.Draw(ad,EnamelKey.Emerald);
-                StrokedLabel(Inset(adCap,14f,0f),Words.WatchAdBtn,18,Color.white,EnamelKey.StrokeFor(EnamelKey.Emerald));
-                if(MenuKeys.Button(ad)){game.StartRewardedAd();return;}
-            }
-
-            Rect homeBtn=new(cx-128f,cab.y+(offerAd?212f:154f),256f,48f);
+            Rect homeBtn=new(cx-128f,cab.y+154f,256f,48f);
             Rect homeCap=EnamelKey.Draw(homeBtn,EnamelKey.Sapphire);
             StrokedLabel(Inset(homeCap,14f,0f),Words.Home,17,Color.white,EnamelKey.StrokeFor(EnamelKey.Sapphire));
             if(MenuKeys.Button(homeBtn))game.GoHome();

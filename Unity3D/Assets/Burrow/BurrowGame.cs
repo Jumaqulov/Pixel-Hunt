@@ -25,7 +25,9 @@ namespace MosaicBurrow
         // Departure-count v3 checkpoints measure route progress at this speed.
         private float CheckpointWalkSpeed => LegacyWalkSpeed * 1.12f;
         private float WalkSpeed => CheckpointWalkSpeed * 1.05f;
-        private float GaitSpeed => (EffectiveFast ? 1.8f : .9f) * (WalkSpeed / 1.55f);
+        // A manual boost and the free final delivery share one multiplier.
+        private float SpeedMultiplier => EffectiveFast ? 2f : 1f;
+        private float GaitSpeed => .9f * SpeedMultiplier * (WalkSpeed / 1.55f);
         private const float TraySurface = 0.081f;
         public static readonly string[] CrewNames = BerryPicture.Names;
         public static readonly string[] CrewColors = BerryPicture.Hex;
@@ -130,6 +132,12 @@ namespace MosaicBurrow
             }
         }
 
+        // Most frames only the ants move. Cache what each seat actually
+        // displayed so the warning pulse and new arrivals still update.
+        private readonly (bool open,bool bonus,bool preferred,int pigment,bool working,float pulse)[] dockStates =
+            new (bool,bool,bool,int,bool,float)[ColorTray.MaxSlotCount];
+        private float dockPulse = -1f;
+
         private void SyncDock3D()
         {
             if (dockRoot == null || Tray == null) return;
@@ -149,26 +157,33 @@ namespace MosaicBurrow
             bool critical = !GameplayModalOpen && openSeats > 1 && occupied == openSeats - 1 && waiting > 0;
             float warn = critical ? (ReducedMotion ? 0.72f : 0.40f + 0.60f * (0.5f + 0.5f * Mathf.Sin(HudTime * 6.0f))) : 0f;
             Color rimIdle = HexCol("#5E86BC"), wellRimIdle = HexCol("#36598E"), danger = HexCol("#FF5A4E");
-            dockRimMat.color = critical ? Color.Lerp(rimIdle, danger, warn) : rimIdle;
+            if (dockPulse != warn)
+                dockRimMat.color = critical ? Color.Lerp(rimIdle, danger, warn) : rimIdle;
 
             Color aqua = HexCol("#3BE6FF"), gold = HexCol("#FFC92E");
             for (int i = 0; i < ColorTray.MaxSlotCount; i++)
             {
                 bool open = Tray.IsSeatOpen(i);
+                var slot = open ? Tray.Slots[i] : null;
+                bool active = slot != null && SeatSettled(i);
+                bool working = active && ColorTray.IsWorking(slot, navigation);
+                var state = (open, i >= Level.Seats, Tray.Preferred == i, active ? slot.Pigment : -1,
+                    working, slot == null ? warn : 0f);
+                if (dockPulse >= 0 && dockStates[i] == state) continue;
+                dockStates[i] = state;
                 slotRimQuads[i].gameObject.SetActive(open);
                 slotWellQuads[i].gameObject.SetActive(open);
-                var slot = open ? Tray.Slots[i] : null;
                 Color rim = i >= Level.Seats ? gold : wellRimIdle;
                 if (Tray.Preferred == i) rim = aqua;
                 slotRimMats[i].color = (critical && slot == null) ? Color.Lerp(rim, danger, warn) : rim;
-                bool active = slot != null && SeatSettled(i);
                 slotGlowQuads[i].gameObject.SetActive(active);
                 slotTunnelQuads[i].gameObject.SetActive(active);
                 slotCrateQuads[i].gameObject.SetActive(active);
                 if (!active) continue;
                 slotCrateMats[i].mainTexture = crateTextures[slot.Pigment];
-                slotGlowMats[i].color = ColorTray.IsWorking(slot, navigation) ? aqua : gold;
+                slotGlowMats[i].color = working ? aqua : gold;
             }
+            dockPulse = warn;
         }
 
         private float SlotColumnFloat(int slot)
@@ -195,7 +210,7 @@ namespace MosaicBurrow
         internal bool FindRecall(out int seat,out int lane,out int depth) =>
             Tray.FindRecall(navigation,out seat,out lane,out depth);
         internal bool NoMoves => Tray!=null && !Cleared && !Working &&
-            !Tray.HasPlacement(navigation) && !FindRecall(out _,out _,out _);
+            !Tray.HasPlacement(navigation) && !FindRecall(out _,out _,out _) && !CanClaimSeat;
         [SerializeField] private GameObject antPrefab;
         [SerializeField] private AnimationClip walkCycle;
         [SerializeField] private Shader worldShader;
@@ -223,12 +238,14 @@ namespace MosaicBurrow
         }
         private int[,] tileColors;
         private readonly Dictionary<char, Material> picturePaint = new();
+        private readonly Dictionary<char, Material> cargoPaint = new();
         private readonly Dictionary<char, Material[]> tintedAntPaint = new();
         private readonly Material[] antPaint = new Material[8];
         private Transform board;
         private Transform tileRoot;
         private Transform colony;
         private Mesh tileMesh;
+        private float carriedTileScale;
         private Mesh sparkMesh;
         private Camera gladeCamera;
         private float cameraPitch;
@@ -266,6 +283,7 @@ namespace MosaicBurrow
                 Debug.LogError("Assign the CopperAnt model to the Glade scene.");
                 return;
             }
+            if (GladeArt.SharedGeometry) mobileAnt = MobileAnt.TryCreate();
             art = new GladeArt(worldShader);
             art.SetLighting(transform);
             ground=GladeArt.Node("Maple and burrow",transform,Vector3.zero).transform;
@@ -279,10 +297,11 @@ namespace MosaicBurrow
             for(int c=0;c<CrewNames.Length;c++)
             {
                 var paint=art.Material(CrewNames[c],CrewColors[c],.20f);
-                art.ConfigureEnamel(paint,glaze);
-                picturePaint[BerryPicture.Symbols[c]]=paint;
+                char pigment=BerryPicture.Symbols[c];
+                cargoPaint[pigment]=art.ConfigureEnamel(paint,glaze);
+                picturePaint[pigment]=paint;
             }
-            sparkMesh=GladeArt.RoundedBox(new Vector3(.056f,.056f,.056f),.013f);
+            sparkMesh=GladeArt.RoundedBox(new Vector3(.056f,.056f,.056f),.013f,GladeArt.SharedGeometry?1:3);
             CreateCamera();
             BuildDock3D();
             colony = GladeArt.Node("Animated ant colony", transform, Vector3.zero).transform;
@@ -303,7 +322,31 @@ namespace MosaicBurrow
             Input.simulateMouseWithTouches = true;
 #if UNITY_WEBGL && !UNITY_EDITOR
             WebGLInput.captureAllKeyboardInput = false;
+            if (!CrazyPortal.MobileRendering) WarmBoard();
 #endif
+        }
+
+        // Compile the board, dock and worker passes while the loader is still
+        // visible. Render the real materials once without advancing the round.
+        private void WarmBoard()
+        {
+            Actor preview = mobileAnt != null ? CreateAnt(AntScale, BerryPicture.Symbols[0]) : null;
+            if (preview != null) preview.Object.transform.position = board.position + Vector3.up;
+            var previous = RenderTexture.active;
+            var target = RentBlurRt(64, 64, 16);
+            try
+            {
+                gladeCamera.enabled = false;
+                gladeCamera.targetTexture = target;
+                gladeCamera.Render();
+            }
+            finally
+            {
+                gladeCamera.targetTexture = null;
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(target);
+                Retire(preview);
+            }
         }
 
         private void CreateTray(GladeArt art)
@@ -313,19 +356,19 @@ namespace MosaicBurrow
                 Mathf.Lerp(72f,57f,Mathf.InverseLerp(8.6f,10.34f,Height*Cell));
             gladeCamera.transform.rotation=Quaternion.Euler(cameraPitch,180,0);
             board = GladeArt.Node("Maple picture loom", transform, new(0,.015f,0)).transform;
-            float w = Width*Cell, h = Height*Cell;
             beadIds=new int[Height,Width];tileColors=new int[Height,Width];
             navigation=new MosaicRoutes(Width,Height,CrewNames.Length);
-            float arenaHalfW=Mathf.Max(w*0.5f+FrameMargin+0.65f,5.65f);
-            float arenaMinZ=-h*0.5f-FrameMargin-0.22f;
-            float arenaMaxZ=h*0.5f+2.45f;
-            arenaPlateMesh=GladeArt.ArenaPlate(arenaHalfW,arenaMinZ,arenaMaxZ,NestZ,.70f,.70f*.48f,.56f);
-            arenaUndercutMesh=GladeArt.ClosedFrameRail(arenaHalfW,arenaMinZ,arenaMaxZ,.56f,.18f,.085f);
-            arenaBezelMesh=GladeArt.ClosedFrameRail(arenaHalfW,arenaMinZ,arenaMaxZ,.56f,.165f,.095f);
+            // UpdateViewport builds all three meshes once the final aspect is known.
             arenaPlateFilter=GladeArt.Shape("Arena plate",board,arenaPlateMesh,bed,new(0,-.020f,0),Vector3.one,false).GetComponent<MeshFilter>();
             arenaUndercutFilter=GladeArt.Shape("Arena undercut",board,arenaUndercutMesh,inset,new(0,.025f,0),Vector3.one,false).GetComponent<MeshFilter>();
             arenaBezelFilter=GladeArt.Shape("Arena cobalt bezel",board,arenaBezelMesh,trim,new(0,.095f,0),Vector3.one).GetComponent<MeshFilter>();
-            tileMesh=GladeArt.RoundedBox(new Vector3(Cell*.963f,.12f,Cell*.963f),Mathf.Min(.052f,Cell*.13f),2);
+            bool compact=CrazyPortal.MobileRendering || (GladeArt.SharedGeometry && Cell < .24f);
+            float side=compact ? Cell : Cell*.963f;
+            // Keep the rim readable on dense mosaics, aiming for .25 world units
+            // without ever exceeding 1.7 tiles, even on future smaller grids.
+            carriedTileScale=Mathf.Clamp(.25f/side,1.4f,1.7f);
+            const float thickness=.12f;
+            tileMesh=GladeArt.RoundedBox(new Vector3(side,thickness,side),Mathf.Min(.052f,Cell*.13f),GladeArt.SharedGeometry?1:2);
             tileRoot=GladeArt.Node("Individual mosaic pieces",board,Vector3.zero).transform;
             var groups = new List<Vector3>[CrewNames.Length];
             for(int c=0;c<groups.Length;c++)groups[c]=new List<Vector3>();
@@ -337,7 +380,11 @@ namespace MosaicBurrow
                 beadIds[r,c]=groups[pigment].Count;
                 groups[pigment].Add(BoardCell(r,c,.100f));
             }
-            var surface=BeadBatch.VisibleSurface(tileMesh,-gladeCamera.transform.forward);
+            // Let adjacent caps meet. Subpixel gaps expose whole columns of the
+            // pale board without MSAA. The beveled rims still separate the tiles.
+            var surface=compact
+                ? BeadBatch.MobileSurface(side,thickness)
+                : BeadBatch.VisibleSurface(tileMesh,-gladeCamera.transform.forward);
             for(int c=0;c<groups.Length;c++)
                 batches[c]=groups[c].Count==0 ? null : new BeadBatch(tileRoot,surface,picturePaint[BerryPicture.Symbols[c]],groups[c]);
             Destroy(surface);
@@ -448,7 +495,10 @@ namespace MosaicBurrow
             var card=Tray?.Peek(lane,depth);
             if(card==null || OverlayOpen)return;
             if(QueueBlocked(lane,depth)){Notify(()=>Words.FrontFirst);return;}
-            if(Tray.FreeSlot<0)return;
+            if(Tray.FreeSlot<0){
+                if(!Working && CanClaimSeat)Notify(()=>Words.ClaimFreeSeat);
+                return;
+            }
             if(!Usable(lane,depth))
             {
                 Notify(()=>Words.Blocked);return;
@@ -563,9 +613,25 @@ namespace MosaicBurrow
             return worker;
         }
 
+        private float redrawUntil = .5f;
+        private void UpdateMenuRendering()
+        {
+            // Keep polling input at full speed. Idle only on static screens,
+            // never during a move, the postcard sweep, or an ad transition.
+            bool staticMenu = (HomeOpen || PauseOpen) && !AdWatching;
+            if (!staticMenu || Input.touchCount > 0 || Input.anyKey || Input.anyKeyDown ||
+                Input.GetMouseButtonUp(0) || MenuKeys.NeedsLayout ||
+                Screen.width != viewportWidth || Screen.height != viewportHeight)
+                redrawUntil = Time.unscaledTime + .4f;
+            int interval = Time.unscaledTime > redrawUntil ? 4 : 1;
+            if (UnityEngine.Rendering.OnDemandRendering.renderFrameInterval != interval)
+                UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = interval;
+        }
+
         private void Update()
         {
             if (!Ready) return;
+            if (CrazyPortal.MobileRendering) UpdateMenuRendering();
             UpdateSound();
             if (Screen.width != viewportWidth || Screen.height != viewportHeight) UpdateViewport();
             TickRewardedAd();
@@ -575,8 +641,10 @@ namespace MosaicBurrow
             if(OverlayOpen)return;
             PollShortcuts();
             if(OverlayOpen)return;
-            float delta = Time.deltaTime * (EffectiveFast ? 2f : 1f);
+            float delta = Time.deltaTime * SpeedMultiplier;
             waveTime += delta;
+            if (mobileAnt != null && workers.Count > 0)
+                mobileAnt.Step(waveTime * WalkSpeed, ReducedMotion);
             for(int i=workers.Count-1;i>=0;i--)
                 if(MoveAnt(workers[i],delta)) workers.RemoveAt(i);
             if(workers.Count < ConcurrentWorkers && waveTime >= nextDispatch)
@@ -702,6 +770,8 @@ namespace MosaicBurrow
 
         private void OnDestroy()
         {
+            if (CrazyPortal.MobileRendering) UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = 1;
+            mobileAnt?.Dispose();
             ReleaseSceneBlur();
             ReleaseHighlights();
             PostcardUI.ReleasePictures();

@@ -27,6 +27,7 @@ function install({K,mode,cloud}){
    addAuthListener(fn){if(mode==='embedded')throw Error('accounts unavailable');auth=fn}},
   data:mode==='no-module'?undefined:{getItem:read,setItem:write,removeItem:k=>write(k,null)},
   game:{settings:{muteAudio:false},loadingStart(){log('sdk','loadingStart')},loadingStop(){log('sdk','loadingStop')},
+   reportGameCompletedPercentage(n){log('progress',ss.account,n)},
    gameplayStart(){log('sdk','gameplayStart')},gameplayStop(){log('sdk','gameplayStop')},happytime(){log('sdk','happytime')}}
  }};
 }
@@ -55,6 +56,7 @@ async function scenario(browser,mode){
      new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true})))
    })),{focused:true,keys:[true,true,true]});
    assert.equal(await put(K.game,'blank'),0);
+   assert.ok(!(await trace()).some(e=>e[0]==='progress'||e[0]==='set'||e[1]==='loadingStart'));
    if(mode!=='missing-script')assert.deepEqual((await db()).A,cloud);
   }else if(mode==='success'){
    assert.equal(await lang(),'uz');assert.deepEqual(JSON.parse((await db()).A[K.game]),fresh(1));
@@ -69,6 +71,9 @@ async function scenario(browser,mode){
    assert.equal(await lang(),'en');assert.deepEqual((await db()).B,{});
    await tap(g.play);assert.equal(JSON.parse((await db()).B[K.game]).level,0);
    assert.deepEqual((await db()).A,a);await shot('account-b');
+   assert.deepEqual((await trace()).filter(e=>e[0]==='progress'),[
+    ['progress','A',2],['progress','A',2],['progress','B',0]
+   ],'publish the active account album once per load');
   }else if(mode==='embedded'){
    assert.equal(await lang(),'ru');
    const events=async()=>(await trace()).filter(e=>e[0]==='sdk').map(e=>e[1]);
@@ -133,8 +138,8 @@ async function scenario(browser,mode){
 const modes=['success','embedded','throw','false','reject','stale','vanish','read-error','no-module','init-error','missing-script'];
 entry(module,async(browser,mode)=>{for(const m of mode?[mode]:modes)await scenario(browser,m)});
 async function wideAlbum(browser){
- const index=39,fullAlbum=2**40-1;
- const seed={...last(index),fast:false,stars:2**52-1,starsHigh:2**26-1,failedMask:2**32};
+ const index=49,fullAlbum=2**50-1;
+ const seed={...last(index),fast:false,stars:2**52-1,starsHigh:2**46-1,failedMask:2**48+2**32};
  const cloud={[K.game]:JSON.stringify(seed),[K.prefs]:JSON.stringify({...prefs,reducedMotion:true})};
  await play(browser,'sdk-wide-album',390,{init:p=>p.addInitScript(install,{K,mode:'success',cloud})},async t=>{
   const {p,g,tap,reload,shot}=t;
@@ -146,16 +151,21 @@ async function wideAlbum(browser){
    [K.game,fullAlbum],{timeout:35000});
   const completed=inspect(await checkpoint());
   assert.equal(completed.stars,seed.stars);
-  assert.equal(completed.starsHigh,2**28-1);
+  assert.equal(completed.starsHigh,2**48-1);
   assert.equal(completed.failedMask,seed.failedMask);
   await tap(g.album(180,539));
-  await shot('forty-postcards');
+  await shot('fifty-postcards');
   await reload();
+  await tap(g.play);
+  await p.waitForFunction(key=>JSON.parse(JSON.parse(sessionStorage.cloud).A[key]).delivered.length===0,K.game);
   const restored=inspect(await checkpoint());
+  assert.equal(restored.level,index);
   for(const field of ['collection','stars','starsHigh','failedMask'])assert.equal(restored[field],completed[field]);
   const trace=await p.evaluate(()=>JSON.parse(sessionStorage.trace));
   assert.ok(trace.some(event=>event[0]==='set'&&event[2]===K.game));
   assert.ok(!trace.some(event=>event[0]==='raw'));
+  assert.deepEqual(trace.filter(e=>e[0]==='progress').map(e=>e[2]),[98,100,100],
+   'track collected postcards on load, completion and reload, not stars or replays');
  });
 }
 

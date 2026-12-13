@@ -11,10 +11,10 @@ namespace MosaicBurrow
         [Serializable] private sealed class Snapshot
         {
             public int version, level, unlocked, preferred, turn, hintsLeft;
-            public int speedBoostsLeft, bonusSeatMask, starsHigh;
+            public int speedBoostsLeft, bonusSeatMask;
             public bool fast, tutorialDone, hintUsed, countAtDeparture;
             public float nextLaunch;
-            public long collection, failedMask, stars, energyAnchorUtc;
+            public long collection, failedMask, stars, starsHigh, energyAnchorUtc;
             public int[] delivered;
             public ColorTray.SavedCard[] cards;
             public ColorTray.SavedPlan dispatchPlan;
@@ -30,9 +30,10 @@ namespace MosaicBurrow
             public int[] path;
         }
 
-        private const int SaveVersion=3, OriginalAlbumSize=10, FirstExpansionSize=20, PreviousAlbumSize=30;
+        private const int SaveVersion=3, OriginalAlbumSize=10;
         private readonly HashSet<int> delivered=new();
         private long collectedMask, failedMask;
+        private long reportedCollection = -1;
         private StarLedger starLedger;
         private bool dirty, tutorialDone, hintUsed;
         internal int LastEarnedStars { get; private set; } = StarLedger.MaxStarsPerLevel;
@@ -60,6 +61,16 @@ namespace MosaicBurrow
         private int Frontier => NextMissing<0 ? LevelCatalog.All.Length-1 : NextMissing;
         private int Unlocked => Frontier;
 
+        // The album is a validated contiguous prefix. Report it once per session
+        // and after a new postcard commits, including after a failed save retries.
+        private void ReportAlbum()
+        {
+            if(campaignBlocked || campaignWriteFailed || collectedMask==reportedCollection)return;
+            int firstMissing=NextMissing;
+            CrazyPortal.ReportCompletion(firstMissing<0 ? 100 : firstMissing*100/LevelCatalog.All.Length);
+            reportedCollection=collectedMask;
+        }
+
         private void ReadAlbum(Snapshot state)
         {
             int count=LevelCatalog.All.Length;
@@ -70,9 +81,9 @@ namespace MosaicBurrow
             starLedger=new StarLedger(state.stars,state.starsHigh).Sanitize(collectedMask,count);
             failedMask=state.failedMask & albumMask;
             // A completed older catalog saved its last picture as the frontier, even during a replay.
-            bool previousFrontier=state.unlocked==OriginalAlbumSize-1 || state.unlocked==FirstExpansionSize-1 ||
-                state.unlocked==PreviousAlbumSize-1;
-            bool previousAlbumComplete=previousFrontier && mask==(1L<<(state.unlocked+1))-1 && state.level<=state.unlocked;
+            int previousSize=state.unlocked+1;
+            bool previousAlbumComplete=(previousSize is OriginalAlbumSize or 20 or 30 or 40) &&
+                mask==(1L<<previousSize)-1 && state.level<=state.unlocked;
             if((state.unlocked!=Unlocked && !previousAlbumComplete) || state.level<0 || state.level>Frontier)
                 throw new ArgumentException("Level");
         }
@@ -184,6 +195,7 @@ namespace MosaicBurrow
             dirty=false;saveImmediate=false;deliveriesSinceSave=0;
             savedProgress=Progress;savedCarrying=HasCarryingWorker();
             nextCheckpoint=Time.unscaledTime+2.5f;
+            ReportAlbum();
         }
 
         private void FlushCheckpoint()
@@ -229,7 +241,7 @@ namespace MosaicBurrow
                 PrepareLevel(0);
                 Notify(()=>Words.RestoreFailed);
             }
-            finally { SyncPause(); }
+            finally { SyncPause(); ReportAlbum(); }
         }
 
         private void Restore(Snapshot state)

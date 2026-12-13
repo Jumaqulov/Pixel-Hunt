@@ -37,7 +37,8 @@ internal static class VerifyLayout
             (907,510), (1216,684), (1077,606), (821,462), (1366,768), (1920,1080),
             (1536,864), (1280,720), (800,450), (1080,607),
             (320,480), (320,568), (360,640), (375,812), (390,740), (390,844), (412,932),
-            (390,763), (844,369), (1024,1024), (1199,1000), (1200,1000), (1024,768)
+            (390,763), (844,369), (1024,1024), (1199,1000), (1200,1000), (1024,768),
+            (393,695), (820,1180), (1917,976)
         };
         int tested=0;
         foreach (var (width,height) in sizes)
@@ -59,6 +60,32 @@ internal static class VerifyLayout
             Check(Contains(timer,full) && Contains(full,new Rect(222,18,84,28)) &&
                 Contains(timer,new Rect(166,18,140,28)) && full.height >= 48 && timer.xMax < gear.x,
                 "home energy and settings overlap or miss their icon");
+            // Check the artwork's inner paper, not the shadow around the cabinet.
+            var paper = new Rect(34,50,292,424);
+            var rows = new[] { SettingsLayout.Languages, SettingsLayout.Speed,
+                SettingsLayout.Music, SettingsLayout.Effects, SettingsLayout.Motion };
+            var back = SettingsLayout.Back;
+            for (int i=0; i<rows.Length; i++)
+            {
+                var row = rows[i];
+                Check(Contains(paper,row,8) && row.x == back.x && row.width == back.width,
+                    "settings row crosses the cabinet frame");
+                if (i>0) Check(rows[i-1].yMax+6 <= row.y, "settings rows overlap");
+            }
+            for (int i=0; i<3; i++)
+            {
+                var key = SettingsLayout.Language(i);
+                Check(Contains(SettingsLayout.Languages,key,4) && key.height >= 44 &&
+                    (i==0 || SettingsLayout.Language(i-1).xMax+5 <= key.x), "language button spacing");
+            }
+            foreach (var row in new[] { SettingsLayout.Music, SettingsLayout.Effects })
+            {
+                var minus = SettingsLayout.Minus(row);
+                var volume = SettingsLayout.Volume(row);
+                var plus = SettingsLayout.Plus(row);
+                Check(Contains(row,minus,5) && Contains(row,volume,5) && Contains(row,plus,5) &&
+                    minus.xMax+6 <= volume.x && volume.xMax+6 <= plus.x, "volume controls overlap");
+            }
             bool wide = w * 5 >= h * 6;
             for (int i=0; i<LevelCatalog.All.Length; i++)
             {
@@ -94,7 +121,14 @@ internal static class VerifyLayout
                     Check(Contains(screen,l.Tool(tool)) && well.yMax < l.Tool(tool).y, "tool hit rectangle");
             }
             var page = new AlbumLayout(wide);
+            var detail = new AlbumLayout(wide, grid: false);
+            Check(!detail.Wide && detail.Width == 360 && detail.Height == 680, "postcard size");
             var bounds = new Rect(0,0,page.Width,page.Height);
+            Rect number = page.PageNumber;
+            // Include the five-unit card shadow and the taller touch area of Back.
+            Check(page.Tile(AlbumLayout.PicturesPerPage-1).yMax + 5 + 4 <= number.y &&
+                number.yMax + 8 <= page.Back.y && number.center.x == page.Back.center.x,
+                "album page number touches a card or Back");
             for (int t=0; t<AlbumLayout.PicturesPerPage; t++)
             {
                 var tile = page.Tile(t);

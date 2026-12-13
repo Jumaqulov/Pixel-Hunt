@@ -36,20 +36,8 @@ namespace MosaicBurrow
             batches[worker.Delivery.Crew].Take(beadIds[row,column]);
             Actor actor = worker.Actor;
             actor.CargoFilter.sharedMesh = tileMesh;
-            actor.RimFilter.sharedMesh = tileMesh;
-            actor.LipFilter.sharedMesh = tileMesh;
-            Material glaze = picturePaint[worker.Pigment];
-            actor.CargoRenderer.sharedMaterial = glaze;
-            actor.LipRenderer.sharedMaterial = worker.Pigment is 'N' or 'K' ? glaze : antPaint[6];
-
+            actor.CargoRenderer.sharedMaterial = cargoPaint[worker.Pigment];
             worker.PickupPosition = board.TransformPoint(BoardCell(row, column, .100f));
-            worker.PickupRotation = board.rotation;
-            Transform cargo = actor.CargoRoot.transform;
-            cargo.position = worker.PickupPosition;
-            cargo.rotation = worker.PickupRotation;
-            cargo.localScale = Vector3.one / Mathf.Max(0.0001f, actor.Object.transform.localScale.x);
-
-            actor.Rim.SetActive(false);
             actor.CargoRoot.SetActive(true);
             actor.HasCargo = true;
         }
@@ -59,7 +47,7 @@ namespace MosaicBurrow
             float t = (waveTime - worker.Started) * WalkSpeed;
             float outLen = worker.Outbound.Length, inLen = worker.Inbound.Length, totalLen = outLen + inLen;
             bool loaded = t >= outLen;
-            if (loaded && worker.Actor.Cargo == null)
+            if (loaded && !worker.Actor.HasCargo)
             {
                 navigation.Collect(worker.Delivery);
                 AttachCargo(worker);dirty=true;
@@ -73,6 +61,7 @@ namespace MosaicBurrow
                 Progress=delivered.Count;dirty=true;
                 if(!restoring)
                 {
+                    EarnDeliveryBonuses();
                     deliveriesSinceSave++;
                     if(Cleared || savedProgress==0 || (workers.Count<=1 && pending.Count==0))saveImmediate=true;
                 }
@@ -156,13 +145,10 @@ namespace MosaicBurrow
 
             if(loaded)
             {
-                Transform cargo=worker.Actor.Cargo.transform;
+                Transform cargo=worker.Actor.CargoRoot.transform;
                 float lift=Mathf.SmoothStep(0,1,since/.28f);
-                // Keep the direct transfer from mosaic to ant. Only the
-                // overshoot and decorative sway are optional.
                 float bounce=ReducedMotion ? 0 : Mathf.Sin(Mathf.PI*lift);
                 float bob=ReducedMotion ? 0 : .025f*Mathf.Sin(since*15);
-                float sway=ReducedMotion ? 0 : 5*Mathf.Sin(since*7);
                 // Seat the cargo behind the face. Compensate vertical parallax at tilted
                 // camera angles so a returning ant remains visible even when heading up.
                 float height=.66f+bob;
@@ -172,14 +158,12 @@ namespace MosaicBurrow
                     + parallax*((height-.34f)*scale*emerge);
                 cargo.position=Vector3.Lerp(worker.PickupPosition,mount,lift)
                     + (Vector3.up*.52f+Vector3.back*.14f)*(bounce*scale);
-                // Rotate in the plane of the bead so its face keeps the same
-                // lighting as the mosaic throughout the lift and return.
-                cargo.rotation=worker.PickupRotation*Quaternion.AngleAxis((12f+sway)*lift,Vector3.up);
-                float loadWidth=Mathf.Lerp(.80f,.60f,Mathf.InverseLerp(.24f,.85f,Cell));
-                float size=Mathf.Lerp(Cell,loadWidth*scale*emerge,Mathf.Sqrt(lift))*(1+.08f*bounce);
-                float thickness=Mathf.Lerp(1,Mathf.Min(1,Cell/.42f),lift);
-                cargo.localScale=new Vector3(1,thickness,1)*(size/(Cell*scale*emerge));
-                if(worker.Actor.Rim.activeSelf!=(lift>.18f))worker.Actor.Rim.SetActive(lift>.18f);
+                // Keep the square aligned to its original cell even as the ant turns.
+                cargo.rotation=board.rotation;
+                // Ease up from the original tile size. Cancel only the ant's base scale
+                // so the tile still shrinks with its carrier on the way into the nest.
+                float width=Mathf.Lerp(1f,carriedTileScale,lift);
+                cargo.localScale=new Vector3(width,1f,width)/scale;
             }
             return false;
         }
@@ -199,6 +183,56 @@ namespace MosaicBurrow
             return shell;
         }
 
+        private MobileAnt mobileAnt;
+
+        private MeshRenderer[] CreateBody(Transform pose, out int[] slots, out Animation player, out AnimationState gait)
+        {
+            player = null;
+            gait = null;
+            if (mobileAnt != null)
+            {
+                slots = System.Array.Empty<int>();
+                return new[] { mobileAnt.Attach(pose) };
+            }
+
+            GameObject ant = Instantiate(antPrefab, pose);
+            MeshRenderer[] meshes = ant.GetComponentsInChildren<MeshRenderer>();
+            if (antModelScale == 0 && meshes.Length > 0)
+            {
+                // Keep Blender's imported transforms under a separate movement pivot.
+                Bounds bounds = meshes[0].bounds;
+                for (int index = 1; index < meshes.Length; index++)
+                    bounds.Encapsulate(meshes[index].bounds);
+                float importedWidth = Mathf.Max(bounds.size.x, bounds.size.z);
+                antModelScale = 1.14f / Mathf.Max(importedWidth, 0.0001f);
+                antModelOffset = -new Vector3(bounds.center.x, bounds.min.y, bounds.center.z) * antModelScale;
+                Debug.Log("Ant model normalized from " + bounds.size + " to 1.14 m wide.");
+            }
+            ant.transform.localPosition = ant.transform.localPosition * antModelScale + antModelOffset;
+            ant.transform.localScale *= antModelScale;
+            FitFace(meshes, ant.transform);
+
+            slots = new int[meshes.Length];
+            for (int i = 0; i < meshes.Length; i++)
+            {
+                string name = meshes[i].gameObject.name.ToLowerInvariant();
+                slots[i] = name.Contains("glint") ? 6 : name.Contains("eye") ? 4 :
+                    name.Contains("pupil") || name.Contains("smile") ? 5 :
+                    name.Contains("tip") ? 7 : name.Contains("seam") || name.Contains("thorax") ? 2 :
+                    name.Contains("upper") || name.Contains("antenna") || name.Contains("waist") ? 3 :
+                    name.Contains("abdomen") || name.Contains("cheek") ? 1 : 0;
+            }
+
+            if (walkCycle != null)
+            {
+                player = ant.GetComponent<Animation>() ?? ant.AddComponent<Animation>();
+                player.AddClip(walkCycle, "Walk");
+                player["Walk"].wrapMode = WrapMode.Loop;
+                gait = player["Walk"];
+            }
+            return meshes;
+        }
+
         private Actor CreateAnt(float scale, char? pigment = null)
         {
             Actor actor;
@@ -210,65 +244,18 @@ namespace MosaicBurrow
             {
                 GameObject anchor = GladeArt.Node("Walking ant", colony, Vector3.zero);
                 Transform pose = GladeArt.Node("Pickup lean", anchor.transform, Vector3.zero).transform;
-                GameObject ant = Instantiate(antPrefab, pose);
-                MeshRenderer[] meshes = ant.GetComponentsInChildren<MeshRenderer>();
-                if (antModelScale == 0 && meshes.Length > 0)
-                {
-                    // Keep Blender's imported transforms under a separate movement pivot.
-                    Bounds bounds = meshes[0].bounds;
-                    for (int index = 1; index < meshes.Length; index++)
-                        bounds.Encapsulate(meshes[index].bounds);
-                    float importedWidth = Mathf.Max(bounds.size.x, bounds.size.z);
-                    antModelScale = 1.14f / Mathf.Max(importedWidth, 0.0001f);
-                    antModelOffset = -new Vector3(bounds.center.x, bounds.min.y, bounds.center.z) * antModelScale;
-                    Debug.Log("Ant model normalized from " + bounds.size + " to 1.14 m wide.");
-                }
-                ant.transform.localPosition = ant.transform.localPosition * antModelScale + antModelOffset;
-                ant.transform.localScale *= antModelScale;
-                FitFace(meshes, ant.transform);
-
-                int[] slots = new int[meshes.Length];
-                for (int i = 0; i < meshes.Length; i++)
-                {
-                    string name = meshes[i].gameObject.name.ToLowerInvariant();
-                    slots[i] = name.Contains("glint") ? 6 : name.Contains("eye") ? 4 :
-                        name.Contains("pupil") || name.Contains("smile") ? 5 :
-                        name.Contains("tip") ? 7 : name.Contains("seam") || name.Contains("thorax") ? 2 :
-                        name.Contains("upper") || name.Contains("antenna") || name.Contains("waist") ? 3 :
-                        name.Contains("abdomen") || name.Contains("cheek") ? 1 : 0;
-                }
-
-                Animation player = null;
-                AnimationState gait = null;
-                if (walkCycle != null)
-                {
-                    player = ant.GetComponent<Animation>() ?? ant.AddComponent<Animation>();
-                    player.AddClip(walkCycle, "Walk");
-                    player["Walk"].wrapMode = WrapMode.Loop;
-                    gait = player["Walk"];
-                }
+                MeshRenderer[] meshes = CreateBody(pose, out int[] slots, out Animation player, out AnimationState gait);
 
                 GameObject cargoRoot = GladeArt.Shape("Carried bead", anchor.transform, null, null, Vector3.zero, Vector3.one, false);
-                // The dark outside edge keeps the load readable against the mosaic.
-                GameObject rim = GladeArt.Shape("Cargo edge", cargoRoot.transform, null, antPaint[5],
-                    new Vector3(0, -.021f, 0), new Vector3(1.31f, .40f, 1.31f), false);
-                GameObject lip = GladeArt.Shape("Cargo lip", rim.transform, null, null,
-                    new Vector3(0, .074f, 0), new Vector3(.886f, .93f, .886f), false);
                 var cargoRenderer=cargoRoot.GetComponent<MeshRenderer>();
-                var lipRenderer=lip.GetComponent<MeshRenderer>();
                 cargoRenderer.receiveShadows=false;
-                lipRenderer.receiveShadows=false;
-                rim.SetActive(false);
                 cargoRoot.SetActive(false);
 
                 actor = new Actor(anchor, pose, player, gait, meshes, slots,
-                    cargoRoot, rim,
-                    cargoRoot.GetComponent<MeshFilter>(), rim.GetComponent<MeshFilter>(), lip.GetComponent<MeshFilter>(),
-                    cargoRenderer, lipRenderer);
+                    cargoRoot, cargoRoot.GetComponent<MeshFilter>(), cargoRenderer);
             }
 
             actor.HasCargo = false;
-            actor.Rim.SetActive(false);
             actor.CargoRoot.SetActive(false);
             actor.Pose.localPosition = Vector3.zero;
             actor.Pose.localRotation = Quaternion.identity;
@@ -276,8 +263,11 @@ namespace MosaicBurrow
             actor.Object.transform.localScale = Vector3.one * scale;
 
             Material[] shell = pigment.HasValue ? AntMaterials(pigment.Value) : antPaint;
-            for (int i = 0; i < actor.Renderers.Length; i++)
-                actor.Renderers[i].sharedMaterial = shell[actor.MaterialSlots[i]];
+            if (mobileAnt != null)
+                actor.Renderers[0].sharedMaterial = mobileAnt.Paint(shell);
+            else
+                for (int i = 0; i < actor.Renderers.Length; i++)
+                    actor.Renderers[i].sharedMaterial = shell[actor.MaterialSlots[i]];
 
             actor.Object.SetActive(true);
             if (actor.Player != null && actor.Gait != null)
@@ -330,11 +320,8 @@ namespace MosaicBurrow
         {
             if (worker == null) return;
             worker.HasCargo = false;
-            worker.Rim.SetActive(false);
             worker.CargoRoot.SetActive(false);
             worker.CargoFilter.sharedMesh = null;
-            worker.RimFilter.sharedMesh = null;
-            worker.LipFilter.sharedMesh = null;
             worker.Object.SetActive(false);
             antPool.Push(worker);
         }
@@ -343,11 +330,11 @@ namespace MosaicBurrow
         {
             if (particles.Count >= MaxActiveParticles) return;
             Vector3 origin = new(0f, 0.16f, NestZ);
-            int burst = (EffectiveFast && Total >= 900) ? 2 : 6;
+            int burst = EffectiveFast && Total >= 900 ? 2 : CrazyPortal.MobileRendering ? 3 : 6;
             for (int index = 0; index < burst; index++)
             {
                 if (particles.Count >= MaxActiveParticles) break;
-                float angle = (index+.5f)*Mathf.PI/3f;
+                float angle = (index+.5f)*Mathf.PI/(CrazyPortal.MobileRendering ? burst*.5f : 3f);
                 Vector3 velocity = new(Mathf.Cos(angle)*1.4f,1.2f,Mathf.Sin(angle)*.82f);
                 Material mat = index%3==0 ? antPaint[6] : index%3==1 ? antPaint[7] : paintColor;
                 Vector3 pos = origin + Vector3.up * .12f + velocity*.14f;
@@ -406,27 +393,22 @@ namespace MosaicBurrow
 
         private sealed class Actor
         {
-            internal readonly GameObject Object, CargoRoot, Rim;
+            internal readonly GameObject Object, CargoRoot;
             internal readonly Transform Pose;
             internal readonly Animation Player;
             internal readonly AnimationState Gait;
             internal readonly MeshRenderer[] Renderers;
             internal readonly int[] MaterialSlots;
-            internal readonly MeshFilter CargoFilter, RimFilter, LipFilter;
-            internal readonly MeshRenderer CargoRenderer, LipRenderer;
+            internal readonly MeshFilter CargoFilter;
+            internal readonly MeshRenderer CargoRenderer;
             internal bool HasCargo;
-            internal GameObject Cargo => HasCargo ? CargoRoot : null;
             internal Actor(GameObject instance, Transform pose, Animation player, AnimationState gait,
                 MeshRenderer[] renderers, int[] materialSlots,
-                GameObject cargoRoot, GameObject rim,
-                MeshFilter cargoFilter, MeshFilter rimFilter, MeshFilter lipFilter,
-                MeshRenderer cargoRenderer, MeshRenderer lipRenderer)
+                GameObject cargoRoot, MeshFilter cargoFilter, MeshRenderer cargoRenderer)
             {
                 Object = instance; Pose = pose; Player = player; Gait = gait;
                 Renderers = renderers; MaterialSlots = materialSlots;
-                CargoRoot = cargoRoot; Rim = rim;
-                CargoFilter = cargoFilter; RimFilter = rimFilter; LipFilter = lipFilter;
-                CargoRenderer = cargoRenderer; LipRenderer = lipRenderer;
+                CargoRoot = cargoRoot; CargoFilter = cargoFilter; CargoRenderer = cargoRenderer;
             }
         }
 
@@ -439,7 +421,6 @@ namespace MosaicBurrow
             internal readonly Route Outbound, Inbound;
             internal readonly Actor Actor;
             internal Vector3 PickupPosition;
-            internal Quaternion PickupRotation;
             internal Worker(int slot, int order, MosaicRoutes.Delivery delivery, char pigment, float started, Route outbound, Route inbound, Actor actor) =>
                 (Slot, Order, Delivery, Pigment, Started, Outbound, Inbound, Actor) = (slot, order, delivery, pigment, started, outbound, inbound, actor);
         }

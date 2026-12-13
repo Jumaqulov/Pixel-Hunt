@@ -98,7 +98,7 @@ async function main(){
  fs.mkdirSync(dir,{recursive:true});
  process.env.PIXELHUNT_TEST_OUTPUT=dir;
  process.env.PIXELHUNT_ORIGIN=origin;
- const all=require('./check-regressions.cjs').cases();
+ const all=require('./check-regressions.cjs').cases({scoped:!!process.env.PIXELHUNT_TEST_CASES});
  const selected=process.env.PIXELHUNT_TEST_CASES?.split(',')||[...all.keys()];
  for(const name of selected)assert.ok(all.has(name),'Unknown case '+name);
  // The wall-clock fixture is context-wide, so run it last on this WebView.

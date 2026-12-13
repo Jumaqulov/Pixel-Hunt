@@ -13,7 +13,7 @@ const levels=Array.from(src('LevelCatalog').matchAll(/new LevelInfo\("([^"]+)", 
   assert.equal(+seats,5);assert.equal(cards.reduce((n,c)=>n+c.size,0),ids.length);
   return {name,cols:+cols,width:picture[0].length,cells,ids,cards};
  });
-assert.equal(levels.length,40);assert.equal(palette.length,16);
+assert.equal(levels.length,50);assert.equal(palette.length,16);
 const K={game:'pixelhunt.progress.v3',old:'pixelhunt.progress.v1',prefs:'pixelhunt.settings.v1',lang:'pixelhunt.language.v1',energy:'pixelhunt.energy.v1'};
 const prefs={version:2,fast:true,reducedMotion:false,music:2,effects:3};
 const {levels:oldDeals,boardHashes}=require('./v3-2.2.4-deals.json');
@@ -52,7 +52,7 @@ function inspect(s,previous=false){
   assert.ok(Number.isSafeInteger(mask)&&mask>=0&&mask<2**levels.length);
  const stars=s.stars??0,starsHigh=s.starsHigh??0;
  assert.ok(Number.isSafeInteger(stars)&&stars>=0&&stars<2**52);
- assert.ok(Number.isInteger(starsHigh)&&starsHigh>=0&&starsHigh<2**28);
+ assert.ok(Number.isSafeInteger(starsHigh)&&starsHigh>=0&&starsHigh<2**48);
  const bonus=s.bonusSeatMask??0;
  assert.ok(Number.isInteger(bonus)&&bonus>=0&&bonus<=(s.level>=10?3:0));
  const openSeat=seat=>seat>=0&&(seat<5||(seat<7&&!!(bonus&(1<<(seat-5)))));
@@ -99,7 +99,7 @@ function geometry(w,h){
   width:Math.round((col-(wide?8:20))*s),height:Math.round(44*s)};
  const fit=(W,H,x,y,k=Math.min(w/W,h/H),cy=h/2)=>[w/2+(x-W/2)*k,cy+(y-H/2)*k];
  const home=(x,y)=>fit(360,620,x,y,Math.min(w/360,(h-74*menuScale)/620),(h-74*menuScale)/2);
- const aw=wide?864:360,ah=wide?452:680;
+ const aw=wide?864:360,ah=wide?460:698;
  const albumFooter=offset=>fit(aw,ah,aw/2+offset,ah-49.5);
  const albumCard=(index,play=false)=>{
   const tile=index%10,cols=wide?5:2;

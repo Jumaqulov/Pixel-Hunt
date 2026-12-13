@@ -5,12 +5,16 @@ namespace MosaicBurrow
     public sealed partial class BurrowGame
     {
         internal const int FreeHintsPerLevel = 3, AdHintGrant = 1;
-        private bool Tutorial => LevelIndex==0 && !tutorialDone;
+        // The album survives restarts, old saves and replays of the first three pictures.
+        private bool ShowLessons => LevelIndex < 3 && !Collected(2);
+        private bool Tutorial => ShowLessons && LevelIndex==0 && !tutorialDone;
+        internal int AutomaticLessonLane => ShowLessons ? LessonLane : -1;
         private int recallSeat=-1;
         private float slotHintUntil;
         internal int HintsLeft { get; private set; } = FreeHintsPerLevel;
         internal bool UnlimitedHints => LevelIndex == 0;
-        internal string CardHintText => Tray.FreeSlot<0 && HudTime<slotHintUntil ? Words.WaitForFreeSlot :
+        internal string CardHintText => Tray.FreeSlot<0 && HudTime<slotHintUntil ?
+            (!Working && CanClaimSeat ? Words.ClaimFreeSeat : Words.WaitForFreeSlot) :
             HudTime<messageUntil ? message?.Invoke() : null;
         private ColorTray.Card nextAfterRecall;
         private int recallLane;
@@ -78,7 +82,7 @@ namespace MosaicBurrow
 
         // Teach the strawberry pair and the first run of matching edge boxes.
         // Use queue state, since the count can still change in transit.
-        internal int LessonLane
+        private int LessonLane
         {
             get {
                 if((LevelIndex==2 || LevelIndex==6) && Progress==0 && Tray.FreePlaces==1)
@@ -111,6 +115,7 @@ namespace MosaicBurrow
         {
             var messageText=RewardAdNotice ?? CardHintText;
             if(messageText!=null)return (messageText,null);
+            if(!ShowLessons)return (null,null);
             if(Tutorial)return (Words.Tutorial,Words.Carry);
             if(Tray.SupplyEmpty)return (Words.Working,null);
             var last=LastSlotAdvice;
@@ -128,8 +133,7 @@ namespace MosaicBurrow
             if(!ready)return (Words.WaitNote,Words.MakeRoom);
             if(WaitingForEdge)return (Words.WaitNote,Words.OpenPath);
             if(LevelIndex==0)return (Words.ChooseNext,Words.FrontOnly);
-            if(LevelIndex<=2)return (Words.Edges,Words.Spare);
-            return (null,null);
+            return (Words.Edges,Words.Spare);
         }
         private void GrantAdHints()
         {
@@ -154,8 +158,13 @@ namespace MosaicBurrow
                 Notify(()=>Words.NoSafeHint);
                 return;
             }
-            if(LessonLane>=0){
+            // A free lesson stays free when requested explicitly on a replay or level 7.
+            int lesson=LevelIndex==0 && !tutorialDone ? 0 : LessonLane;
+            if(lesson>=0){
                 rewardAdNoticeUntil=messageUntil=0;
+                if(!ShowLessons){
+                    HintLane=lesson;HintDepth=0;hintUntil=HudTime+6;
+                }
                 return;
             }
             if(!UnlimitedHints && HintsLeft==0){
@@ -233,10 +242,11 @@ namespace MosaicBurrow
 
             if(ev.type!=EventType.Repaint || NoMoves || (OverlayOpen && !RestartOpen))return;
             int p=HighlightPigment;
+            bool inspect=Total>=400 && !OverlayOpen && inspectingBoard;
+            if(p<0 && !inspect)return;
             Vector2 first=ProjectFace(0,0),across=ProjectFace(0,1)-first,down=ProjectFace(1,0)-first;
             float width=across.magnitude,height=down.magnitude,size=Mathf.Min(width,height);
             bool large=size>=13;
-            bool inspect=Total>=400 && !OverlayOpen && inspectingBoard;
             if(p<0){
                 if(inspect)InspectBeads(first,across.x,down.y,p);
                 return;
@@ -248,8 +258,9 @@ namespace MosaicBurrow
             float shadowW=w+(large ? 1.4f : .7f);
             Rect boardRect=new(first.x-width*.5f-3f,first.y-height*.5f-3f,
                 Mathf.Max(4f,Width*width+6f),Mathf.Max(4f,Height*height+6f));
-            int texW=Mathf.Clamp(Mathf.CeilToInt(boardRect.width*2f),32,768);
-            int texH=Mathf.Clamp(Mathf.CeilToInt(boardRect.height*2f),32,768);
+            int limit=CrazyPortal.MobileRendering ? 512 : 768;
+            int texW=Mathf.Clamp(Mathf.CeilToInt(boardRect.width*2f),32,limit);
+            int texH=Mathf.Clamp(Mathf.CeilToInt(boardRect.height*2f),32,limit);
             if (highlightShadowTex==null || cachedHintPigment!=p || cachedHintNavRev!=navigation.Revision ||
                 cachedHintTexW!=texW || cachedHintTexH!=texH)
             {

@@ -12,7 +12,7 @@ function log(name,status,detail){
  const line=JSON.stringify({utc:new Date(),name,status,detail});
  console.log(line);fs.appendFileSync(path.join(dir,'results.jsonl'),line+'\n');
 }
-function cases(){
+function cases({scoped=false}={}){
  const list=new Map(),add=(id,file,args=[],method)=>list.set(id,b=>{
   const suite=require('./check-'+file+'.cjs');return (method?suite[method]:suite)(b,...args);
  });
@@ -46,12 +46,25 @@ function cases(){
  add('album-expansion','campaign',[],'albumExpansion');add('campaign-finale','campaign',[],'campaignFinale');
  add('album-expansion-30','campaign',[20],'albumExpansion');
  add('album-expansion-40','campaign',[30],'albumExpansion');
+ add('album-expansion-50','campaign',[40],'albumExpansion');
  add('album-replay-migration','campaign',[],'albumReplayMigration');
  add('album-replay-migration-40','campaign',[30],'albumReplayMigration');
+ add('album-replay-migration-50','campaign',[40],'albumReplayMigration');
  add('late-mastery','campaign',[],'lateMastery');
+ add('late-mastery-50','campaign',[49],'lateMastery');
  add('expansion-five-slot-clear','campaign',[],'expansionClear');
  add('tropical-trap','campaign',[false],'tropical');add('tropical-win','campaign',[true],'tropical');
  add('energy-started','energy',[],'started');
+ if(scoped){
+  add('lesson-cutoff','rules',[],'guidance');
+  add('desktop-rendering','rendering');
+  add('berry-opening','campaign',[],'berry');
+  add('late-endings','campaign',[20],'endings');
+  add('level-31-to-40-endings','campaign',[30,40],'endings');
+  // Include the transition from the previous campaign's final board.
+  add('level-41-to-50-endings','campaign',[39],'endings');
+  add('late-five-slot-clear','campaign',[20,6],'expansionClear');
+ }
  return list;
 }
 async function main(){
@@ -67,12 +80,8 @@ async function main(){
   require('./player.cjs').validatePreviousDeals();log('v3 card inventories','pass');
   stamp('package');run('python','-B','Tools/package_pixelhunt.py','--check','--url',process.env.PIXELHUNT_ORIGIN||'http://127.0.0.1:8523');log('package','pass');
  }
- const all=cases(),failed=new Set();
+ const all=cases({scoped:!!process.env.PIXELHUNT_TEST_CASES}),failed=new Set();
  const selected=process.env.PIXELHUNT_TEST_CASES?.split(',') || [...all.keys()];
- all.set('berry-opening',b=>require('./check-campaign.cjs').berry(b));
- all.set('late-endings',b=>require('./check-campaign.cjs').endings(b,20));
- all.set('level-31-to-40-endings',b=>require('./check-campaign.cjs').endings(b,30));
- all.set('late-five-slot-clear',b=>require('./check-campaign.cjs').expansionClear(b,20,6));
  for(const name of selected)if(!all.has(name))throw Error('Unknown case '+name);
  stamp('guarded Chrome startup');
  await require('./test-browser.cjs').withChrome(async browser=>{

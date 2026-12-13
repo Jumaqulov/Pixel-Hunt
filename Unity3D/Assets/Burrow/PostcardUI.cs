@@ -81,8 +81,8 @@ namespace MosaicBurrow
             title.font=Words.Display;
             Words.Body(body);
 
-            var page = new AlbumLayout(game.CollectionOpen && !DetailOpen &&
-                BurrowLayout.IsWide(Screen.width, Screen.height));
+            var page = new AlbumLayout(BurrowLayout.IsWide(Screen.width, Screen.height),
+                grid: game.CollectionOpen && !DetailOpen);
             float scale = Mathf.Min(layout.Width / page.Width, layout.Height / page.Height);
             Matrix4x4 prior = GUI.matrix;
             GUI.matrix = prior * Matrix4x4.TRS(new Vector3((layout.Width - page.Width*scale)/2,
@@ -271,7 +271,7 @@ namespace MosaicBurrow
                 }
             }
             int pageCount = (LevelCatalog.All.Length + PicturesPerPage - 1) / PicturesPerPage;
-            Text(new Rect(page.Width*.5f-40,page.Height-85,80,15), (albumPage+1)+" / "+pageCount, 12, Light, plain:true);
+            Text(page.PageNumber, (albumPage+1)+" / "+pageCount, 12, Light, plain:true);
             if (albumPage > 0 && Button(page.Previous, "<", EnamelKey.Sapphire, 22)) albumPage--;
             if (albumPage + 1 < pageCount && Button(page.Next, ">", EnamelKey.Sapphire, 22)) albumPage++;
             if (Button(page.Back, Words.Back, EnamelKey.Sapphire, 21)) game.CloseCollection();

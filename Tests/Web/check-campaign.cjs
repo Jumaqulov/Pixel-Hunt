@@ -175,7 +175,7 @@ async function full(browser,count=3){
   await tap(g.tool(1));
   for(let i=0;i<count;i++){
    const s=inspect(await read());assert.equal(s.level,i);assert.deepEqual(s.cards,levels[i].cards);
-   assert.equal(s.fast,i===0);assert.equal(s.speedBoostsLeft,0);
+   assert.equal(s.fast,i===0);assert.equal(s.speedBoostsLeft,i===0?0:1);
    assert.equal(s.delivered.length,0);await shot('opening-'+i);
    if(i===2){
     const opened=await berryOpening(t);
@@ -198,11 +198,13 @@ async function berry(browser){
   await berryOpening(t);
  });
 }
-async function endings(browser,start=3){
- for(let i=start;i<levels.length;i++)await play(browser,'last-'+i,390,{seed:{[K.game]:last(i),[K.prefs]:prefs}},async t=>{
+async function endings(browser,start=3,end=levels.length){
+ for(let i=start;i<end;i++)await play(browser,'last-'+i,390,{seed:{[K.game]:last(i),[K.prefs]:prefs}},async t=>{
   const {g,tap,until,shot,read}=t;
   await tap(g.play);await tap(g.card(i,last(i).cards[0].lane));
   const s=inspect(await until(v=>v.collection===2**(i+1)-1,35000));
+  assert.equal(s.unlocked,Math.min(i+1,levels.length-1));
+  if(i>=26)assert.equal(s.starsHigh,3*4**(i-26));
   assert.equal(s.bonusSeatMask,0);
   assert.equal(s.energyState.energy,5);
   assert.equal(s.delivered.length,levels[i].ids.length);await shot('postcard');await tap(g.album(180,539));
@@ -284,10 +286,13 @@ async function albumExpansion(browser,oldSize=10){
 }
 
 async function albumReplayMigration(browser,oldSize=20){
- const index=oldSize===30?27:9,oldLast=oldSize-1,collection=2**oldSize-1;
+ const index=oldSize>=30?oldSize-3:9,oldLast=oldSize-1,collection=2**oldSize-1;
  const stars=oldLast<26?3*4**oldLast+2*4**index+1:1;
  const starsHigh=oldLast<26?0:3*4**(oldLast-26)+2*4**(index-26);
- const earlierReplay={...fresh(index),unlocked:oldLast,collection,stars,fast:false};
+ // The completed 40-picture album can be saved partway through a replay.
+ const round=oldSize===40?{...last(index),hintsLeft:1,hintUsed:true,speedBoostsLeft:0,
+  bonusSeatMask:2,failedMask:2**index}:{...fresh(index),fast:false};
+ const earlierReplay={...round,unlocked:oldLast,collection,stars};
  if(starsHigh)earlierReplay.starsHigh=starsHigh;
  await play(browser,`album-replay-migration-${oldSize}`,390,{seed:{[K.game]:earlierReplay,[K.prefs]:prefs}},async t=>{
   const {g,tap,until,reload,read}=t;
@@ -297,7 +302,9 @@ async function albumReplayMigration(browser,oldSize=20){
   assert.equal(saved.collection,collection);
   assert.equal(saved.stars,stars);
   assert.equal(saved.starsHigh,starsHigh);
-  assert.deepEqual(saved.cards,earlierReplay.cards);
+  assert.deepEqual(new Set(saved.delivered),new Set(round.delivered));
+  for(const field of ['cards','fast','hintsLeft','hintUsed','speedBoostsLeft','bonusSeatMask','failedMask'])
+   if(field in round)assert.deepEqual(saved[field],round[field],field);
   await reload();
   assert.deepEqual(await read(),saved);
  });
@@ -306,19 +313,22 @@ async function albumReplayMigration(browser,oldSize=20){
 async function campaignFinale(browser){
  const index=levels.length-1,stars=2**52-1,starsHigh=2**((index-26)*2)-1;
  const finish={...last(index),stars,starsHigh,fast:false};
- await play(browser,'campaign-finale',390,{seed:{[K.game]:finish,[K.prefs]:{...prefs,reducedMotion:true}}},async t=>{
-  const {g,tap,until,reload,shot}=t;
+ for(const [width,lang] of [[390,'en'],[907,'uz']])await play(browser,'campaign-finale',width,{
+  seed:{[K.game]:finish,[K.lang]:lang,[K.prefs]:{...prefs,reducedMotion:true}}
+ },async t=>{
+  const {p,g,tap,until,reload,shot}=t;
+  assert.equal(await p.locator('html').getAttribute('lang'),lang);
   await tap(g.play);
   await tap(g.card(index,finish.cards[0].lane));
   const won=inspect(await until(s=>s.collection===2**levels.length-1,35000));
   assert.equal(won.stars,stars);
-  assert.equal(won.starsHigh,2**28-1);
+  assert.equal(won.starsHigh,2**48-1);
   assert.equal(won.delivered.length,levels[index].ids.length);
   assert.equal(won.bonusSeatMask,0);
   await shot('campaign-complete');
   await tap(g.album(180,539));
   let preceding;
-  for(let page=4;page>=1;page--){
+  for(let page=Math.ceil(levels.length/10);page>=1;page--){
    const picture=await shot(`complete-album-page-${page}`);
    if(preceding)assert.ok(!picture.equals(preceding));
    preceding=picture;
@@ -331,11 +341,22 @@ async function campaignFinale(browser){
   assert.equal(replay.collection,won.collection);
   assert.equal(replay.stars,won.stars);
   assert.equal(replay.starsHigh,won.starsHigh);
+  await shot('replay-final-board');
+  // Verify that the first tile on the last page actually opens its own level.
+  const first=index-index%10;
+  await tap(g.tool(2));
+  await tap(g.albumCard(first));
+  await shot('first-postcard-on-last-page');
+  await tap(g.album(180,539));
+  const chosen=inspect(await until(s=>s.level===first));
+  assert.deepEqual(chosen.cards,levels[first].cards);
+  assert.equal(chosen.starsHigh,won.starsHigh);
+  await shot('replay-first-board-on-last-page');
  });
 }
 
-async function lateMastery(browser){
- const index=39,earlierFailure=2**31,finalFailure=2**index;
+async function lateMastery(browser,index=39){
+ const earlierFailure=2**31,finalFailure=2**index;
  const blocked={...fresh(index),fast:false,failedMask:earlierFailure};
  const open=exposed(blocked);
  const stuck=blocked.cards.filter(card=>!open.has(card.pigment)).slice(0,5);
@@ -343,13 +364,13 @@ async function lateMastery(browser){
  blocked.cards=blocked.cards.filter(card=>!stuck.includes(card))
   .concat(stuck.map((card,seat)=>({...card,seat})));
  let recordedFailure;
- await play(browser,'wide-failure',390,{seed:{[K.game]:blocked,[K.prefs]:prefs}},async t=>{
+ await play(browser,`wide-failure-${index+1}`,390,{seed:{[K.game]:blocked,[K.prefs]:prefs}},async t=>{
   const {g,tap,until,reload,read,shot}=t;
   await tap(g.play);
   const loss=inspect(await until(s=>s.energyState?.penalized===true));
   assert.equal(loss.failedMask,earlierFailure+finalFailure);
   assert.equal(loss.energyState.energy,4);
-  await shot('level-40-no-moves');
+  await shot(`level-${index+1}-no-moves`);
   await reload();
   const saved=inspect(await read());
   assert.deepEqual(saved.energyState,loss.energyState);
@@ -359,14 +380,14 @@ async function lateMastery(browser){
  const olderStars=3*4**4+2*4**5;
  const nearlyDone={...last(index),fast:false,stars:3,starsHigh:olderStars,failedMask:recordedFailure,hintUsed:true,
   energyState:{version:1,energy:4,penalized:false}};
- await play(browser,'wide-mastery',390,{seed:{[K.game]:nearlyDone,[K.prefs]:prefs}},async t=>{
+ await play(browser,`wide-mastery-${index+1}`,390,{seed:{[K.game]:nearlyDone,[K.prefs]:prefs}},async t=>{
   const {g,tap,until}=t;
   await tap(g.play);
   await tap(g.card(index,nearlyDone.cards[0].lane));
-  const won=inspect(await until(s=>s.collection===2**40-1,35000));
+  const won=inspect(await until(s=>s.collection===2**(index+1)-1,35000));
   assert.equal(won.failedMask,earlierFailure);
   assert.equal(won.stars,3);
-  assert.equal(won.starsHigh,olderStars+4**13);
+  assert.equal(won.starsHigh,olderStars+4**(index-26));
   assert.equal(won.energyState.energy,4);
  });
 }

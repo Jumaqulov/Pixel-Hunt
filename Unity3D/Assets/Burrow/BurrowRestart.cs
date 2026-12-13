@@ -110,6 +110,8 @@ namespace MosaicBurrow
         {
             if (!AdWatching && dialog == Dialog.None)
             {
+                // A cooldown ending must never turn Back into Watch Ad under a pointer or keyboard focus.
+                energyOffer = OutOfEnergy && RewardAdsAvailable;
                 dialog = Dialog.Energy;
                 SyncPause();
             }
@@ -119,6 +121,7 @@ namespace MosaicBurrow
         {
             if (EnergyOpen && !AdWatching)
             {
+                if (CanWatchRewardedAd) EndAdOffer();
                 dialog = Dialog.None;
                 SyncPause();
             }

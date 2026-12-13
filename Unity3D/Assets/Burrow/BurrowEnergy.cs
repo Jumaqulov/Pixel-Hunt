@@ -15,13 +15,13 @@ namespace MosaicBurrow
         private const int EnergySaveVersion = 1;
         private const float AdStartTimeout = 15f;
         private const float AdFinishTimeout = 120f;
-        private const float MidgameCooldown = 60f;
 
         private enum AdPurpose { Energy, Hint, Speed, Midgame, BonusSeat }
         private enum AdAvailability { Available, Blocked, Disabled }
 
         private readonly EnergyWallet wallet = new();
-        private bool lossPenalized, adStarted;
+        private readonly AdCadence adCadence = new();
+        private bool lossPenalized, adStarted, energyOffer;
         private string activeAd;
         private AdPurpose adPurpose;
         private AdAvailability adAvailability;
@@ -29,7 +29,7 @@ namespace MosaicBurrow
         private bool sdkAllowsReward;
         private (ColorTray Tray, int Seat) adBonusSeat;
         private int adSequence;
-        private float adDeadline, lastAdAt = -MidgameCooldown, nextEnergyTick;
+        private float adDeadline, nextEnergyTick;
         private int cachedTimerSec = -1;
         private string cachedTimerText = "10:00";
 
@@ -54,6 +54,15 @@ namespace MosaicBurrow
         internal bool OutOfEnergy => !wallet.CanPlay;
         internal bool AdWatching => activeAd != null;
         internal bool AdIsPlaying => AdWatching && adStarted;
+        private bool MayOfferAds => adAvailability == AdAvailability.Available && !AdWatching && !SaveFailed &&
+            adCadence.Ready(Collected(0), NowUtc());
+
+        private void EndAdOffer()
+        {
+            adCadence.EndOffer(NowUtc());
+            checkedAdFrame = -1;
+        }
+
         internal bool RewardAdsAvailable
         {
             get
@@ -64,12 +73,12 @@ namespace MosaicBurrow
                 if (checkedAdFrame != Time.frameCount)
                 {
                     checkedAdFrame = Time.frameCount;
-                    sdkAllowsReward = CrazyPortal.CanRequestRewardedAd();
+                    sdkAllowsReward = MayOfferAds && CrazyPortal.CanRequestRewardedAd();
                 }
                 return sdkAllowsReward;
             }
         }
-        internal bool CanWatchRewardedAd => OutOfEnergy && RewardAdsAvailable;
+        internal bool CanWatchRewardedAd => EnergyOpen && energyOffer && OutOfEnergy;
         internal bool CanOfferHintAd => CanUseReward(AdPurpose.Hint) && RewardAdsAvailable;
         internal bool CanOfferSpeedAd => CanUseReward(AdPurpose.Speed) && RewardAdsAvailable;
         internal bool CanOfferBonusSeatAd(int seat) => CanUseReward(AdPurpose.BonusSeat, seat) && RewardAdsAvailable;
@@ -150,21 +159,70 @@ namespace MosaicBurrow
 
         internal void FreeRetry()
         {
+            bool skipped = CanWatchRewardedAd;
             if (AdWatching || !wallet.ClaimFreeRetry(NowUtc())) return;
+            if (skipped) EndAdOffer();
             ContinueAfterRecovery();
         }
 
         internal void StartRewardedAd()
         {
             // The energy dialog already offers a choice between free and ad recovery.
-            if (OutOfEnergy && !AdWatching && !RewardOfferOpen) StartConfirmedReward(AdPurpose.Energy);
+            if (!CanWatchRewardedAd) return;
+            energyOffer = false;
+            StartConfirmedReward(AdPurpose.Energy);
+        }
+
+        private void EarnDeliveryBonuses()
+        {
+            int milestone = DeliveryRewards.Milestone(Progress, Total);
+            if (milestone == 0) return;
+            bool speed = milestone == 1 && SpeedBoostsLeft == 0;
+            bool hint = !UnlimitedHints && HintsLeft < FreeHintsPerLevel;
+            if (speed) SpeedBoostsLeft++;
+            if (hint) HintsLeft++;
+            if (speed || hint)
+            {
+                // Commit the reward in the same board snapshot as the crossing.
+                saveImmediate = true;
+                ShowRewardAdNotice(() => Words.DeliveryBonus(speed, hint));
+            }
+        }
+
+        internal int FreeSeatPercent(int seat) => (seat - Level.Seats + 1) * 25;
+        internal bool EarnedSeat(int seat) => Tray.IsBonusSeatLocked(seat) &&
+            DeliveryRewards.Quarter(Progress, Total) >= seat - Level.Seats + 1;
+        // Retain the terminal state of an older save that already paid its loss.
+        private bool CanClaimSeat => !lossPenalized && SupportsBonusSeats && !Tray.SupplyEmpty &&
+            (EarnedSeat(Level.Seats) || EarnedSeat(Level.Seats + 1));
+
+        private void ExplainFreeReward(AdPurpose purpose, int seat)
+        {
+            if (purpose == AdPurpose.BonusSeat)
+                ShowRewardAdNotice(() => Words.FreeSeatAt(FreeSeatPercent(seat)));
+            else if (purpose == AdPurpose.Hint)
+                ShowRewardAdNotice(() => Words.NextFreeHint((DeliveryRewards.Quarter(Progress, Total) + 1) * 25));
+            else
+                ShowRewardAdNotice(() => Words.FreeSpeed(EffectiveFast, DeliveryRewards.Quarter(Progress, Total) == 0));
         }
 
         private void RequestBonusSeatAd(int seat)
         {
             if (!HasStarted || OverlayOpen || NoMoves || !Tray.IsBonusSeatLocked(seat)) return;
             if (Tray.SupplyEmpty) { Notify(() => Words.Working); return; }
+            if (EarnedSeat(seat))
+            {
+                UnlockSeat(seat);
+                return;
+            }
             RequestRewardedAd(AdPurpose.BonusSeat, seat);
+        }
+
+        private void UnlockSeat(int seat)
+        {
+            if (!Tray.UnlockBonusSeat(seat)) return;
+            Save();
+            ShowGrantedReward(() => Words.BonusSlot + " +1");
         }
 
         private bool CanUseReward(AdPurpose purpose, int seat = -1)
@@ -176,14 +234,14 @@ namespace MosaicBurrow
             if (purpose == AdPurpose.Hint)
                 return !UnlimitedHints && HintsLeft == 0 && Tray.FreeSlot >= 0 &&
                     !LastSlotAdvice.Blocked && LessonLane < 0;
-            return purpose == AdPurpose.BonusSeat && Tray.IsBonusSeatLocked(seat);
+            return purpose == AdPurpose.BonusSeat && Tray.IsBonusSeatLocked(seat) && !EarnedSeat(seat);
         }
 
         private void RequestRewardedAd(AdPurpose purpose, int bonusSeat = -1)
         {
             if (!CanUseReward(purpose, bonusSeat)) return;
             adErrorUntil = rewardAdNoticeUntil = -10f;
-            if (!RewardAdsAvailable) { ShowRewardAdError(purpose); return; }
+            if (!RewardAdsAvailable) { ExplainFreeReward(purpose, bonusSeat); return; }
             adPurpose = purpose;
             if (purpose == AdPurpose.BonusSeat) adBonusSeat = (Tray, bonusSeat);
             dialog = Dialog.RewardOffer;
@@ -197,7 +255,8 @@ namespace MosaicBurrow
             var bonus = adBonusSeat;
             adBonusSeat = default;
             SyncPause();
-            if (!watch || !CanUseReward(adPurpose, bonus.Seat)) return;
+            if (!watch) { EndAdOffer(); return; }
+            if (!CanUseReward(adPurpose, bonus.Seat)) return;
             if (adPurpose == AdPurpose.BonusSeat && !ReferenceEquals(bonus.Tray, Tray)) return;
             StartConfirmedReward(adPurpose, bonus.Seat);
         }
@@ -240,8 +299,7 @@ namespace MosaicBurrow
                 OpenEnergy();
                 return;
             }
-            if (adAvailability == AdAvailability.Available && !SaveFailed &&
-                Time.unscaledTime - lastAdAt >= MidgameCooldown && BeginAd(AdPurpose.Midgame)) return;
+            if (MayOfferAds && BeginAd(AdPurpose.Midgame)) return;
             NextPicture();
         }
 
@@ -309,7 +367,7 @@ namespace MosaicBurrow
         public void OnSdkAdFinished(string request)
         {
             if (!AcceptAdCallback(request)) return;
-            lastAdAt = Time.unscaledTime;
+            EndAdOffer();
             AdPurpose purpose = adPurpose;
             var bonus = adBonusSeat;
             CloseAd();
@@ -327,11 +385,7 @@ namespace MosaicBurrow
                     ShowGrantedReward(EffectiveFast ? () => Words.SpeedRewardNextRound : () => Words.SpeedBoost + " +" + AdSpeedGrant);
                     break;
                 case AdPurpose.BonusSeat:
-                    if (ReferenceEquals(Tray, bonus.Tray) && Tray.UnlockBonusSeat(bonus.Seat))
-                    {
-                        Save();
-                        ShowGrantedReward(() => Words.BonusSlot + " +1");
-                    }
+                    if (ReferenceEquals(Tray, bonus.Tray)) UnlockSeat(bonus.Seat);
                     break;
                 case AdPurpose.Energy:
                     wallet.GrantAdReward(NowUtc());
@@ -347,6 +401,7 @@ namespace MosaicBurrow
         private void FinishFailedAd(string request, AdAvailability availability)
         {
             if (!AdWatching || request != activeAd) return;
+            EndAdOffer();
             adAvailability = availability;
             AdPurpose purpose = adPurpose;
             CloseAd();

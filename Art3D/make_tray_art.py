@@ -32,24 +32,18 @@ def render_chip(s):
         rr((x,y,x+5,y+5),1,mix(base,dark,.15))
     return im
 for i,s in enumerate(palette):render_chip(s).save(dest/f'box{i:02}.png')
-def icon(name,motif):
+def hint_icon():
     im=Image.new('RGBA',(128,136));d=ImageDraw.Draw(im)
     d.ellipse((6,10,122,132),fill=(84,52,62,150))
     d.ellipse((5,2,122,124),fill='#955825',outline='#FFF0B8',width=4)
     d.ellipse((10,6,117,116),fill='#F49B24',outline='#FFC658',width=3)
     d.ellipse((15,10,112,105),fill='#FFAF38')
     d.arc((16,11,112,109),193,283,fill='#FFE093',width=4)
-    def arrow(points):
-        d.polygon([(x,y+4) for x,y in points],fill='#A2641F');d.polygon(points,fill='#FFF8DC')
-    if motif=='hint':
-        d.ellipse((42,27,87,73),fill='#835328');d.ellipse((41,23,86,69),fill='#FFF6D9')
-        d.rounded_rectangle((50,61,76,82),5,fill='#FFF6D9');d.rounded_rectangle((52,85,74,90),3,fill='#82562F')
-        for x1,y1,x2,y2 in [(29,38,24,34),(63,16,63,12),(99,36,104,32)]:d.line((x1,y1,x2,y2),fill='#FFF7D7',width=4)
-    else:
-        d.arc((33,32,93,90),-150,169,fill='#875A2C',width=10);d.arc((33,28,93,86),-150,169,fill='#FFF8DC',width=10)
-        arrow([(23,34),(52,27),(45,51)])
-    im.save(dest/(name+'.png'))
-for name in ['hint','restart']:icon(name,name)
+    d.ellipse((42,27,87,73),fill='#835328');d.ellipse((41,23,86,69),fill='#FFF6D9')
+    d.rounded_rectangle((50,61,76,82),5,fill='#FFF6D9');d.rounded_rectangle((52,85,74,90),3,fill='#82562F')
+    for x1,y1,x2,y2 in [(29,38,24,34),(63,16,63,12),(99,36,104,32)]:d.line((x1,y1,x2,y2),fill='#FFF7D7',width=4)
+    im.save(dest/'hint.png')
+hint_icon()
 from PIL import ImageFont
 font=ImageFont.truetype(str(dest.parent/'LilitaOne-Regular.ttf'),49)
 sheet=Image.new('RGBA',(960,256));d=ImageDraw.Draw(sheet)

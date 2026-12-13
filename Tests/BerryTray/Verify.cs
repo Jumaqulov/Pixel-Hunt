@@ -35,7 +35,7 @@ internal static class Verify
     private static void ValidateCatalog()
     {
         var all = LevelCatalog.All;
-        Check(all.Length == 40, "Expected 40 mosaic levels.");
+        Check(all.Length == 50, "Expected 50 mosaic levels.");
         Check(BerryPicture.Symbols.Length == 16 && BerryPicture.Names.Length == 16 && BerryPicture.Hex.Length == 16,
             "Expected unified 16-color palette.");
         Check(all[0].ActiveCount == 322 && all[1].ActiveCount == 316, "Unexpected shaped silhouette active pixel count.");
@@ -54,8 +54,13 @@ internal static class Verify
             ("Tulip Balloon", 48, 51), ("Sunflower and Bee", 48, 52), ("Glacier Penguins", 49, 52),
             ("Blue-Tiled Courtyard", 49, 53), ("Rainy Street", 50, 53), ("Waterfall Butterfly", 50, 54),
             ("Moon Robot Workshop", 51, 54), ("Pearl Octopus", 51, 55), ("Hall of Mirrors", 52, 55),
-            ("Solar Eclipse", 52, 56)
+            ("Solar Eclipse", 52, 56),
+            ("Ladybug and Maple Leaf", 53, 56), ("Winter Cocoa", 53, 57), ("Riverside Beaver", 54, 57),
+            ("Old Map and Compass", 54, 58), ("Lamplit Library", 55, 58), ("Pottery Workshop", 55, 59),
+            ("Sunken Sailboat", 56, 59), ("Puppet Theatre", 56, 60), ("Moonlit Greenhouse", 57, 60),
+            ("Golden Tree Castle", 57, 61)
         };
+        Check(newLevels.Length == all.Length - 10, "Every expansion needs a picture and size check.");
         for (int i = 0; i < newLevels.Length; i++)
         {
             var (name, width, height) = newLevels[i];
@@ -64,6 +69,8 @@ internal static class Verify
             Check(level.Name == name && level.Rows[0].Length == width && level.Rows.Length == height &&
                 level.ActiveCount == width * height, $"Unexpected picture on level {index + 1}.");
             Check(level.ActiveCount > all[index - 1].ActiveCount, $"Level {index + 1} must expand the previous board.");
+            if (index >= 40)
+                Check(level.Deal.Length > all[index - 1].Deal.Length, $"Level {index + 1} needs more boxes than its predecessor.");
         }
 
         for (int idx = 0; idx < all.Length; idx++)
@@ -624,15 +631,19 @@ internal static class Verify
                 $"{result.ExposedLosses} despite exposed targets. Four-tap prefixes: {result.Blocked} blocked, " +
                 $"{result.Taught} lessons, {result.Single} with one escape.");
         }
-        int pairs = 0, waiting = 0;
-        for (int index = 10; index < LevelCatalog.All.Length; index++)
+        foreach (var (start, end, expectedWaiting) in new[] { (10, 40, 73), (40, 50, 11) })
         {
-            var result = OpeningChoices(index, 2);
-            pairs += result.Choices;
-            waiting += result.NoProgress;
+            int pairs = 0, waiting = 0;
+            for (int index = start; index < end; index++)
+            {
+                var result = OpeningChoices(index, 2);
+                pairs += result.Choices;
+                waiting += result.NoProgress;
+            }
+            Check(pairs == (end - start) * 25 && waiting == expectedWaiting,
+                $"Unexpected two-tap openings on pictures {start + 1}–{end}: {waiting}/{pairs}.");
+            Console.WriteLine($"L{start + 1}–{end} two-tap openings: {waiting}/{pairs} waiting for the first delivery.");
         }
-        Check(pairs == 750 && waiting == 73, "Unexpected two-tap openings on pictures 11–40.");
-        Console.WriteLine($"L11–40 two-tap openings: {waiting}/{pairs} waiting for the first delivery.");
     }
 
     private static void VerifyProgressiveDifficultyAndHints()
@@ -739,7 +750,10 @@ internal static class Verify
             BerryDeck.Win21, BerryDeck.Win22, BerryDeck.Win23, BerryDeck.Win24, BerryDeck.Win25,
             BerryDeck.Win26, BerryDeck.Win27, BerryDeck.Win28, BerryDeck.Win29, BerryDeck.Win30,
             BerryDeck.Win31, BerryDeck.Win32, BerryDeck.Win33, BerryDeck.Win34, BerryDeck.Win35,
-            BerryDeck.Win36, BerryDeck.Win37, BerryDeck.Win38, BerryDeck.Win39, BerryDeck.Win40 };
+            BerryDeck.Win36, BerryDeck.Win37, BerryDeck.Win38, BerryDeck.Win39, BerryDeck.Win40,
+            BerryDeck.Win41, BerryDeck.Win42, BerryDeck.Win43, BerryDeck.Win44, BerryDeck.Win45,
+            BerryDeck.Win46, BerryDeck.Win47, BerryDeck.Win48, BerryDeck.Win49, BerryDeck.Win50 };
+        Check(wins.Length == LevelCatalog.All.Length - 10, "Missing a five-slot expansion route.");
         var tropical = new List<int>(TropicalFork);
         tropical.AddRange(TropicalWin);
         int previous = VerifyFiveSlotRoute(LevelCatalog.All[9], tropical.ToArray(), useOrders: true).Traps;
@@ -1078,6 +1092,27 @@ internal static class Verify
 
     private static void EnergyEconomy()
     {
+        var ads = new AdCadence();
+        Check(!ads.Ready(false, 900) && ads.Ready(true, 900),
+            "First-time players must finish a picture before any ad is offered.");
+        ads.EndOffer(900);
+        Check(!ads.Ready(true, 959) && ads.Ready(true, 960), "Offer spacing must be at least a minute.");
+        ads.EndOffer(980);
+        Check(!ads.Ready(true, 1039) && ads.Ready(true, 1040), "A new offer starts its own cooldown.");
+        foreach (var level in LevelCatalog.All)
+        {
+            int count = 0;
+            for (int n = 0; n <= level.ActiveCount; n++)
+            {
+                int mark = DeliveryRewards.Milestone(n, level.ActiveCount);
+                if (mark == 0) continue;
+                Check(mark == ++count && n == Math.Ceiling(level.ActiveCount * mark / 4.0),
+                    $"A free bonus must arrive once at each quarter on {level.Name}.");
+            }
+            Check(count == 3, $"Missing quarter reward on {level.Name}.");
+        }
+        Console.WriteLine("Rewards: first-picture gate, 60-second cooldown and 150 delivery milestones passed.");
+
         var wallet = new EnergyWallet();
         Check(wallet.Current == 5 && EnergyWallet.Max == 5 && wallet.CanPlay && !wallet.CanWatchAd,
             "Fresh wallet must start at 5/5 energy.");
@@ -1159,9 +1194,11 @@ internal static class Verify
         Check(StarLedger.ComputeEarned(true, true) == 1, "Win with both energy loss and hint must earn 1 star.");
 
         const long collected = (1L << 0) | (1L << 2) | (1L << 15) | (1L << 19) | (1L << 25) | (1L << 26) |
-            (1L << 29) | (1L << 30) | (1L << 31) | (1L << 32) | (1L << 39);
+            (1L << 29) | (1L << 30) | (1L << 31) | (1L << 32) | (1L << 39) |
+            (1L << 40) | (1L << 41) | (1L << 42) | (1L << 49);
         var empty = default(StarLedger);
-        Check(empty.Get(collected, 0) == 1 && empty.Get(collected, 1) == 0 && empty.Get(collected, 39) == 1,
+        Check(empty.Get(collected, 0) == 1 && empty.Get(collected, 1) == 0 && empty.Get(collected, 39) == 1 &&
+            empty.Get(collected, 49) == 1,
             "Collected legacy bits without star data must default to 1 star, uncollected to 0.");
 
         var stars = empty.RecordClear(0, 2);
@@ -1169,30 +1206,34 @@ internal static class Verify
         stars = stars.RecordClear(0, 1);
         Check(stars.Get(collected, 0) == 2, "Lower star replay must never overwrite higher best stars.");
         (int Index, int Stars)[] wins = {
-            (0, 3), (2, 2), (15, 2), (19, 3), (25, 3), (26, 2), (29, 3), (30, 1), (31, 2), (32, 3), (39, 3)
+            (0, 3), (2, 2), (15, 2), (19, 3), (25, 3), (26, 2), (29, 3), (30, 1), (31, 2), (32, 3), (39, 3),
+            (40, 2), (41, 3), (42, 1), (49, 3)
         };
         foreach (var (index, count) in wins) stars = stars.RecordClear(index, count);
-        stars = stars.RecordClear(39, 1);
-        var dirty = new StarLedger(stars.Low | (3L << 2) | (3L << 36), stars.High | (3 << 4) | (3 << 24));
+        stars = stars.RecordClear(39, 1).RecordClear(49, 1);
+        var dirty = new StarLedger(stars.Low | (3L << 2) | (3L << 36), stars.High | (3L << 4) | (3L << 24) | (3L << 42));
         var clean = dirty.Sanitize(collected, LevelCatalog.All.Length);
         Check(clean.Low == stars.Low && clean.High == stars.High, "Uncollected paintings cannot store stars.");
         foreach (var (index, count) in wins)
             Check(clean.Get(collected, index) == count, $"Level {index + 1} must retain its best stars.");
-        Check(clean.Total(collected, LevelCatalog.All.Length) == 27, "Mixed ratings in both fields must add up.");
+        Check(clean.Total(collected, LevelCatalog.All.Length) == 36, "Mixed ratings in both fields must add up.");
 
         const long expectedLow = 3L | (2L << 4) | (2L << 30) | (3L << 38) | (3L << 50);
-        const int expectedHigh = 2 | (3 << 6) | (1 << 8) | (2 << 10) | (3 << 12) | (3 << 26);
+        const long expectedHigh = 2L | (3L << 6) | (1L << 8) | (2L << 10) | (3L << 12) | (3L << 26) |
+            (2L << 28) | (3L << 30) | (1L << 32) | (3L << 46);
         Check(clean.Low == expectedLow && clean.High == expectedHigh,
-            "Levels 1–26 use the original low field and levels 27–40 use the high field.");
+            "Levels 1–26 use the original low field and levels 27–50 use the high field.");
 
         const long fullLow = (1L << 52) - 1;
-        const int fullHigh = (1 << 28) - 1;
-        const long oldAlbum = (1L << 30) - 1;
-        const long fullAlbum = (1L << 40) - 1;
-        Check(new StarLedger(fullLow, 255).Total(oldAlbum, LevelCatalog.All.Length) == 90,
+        const long album30 = (1L << 30) - 1, album40 = (1L << 40) - 1, fullAlbum = (1L << 50) - 1;
+        Check(new StarLedger(fullLow, 255).Total(album30, LevelCatalog.All.Length) == 90,
             "A completed 30-level album must keep all 90 old stars.");
-        Check(new StarLedger(fullLow, fullHigh).Total(fullAlbum, LevelCatalog.All.Length) == 120,
-            "A complete 40-level album holds exactly 120 stars.");
+        var expanded = new StarLedger(fullLow, (1 << 28) - 1).Sanitize(album40, LevelCatalog.All.Length);
+        Check(expanded.Total(album40, LevelCatalog.All.Length) == 120 && expanded.Get(album40, 40) == 0,
+            "A completed 40-level album must keep 120 stars with level 41 uncollected.");
+        for (int i = 40; i < 50; i++) expanded = expanded.RecordClear(i, 3);
+        Check(expanded.Low == fullLow && expanded.High == (1L << 48) - 1 &&
+            expanded.Total(fullAlbum, LevelCatalog.All.Length) == 150, "A complete album holds 150 stars.");
     }
 
     public static void Main()
