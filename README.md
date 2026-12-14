@@ -1,8 +1,14 @@
-# PixelHunt 2.16.0
+# PixelHunt 2.16.1
 
 Unity 6.3 va C# da yaratilgan WebGL boshqotirmasi. Chumolilar o‘z rangidagi piksellarni bittadan uyaga tashiydi. Yo‘l ochib, ellikta mozaika otkritkasini yig‘ing.
 
 [Lokal o‘yin](http://127.0.0.1:8523/) · [Kadrlar va sinovlar](Builds/PixelHunt-QA.md) · [Grafik taqqoslash](Builds/Visual/compare.html)
+
+## 2.16.1
+
+- CrazyGames’da menyu, albom yoki boshqa varaqqa o‘tish o‘zgarmagan o‘yin holatini qayta yozmaydi. Yurishlar va yo‘ldagi chumolilar holati saqlanadi.
+- Web Locks ishlaydigan brauzerda bir xil CrazyGames o‘yinini ikkinchi varaqda ochsangiz, avval birinchi varaqni yopib, **Retry** tugmasini bosing. Bu himoya boshqa qurilmaga tatbiq etilmaydi.
+- Hisob almashsa yoki SDK yangi ma’lumot qaytarsa, eski sessiya yozishni to‘xtatadi. Saqlov formati v3 bo‘lib qoldi.
 
 ## 2.16.0
 

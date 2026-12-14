@@ -1,4 +1,4 @@
-# PixelHunt 2.16.0 · CrazyGames Basic Launch
+# PixelHunt 2.16.1 · CrazyGames Basic Launch
 
 ## Title
 
@@ -38,7 +38,7 @@ Hints and 2× boosts refill for free until you complete level 3. Save any remain
 
 | Portal maydoni | Tayyor fayl | Hajmi, bayt |
 | --- | --- | ---: |
-| HTML5 | [PixelHunt-Web.zip](../Builds/PixelHunt-Web.zip) | 8 102 704 |
+| HTML5 | [PixelHunt-Web.zip](../Builds/PixelHunt-Web.zip) | 8 102 598 |
 | Landscape cover | [1920×1080 PNG](Covers/landscape.png) | 568 420 |
 | Portrait cover | [800×1200 PNG](Covers/portrait.png) | 295 659 |
 | Square cover | [800×800 PNG](Covers/square.png) | 194 403 |

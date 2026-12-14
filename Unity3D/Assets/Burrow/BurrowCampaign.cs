@@ -42,7 +42,7 @@ namespace MosaicBurrow
         internal int MaxTotalStars => LevelCatalog.All.Length * StarLedger.MaxStarsPerLevel;
         private int deliveriesSinceSave, savedProgress;
         private bool savedCarrying, saveImmediate;
-        private float nextCheckpoint;
+        private float nextCheckpoint, savedWaveTime;
         private bool campaignBlocked, campaignWriteFailed, energyWriteFailed;
         private float nextSaveRetry;
         private bool SaveRetryDue => !campaignBlocked && (campaignWriteFailed || energyWriteFailed) &&
@@ -192,16 +192,30 @@ namespace MosaicBurrow
                 dirty=true;
                 return;
             }
+            MarkCheckpoint();
+            ReportAlbum();
+        }
+
+        private void MarkCheckpoint()
+        {
             dirty=false;saveImmediate=false;deliveriesSinceSave=0;
             savedProgress=Progress;savedCarrying=HasCarryingWorker();
+            savedWaveTime=waveTime;
             nextCheckpoint=Time.unscaledTime+2.5f;
-            ReportAlbum();
         }
 
         private void FlushCheckpoint()
         {
-            if (HasStarted) Save(forceRetry: true);
-            else if (energyWriteFailed) SaveEnergy();
+            if (!HasStarted)
+            {
+                if (energyWriteFailed) SaveEnergy();
+                return;
+            }
+            // A restored campaign can sit on Home in a second tab. Do not
+            // republish it just because the tab lost focus or opened a menu.
+            // Ant travel between pickups advances even while dirty is false.
+            bool moved = waveTime != savedWaveTime && (workers.Count != 0 || pending.Count != 0);
+            if (dirty || moved || campaignWriteFailed) Save(forceRetry: true);
         }
 
         private void OnApplicationPause(bool paused){if(paused)FlushCheckpoint();}
@@ -343,9 +357,7 @@ namespace MosaicBurrow
                 FreeHintsPerLevel : Mathf.Clamp(state.hintsLeft,0,FreeHintsPerLevel);
             SpeedBoostsLeft=ShowLessons && state.speedBoostsLeft==-1 ?
                 InitialSpeedBoosts : Mathf.Clamp(state.speedBoostsLeft,0,InitialSpeedBoosts);
-            dirty=false;saveImmediate=false;deliveriesSinceSave=0;
-            savedProgress=Progress;savedCarrying=HasCarryingWorker();
-            nextCheckpoint=Time.unscaledTime+2.5f;
+            MarkCheckpoint();
         }
     }
 }

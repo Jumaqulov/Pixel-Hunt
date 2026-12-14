@@ -20,7 +20,14 @@ function install({K,mode,cloud}){
   const db=JSON.parse(ss.cloud);if(v===null)delete db[ss.account][k];else db[ss.account][k]=v;ss.cloud=JSON.stringify(db);
  };
  let auth;
- window.switchAccount=()=>{ss.account='B';auth({username:'B'})};
+ window.switchAccount=()=>{
+  ss.account='B';
+  auth({username:'B'});
+  // The portal reloads the game after login when Data Module is in use.
+  // An earlier iframe reload would cancel this task and skip the trace.
+  log('auth',window.PixelHuntCG.storageInvalidated,window.PixelHuntCG.setData(K.lang,'ru'));
+  setTimeout(()=>{log('portal','reload');location.reload()},100);
+ };
  window.CrazyGames={SDK:{
   environment:'crazygames',init:async()=>{log('sdk','init');if(mode==='init-error')throw Error('offline')},
   user:{isUserAccountAvailable:mode!=='embedded',systemInfo:{locale:mode==='embedded'?'ru-RU':'en-US'},
@@ -34,8 +41,13 @@ function install({K,mode,cloud}){
 const stale={[K.game]:JSON.stringify(fresh(5)),[K.old]:JSON.stringify(fresh(3)),[K.lang]:'ru',
  [K.prefs]:JSON.stringify({...prefs,music:-4}),[K.energy]:JSON.stringify({version:1,energy:0,penalized:false})};
 async function scenario(browser,mode){
+ const anchor=Math.floor(Date.now()/1000)-594;
+ const idleSave={...fresh(1),fast:false,countAtDeparture:true,hintsLeft:2,speedBoostsLeft:0,
+  energyState:{version:1,energy:3,penalized:false},energyAnchorUtc:anchor};
  const blocked=['read-error','init-error','no-module','missing-script'].includes(mode);
  const cloud=mode==='success'?{[K.old]:JSON.stringify(fresh(1)),[K.lang]:'uz',[K.prefs]:JSON.stringify(prefs)}:
+  mode==='idle'?{[K.game]:JSON.stringify(idleSave)}:
+  mode==='stale-settings'?{[K.game]:JSON.stringify(fresh(1)),[K.prefs]:JSON.stringify(prefs)}:
   mode==='read-error'?{[K.game]:JSON.stringify(fresh(3))}:{};
  await play(browser,'sdk-'+mode,390,{blocked,query:mode==='missing-script'?'?useLocalSdk=true':'',init:async p=>{
   await p.addInitScript(seed=>{for(const [k,v] of Object.entries(seed))localStorage[k]=v},stale);
@@ -68,6 +80,9 @@ async function scenario(browser,mode){
    assert.equal(JSON.parse(a[K.prefs]).music,-2);assert.ok(inspect(JSON.parse(a[K.game])).trips.length);
    await reload();assert.equal(await lang(),'ru');assert.deepEqual((await db()).A,a);
    await Promise.all([p.waitForEvent('load'),p.evaluate(()=>window.switchAccount())]);await ready();
+   assert.deepEqual((await trace()).filter(e=>e[0]==='auth'||e[0]==='portal'),[
+    ['auth',true,0],['portal','reload']
+   ],'freeze the old session and let the portal perform the login reload');
    assert.equal(await lang(),'en');assert.deepEqual((await db()).B,{});
    await tap(g.play);assert.equal(JSON.parse((await db()).B[K.game]).level,0);
    assert.deepEqual((await db()).A,a);await shot('account-b');
@@ -92,6 +107,44 @@ async function scenario(browser,mode){
     return Math.abs(r.x-23)<1 && Math.abs(r.y-34)<1 && Math.abs(innerWidth-r.right-7)<1 && Math.abs(innerHeight-r.bottom-12)<1;
    });
    await wait(200);await shot('safe-area-paused');
+  }else if(mode==='idle'){
+   // A restored tab can have stale SDK data even when getItem still returns its
+   // original snapshot. Neither missing settings nor an inactive wallet owns a write.
+   const unchanged=async()=>{
+    assert.deepEqual((await trace()).filter(e=>e[0]==='set'),[],'idle tab attempted a save');
+    assert.deepEqual((await db()).A,cloud);
+   };
+   await unchanged();
+   // Let the wallet tick without jumping the browser clock during touch input.
+   await wait(Math.max(1250,(anchor+602)*1000-Date.now()));
+   await unchanged();
+   await tap(g.albumTab);await shot('idle-album');await tap(g.albumBack);
+   await p.evaluate(()=>window.dispatchEvent(new Event('blur')));
+   await wait(300);
+   await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+   await wait(300);
+   await unchanged();
+   await tap(g.play);
+   await p.waitForFunction(()=>PixelHuntCG.gameplayActive);
+   await tap(g.card(1,0));
+   await p.waitForFunction(k=>JSON.parse(JSON.parse(sessionStorage.cloud).A[k]).cards.some(c=>c.seat>=0),K.game);
+   const resumed=inspect(JSON.parse((await db()).A[K.game]));
+   assert.equal(resumed.level,idleSave.level);
+   assert.equal(resumed.energyState.energy,4);
+   assert.equal(resumed.energyAnchorUtc,anchor+600);
+   assert.equal(resumed.hintsLeft,idleSave.hintsLeft);
+   assert.equal(resumed.speedBoostsLeft,idleSave.speedBoostsLeft);
+  }else if(mode==='stale-settings'){
+   // A setting changes a different key but still submits the same SDK data.
+   // A newer campaign must stop both that write and all subsequent saves.
+   const newer={...cloud,[K.game]:JSON.stringify(fresh(3))};
+   await p.evaluate(next=>{const db=JSON.parse(sessionStorage.cloud);db.A=next;sessionStorage.cloud=JSON.stringify(db)},newer);
+   assert.equal(await put(K.prefs,JSON.stringify({...prefs,music:-2})),0);
+   assert.equal(await p.evaluate(()=>PixelHuntCG.storageInvalidated),true);
+   assert.equal(await put(K.lang,'ru'),0);
+   assert.equal(await put(K.game,cloud[K.game]),0);
+   assert.deepEqual((await trace()).filter(e=>e[0]==='set'),[]);
+   assert.deepEqual((await db()).A,newer);
   }else if(mode==='stale'){
    // A write before any successful read is rejected. A foreign checkpoint appearing
    // after a successful null read also survives focus saves and the next reload.
@@ -101,8 +154,7 @@ async function scenario(browser,mode){
    assert.deepEqual(JSON.parse((await db()).A[K.game]),fresh(2));await reload();
    await tap(g.play);assert.equal(JSON.parse((await db()).A[K.game]).level,2);
   }else if(mode==='vanish'){
-   // Persist non-default settings and real cargo before disconnecting. Otherwise
-   // the first reload legitimately initializes the previously absent settings.
+   // Persist non-default settings and real cargo before disconnecting.
    await tap(g.gear);await tap(g.panel(280,342));await tap(g.panel(180,430));
    await tap(g.play);await tap(g.card(0,0));
    await p.waitForFunction(k=>JSON.parse(JSON.parse(sessionStorage.cloud).A[k]).delivered.length>0,K.game);
@@ -135,7 +187,7 @@ async function scenario(browser,mode){
   assert.deepEqual(await p.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,localStorage[k]])),Object.keys(stale)),stale);
  });
 }
-const modes=['success','embedded','throw','false','reject','stale','vanish','read-error','no-module','init-error','missing-script'];
+const modes=['success','embedded','throw','false','reject','idle','stale-settings','stale','vanish','read-error','no-module','init-error','missing-script'];
 entry(module,async(browser,mode)=>{for(const m of mode?[mode]:modes)await scenario(browser,m)});
 async function wideAlbum(browser){
  const index=49,fullAlbum=2**50-1;

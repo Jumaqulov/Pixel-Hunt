@@ -38,11 +38,8 @@ namespace MosaicBurrow
         internal void LoadSettings()
         {
             string json = ProgressStore.ReadSettings();
-            if (string.IsNullOrEmpty(json))
-            {
-                if (HasStarted) SaveSettings();
-            }
-            else
+            // Keep defaults and legacy preferences in memory until an explicit edit.
+            if (!string.IsNullOrEmpty(json))
             {
                 try
                 {
@@ -56,7 +53,6 @@ namespace MosaicBurrow
                             MusicLevel=ValidLevel(prefs.music,2);
                             EffectsLevel=ValidLevel(prefs.effects,3);
                         }
-                        else SaveSettings();
                     }
                 }
                 catch (ArgumentException)

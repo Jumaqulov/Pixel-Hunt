@@ -181,14 +181,48 @@
       // Bind one storage authority for this document. An unavailable SDK is never
       // evidence of a standalone game. A changed account needs a new Unity session.
       const campaignKey = "pixelhunt.progress.v3", energyKey = "pixelhunt.energy.v1", legacyKey = "pixelhunt.progress.v1";
-      let source = "unavailable", sdk = null, invalidated = false, rewardWriteFailed = false;
+      let source = "unavailable", sdk = null, sessionData = null, invalidated = false, rewardWriteFailed = false;
       let localAdPreview = false, adsDisabled = false, adSequence = 0, bootPromise;
       const observed = new Map(), unconfirmed = new Map();
+
+      // SDK.init preloads a private snapshot. Two tabs may both see their own
+      // last write even when the other tab has already changed the cloud save.
+      // Acquire before init, without persisting a lock in the player's data.
+      let releaseTab;
+      async function reservePortalTab() {
+        if (!portal) return;
+        window.addEventListener("pagehide", () => {
+          invalidated = true;
+          adSequence++;
+          releaseTab?.();
+        }, { once: true });
+        window.addEventListener("pageshow", event => {
+          if (event.persisted && invalidated) location.reload();
+        });
+        let locks;
+        try { locks = navigator.locks; } catch (_) { return; }
+        if (!locks?.request) return;
+        const acquired = await new Promise((resolve, reject) => {
+          locks.request("pixelhunt.save", { ifAvailable: true }, lock => {
+            if (!lock) { resolve(false); return; }
+            if (invalidated) { resolve(null); return; }
+            return new Promise(release => {
+              releaseTab = release;
+              resolve(true);
+            });
+          }).catch(reject);
+        }).catch(() => null);
+        // Some embedded browsers deny Web Locks. Keep the SDK checks there.
+        if (acquired === false) throw Object.assign(new Error("PixelHunt already open"), { code: "duplicateTab" });
+      }
       function store() {
         if (invalidated) throw new Error("Reload to reconnect storage");
         if (source === "standalone") return window.localStorage;
-        if (source === "sdk" && window.CrazyGames?.SDK === sdk && sdk.data &&
-            ["local","crazygames"].includes(sdk.environment)) return sdk.data;
+        if (source === "sdk" && window.CrazyGames?.SDK === sdk &&
+            ["local","crazygames"].includes(sdk.environment)) {
+          const data = sdk.data;
+          if (data && (!sessionData || data === sessionData)) return data;
+        }
         invalidated = true;
         throw new Error("Game storage unavailable");
       }
@@ -244,6 +278,10 @@
             this.ready = env === "local" || (!standalone && env === "crazygames");
             if (this.ready && !standalone) {
               source = "sdk";
+              // A replacement Data module can initially contain identical saves.
+              // Only pin a stable object, since an SDK getter may return wrappers.
+              const data = sdk.data;
+              if (data === sdk.data) sessionData = data;
               // Validate every startup read before issuing game events or registering
               // listeners. A failed portal read must never select an empty local game.
               preferred = this.getData("pixelhunt.language.v1");
@@ -252,10 +290,12 @@
               if (this.getData(campaignKey) === null) this.getData(legacyKey);
               // Embedded games may have access to Data without account features.
               if (sdk.user?.isUserAccountAvailable !== false && typeof sdk.user?.addAuthListener === "function") {
-                sdk.user.addAuthListener(() => {
+                sdk.user.addAuthListener(user => {
                   invalidated = true; // Block even blur/unload saves from the previous account.
                   adSequence++;
-                  location.reload();
+                  // With Data Module enabled, CrazyGames reloads on login.
+                  // On sign-out we need a fresh Unity session for guest data.
+                  if (env === "local" || user === null) location.reload();
                 });
               }
             } else if (env === "disabled" && !portal) source = "standalone";
@@ -282,10 +322,15 @@
           }
         },
         async boot() {
-          if (!bootPromise) bootPromise = this.initialize();
+          if (!bootPromise) bootPromise = this.initialize().catch(error => {
+            invalidated = true;
+            releaseTab?.();
+            throw error;
+          });
           return bootPromise;
         },
         async initialize() {
+          await reservePortalTab();
           installLocalMockIfRequested();
           const standalone = !portal && (loopback || location.protocol === "file:") &&
             !window.CrazyGames && params.get("useLocalSdk") !== "true";
@@ -318,22 +363,34 @@
             // A temporary getItem failure during a write can be retried against
             // the same observed value. Conflicts and detached stores stay locked.
             const previous = observe(key);
+            // CrazyGames syncs a single save. An edit to settings from a stale
+            // tab can also send an old campaign. Validate the whole snapshot.
+            if (source === "sdk") {
+              for (const other of observed.keys()) if (other !== key) observe(other);
+            }
             // Before first Play, the wallet is separate. When another tab
             // already started a campaign it is no longer safe to write it, or
             // to create a first campaign from a stale wallet or legacy save.
-            if (key === energyKey && observed.has(campaignKey) && observe(campaignKey) !== null) return 0;
-            if (key === campaignKey && previous === null) {
+            if (key === energyKey && observed.has(campaignKey) &&
+                (source === "sdk" ? observed.get(campaignKey) : observe(campaignKey)) !== null) return 0;
+            if (source !== "sdk" && key === campaignKey && previous === null) {
               if (observed.has(energyKey)) observe(energyKey);
               if (observed.has(legacyKey)) observe(legacyKey);
             }
             const data = store();
+            const expected = value === "" ? null : value;
+            // Basic Launch has no ads. Ad-enabled builds must still perform
+            // a real write on reward preflight, even for an unchanged board.
+            if (source === "sdk" && !adsEnabled && previous === expected) {
+              committed = true;
+              return 1;
+            }
             const result = value === "" ? data.removeItem(key) : data.setItem(key, value);
             // The SDK v3 contract is synchronous. Never acknowledge an async failure.
             if (result && typeof result.then === "function") { Promise.resolve(result).catch(()=>{}); return 0; }
             if (result === false || invalidated) return 0;
             // A synchronous store may silently discard a write. If the verification
             // read throws, the next attempt may only see our old or intended value.
-            const expected = value === "" ? null : value;
             unconfirmed.set(key, expected);
             if (observe(key) !== expected || invalidated) return 0;
             committed = true;
@@ -447,15 +504,21 @@
       (async () => {
         try { await cg.boot(); }
         catch (error) {
-          invalidated = true;
           const errors = {
             en: ["Cannot connect to CrazyGames. Check your connection.", "Cannot open your save. Try again later.", "Retry"],
             ru: ["Не удалось подключиться к CrazyGames. Проверьте связь.", "Не удалось открыть сохранение. Попробуйте позже.", "Повторить"],
             uz: ["CrazyGames bilan aloqa o‘rnatilmadi. Internetni tekshiring.", "Saqlovni ochib bo‘lmadi. Keyinroq urinib ko‘ring.", "Qayta urinish"]
           };
           if (error?.code === "dataModuleDisabled") console.warn("PixelHunt requires Progress Save with the CrazyGames Data Module.");
+          if (error?.code === "duplicateTab") window.pixelHuntLanguage(languageCode(navigator.language));
           const [connect, save, label] = errors[document.documentElement.lang] || errors.en;
-          loader.querySelector("span").textContent = source === "unavailable" ? connect : save;
+          const busy = {
+            en: "PixelHunt is open in another tab. Close it, then try again.",
+            ru: "PixelHunt открыт в другой вкладке. Закройте её и повторите попытку.",
+            uz: "PixelHunt boshqa varaqda ochiq. Uni yopib, qayta urinib ko‘ring."
+          };
+          loader.querySelector("span").textContent = error?.code === "duplicateTab"
+            ? busy[document.documentElement.lang] : source === "unavailable" ? connect : save;
           progress.hidden = true;
           const retry = document.createElement("button");
           retry.textContent = label;
@@ -480,6 +543,8 @@
           loader.hidden = true;
           canvas.focus({ preventScroll: true });
         } catch (error) {
+          invalidated = true;
+          releaseTab?.();
           console.error(error);
           loader.querySelector("span").textContent = copy[document.documentElement.lang][2];
           progress.hidden = true;

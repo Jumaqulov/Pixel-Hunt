@@ -48,10 +48,12 @@ async function fixture({local=false,portal=false,newPlayer=false,configure,query
   createElement:()=>({remove(){}}),head:{appendChild(script){script.onerror()}}};
  const location=new URL((portal?'https://www.crazygames.com/game/offline':'http://127.0.0.1:8523/')+query);
  location.reload=()=>{flags.reload=true};
- const window={location,localStorage:data};
+ const events=new EventTarget(),navigator={language:browserLocale,...device};
+ const dispatch=(type,persisted=false)=>events.dispatchEvent(Object.assign(new Event(type),{persisted}));
+ const window={location,navigator,localStorage:data,addEventListener:events.addEventListener.bind(events)};
  if(!local)window.CrazyGames={SDK:sdk};
  configure?.({sdk,values,window,document,flags,life});
- const js={},context={window,location,document,URL,URLSearchParams,navigator:{language:browserLocale,...device},performance,
+ const js={},context={window,location,document,URL,URLSearchParams,navigator,performance,addEventListener:window.addEventListener,
   setTimeout,clearTimeout,mergeInto:Object.assign,LibraryManager:{library:js},UTF8ToString:s=>s};
  vm.runInNewContext(source+'\n'+plugin+'\nwindow.testDpr=pixelRatio()',context);
  const cg=window.PixelHuntCG;
@@ -64,7 +66,7 @@ async function fixture({local=false,portal=false,newPlayer=false,configure,query
  const attached=messages.splice(0);
  const save=(v,k=key)=>js.PixelHunt_WriteProgress(k,v);
  const ad=(kind='rewarded',request='7')=>js.PixelHunt_RequestAd(kind,'Lantern Glade',request);
- return {window,sdk,cg,values,flags,listeners,messages,ads,save,ad,life,lang,attached,js,
+ return {window,sdk,cg,values,flags,listeners,messages,ads,save,ad,life,lang,attached,js,dispatch,
   allowed:js.PixelHunt_CanRequestRewardedAd,invalid:js.PixelHunt_StorageInvalidated};
 }
 
@@ -129,6 +131,146 @@ async function basicLaunch(){
  delete t.sdk.game.reportGameCompletedPercentage;
  t.js.PixelHunt_ReportCompletion(4);
  assert.equal(t.save(earned),1);
+}
+
+async function progressOwnership(){
+ const prefs='pixelhunt.settings.v1',lang='pixelhunt.language.v1';
+ const calls=[];
+ const t=await fixture({portal:true,configure({sdk,values}){
+  const write=sdk.data.setItem;
+  sdk.data.setItem=(k,v)=>{calls.push(['set',k,v]);return write(k,v)};
+  sdk.data.removeItem=k=>{calls.push(['remove',k]);values.delete(k)};
+ }});
+ for(let i=0;i<3;i++)assert.equal(t.save(base),1,'idle focus/blur flush');
+ assert.equal(t.save('',prefs),1,'missing key already has the intended state');
+ assert.deepEqual(calls,[],'no dirty SDK writes while idle');
+ assert.equal(t.save(earned),1);
+ assert.equal(t.save(earned),1);
+ assert.equal(t.save('uz',lang),1);
+ assert.equal(t.save('uz',lang),1);
+ assert.equal(t.save('',lang),1);
+ assert.equal(t.save('',lang),1);
+ assert.deepEqual(calls,[['set',key,earned],['set',lang,'uz'],['remove',lang]]);
+ t.flags.fail='read';
+ assert.equal(t.save(earned),0,'unchanged data still requires a successful read');
+ t.flags.fail=null;
+ assert.equal(t.save(earned),1);
+ assert.equal(calls.length,3);
+
+ // Each SDK can expose its own initial snapshot. An idle tab must not
+ // publish its old checkpoint just because the window loses focus.
+ let remote=base;
+ const uploads=[];
+ const tab=name=>fixture({portal:true,configure({sdk,values}){
+  values.set(key,remote);
+  const write=sdk.data.setItem;
+  sdk.data.setItem=(k,v)=>{
+   uploads.push([name,k]);
+   if(k===key)remote=v;
+   return write(k,v);
+  };
+ }});
+ const a=await tab('A'),b=await tab('B');
+ assert.equal(a.save(earned),1);
+ assert.equal(b.cg.getData(key),base,'the two SDK caches are independent');
+ assert.equal(b.save(base),1);
+ assert.deepEqual(uploads,[['A',key]]);
+ assert.equal(remote,earned);
+
+ // With shared storage, detect foreign changes across keys before writing
+ // even if our own target appears unchanged.
+ for(const [changed,target,value] of [
+  [key,prefs,'{}'],[key,lang,'ru'],[key,energy,'{}'],[key,key,base],
+  [prefs,key,earned],[lang,key,earned],[energy,key,earned],[prefs,key,base]
+ ]){
+  const x=await fixture({portal:true,newPlayer:target===energy});
+  x.values.set(changed,'other session');
+  const before=new Map(x.values);
+  assert.equal(x.save(value,target),0,changed+' changed before '+target);
+  assert.equal(x.invalid(),1);
+  assert.equal(x.save(earned),0,'foreign data requires a reload');
+  assert.deepEqual(x.values,before);
+  assert.ok(!x.flags.written);
+ }
+
+ for(const environment of ['crazygames','local']){
+  const x=await fixture({portal:environment==='crazygames',configure({sdk}){sdk.environment=environment}});
+  x.flags.auth({username:'new player'});
+  assert.equal(x.invalid(),1,'auth must block writes synchronously');
+  assert.equal(!!x.flags.reload,environment==='local','portal handles reload on login');
+  assert.equal(x.save(base),0);
+  assert.equal(x.save('ru',lang),0);
+  assert.ok(!x.flags.written);
+ }
+ const preview=await fixture();
+ assert.equal(preview.allowed(),1);
+ preview.flags.fail='throw';
+ assert.equal(preview.save(base),0,'ad preflight must still probe writability');
+ assert.equal(preview.allowed(),0);
+}
+
+async function portalTabs(){
+ const held=new Set(),requests=[];
+ const locks={async request(name,options,run){
+  requests.push([name,options.mode??'exclusive',options.ifAvailable]);
+  if(held.has(name))return run(null);
+  held.add(name);
+  try{return await run({name,mode:'exclusive'})}finally{held.delete(name)}
+ }};
+ const options={portal:true,device:{locks}};
+ const owner=await fixture(options);
+ assert.equal(requests.length,1,'two boot calls share one lock');
+ assert.equal(held.size,1);
+ const [name]=held;
+ assert.deepEqual(requests[0],[name,'exclusive',true]);
+ let blocked;
+ await assert.rejects(fixture({...options,configure(args){blocked=args}}),{code:'duplicateTab'});
+ assert.deepEqual(requests[1],requests[0]);
+ assert.deepEqual(blocked.life,[],'a busy tab cannot initialize the SDK');
+ assert.equal(blocked.window.PixelHuntCG.setData(key,earned),0);
+ assert.ok(!blocked.flags.written);
+ assert.equal(owner.save(earned),1,'blocked tab leaves owner writable');
+ await fixture({device:{locks}});
+ assert.equal(requests.length,2,'ordinary loopback preview does not reserve a portal lock');
+ owner.dispatch('pageshow');
+ assert.ok(!owner.flags.reload);
+ owner.dispatch('pagehide',true);
+ assert.equal(owner.invalid(),1);
+ assert.equal(owner.save(base),0);
+ assert.equal(owner.values.get(key),earned);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(held.size,0);
+ const next=await fixture(options);
+ owner.dispatch('pageshow',true);
+ assert.equal(owner.flags.reload,true,'history restore must not reuse stale state');
+ next.dispatch('pagehide');
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(held.size,0);
+ await assert.rejects(fixture({...options,configure({sdk}){
+  sdk.init=async()=>{throw Error('network unavailable')};
+ }}),/network unavailable/);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(held.size,0,'a failed SDK preflight must release the lock');
+
+ // Browser or iframe policy can disable Web Locks. The SDK still owns Data.
+ for(const failure of ['missing','getter','throw','reject']){
+  const x=await fixture({portal:true,configure({window}){
+   if(failure==='missing')return;
+   if(failure==='getter')Object.defineProperty(window.navigator,'locks',{get(){throw Error('blocked')}});
+   else window.navigator.locks={request(){
+    if(failure==='throw')throw Error('blocked');
+    return Promise.reject(Error('blocked'));
+   }};
+  }});
+  assert.equal(x.save(earned),1,failure);
+  assert.deepEqual(x.life,['init','loadingStart','loadingStop']);
+  x.dispatch('pagehide',true);
+  assert.equal(x.invalid(),1);
+  assert.equal(x.save(base),0,'a suspended document cannot rewrite its checkpoint');
+  assert.equal(x.values.get(key),earned);
+  x.dispatch('pageshow',true);
+  assert.equal(x.flags.reload,true,'refresh the SDK snapshot even without a lock');
+ }
 }
 
 async function startup(){
@@ -242,6 +384,14 @@ async function main(){
  await rendering();
  await platform();
  await basicLaunch();
+ await progressOwnership();
+ // An unresolved lock promise alone does not keep Node alive.
+ let timeout;
+ try{
+  await Promise.race([portalTabs(),new Promise((_,reject)=>{
+   timeout=setTimeout(()=>reject(Error('portal lock acquisition hung')),5000);
+  })]);
+ }finally{clearTimeout(timeout)}
  await startup();
  await adLifecycle();
  for(const fail of ['read','throw','false','promise','discard']){
@@ -276,11 +426,21 @@ async function main(){
   assert.equal(t.invalid(),foreign?1:0);
   assert.equal(t.values.get(key),foreign?'another tab':base);
  }
- for(const fault of ['changed','detached','account']){
+ const guest=await fixture({portal:true});
+ guest.flags.auth(null);
+ assert.ok(guest.flags.reload,'start a new session for guest storage on sign-out');
+ assert.equal(guest.save(earned),0);
+ const wrapped=await fixture({portal:true,configure({sdk}){
+  const data=sdk.data;
+  Object.defineProperty(sdk,'data',{get:()=>({...data})});
+ }});
+ assert.equal(wrapped.save(earned),1,'allow SDK accessors that always wrap the same store');
+ for(const fault of ['changed','detached','replaced','account']){
   const t=await fixture(),data=t.sdk.data;
   if(fault==='changed')t.values.set(key,'from another session');
   if(fault==='detached')delete t.sdk.data;
-  if(fault==='account'){t.flags.auth();assert.equal(t.flags.reload,true)}
+  if(fault==='replaced')t.sdk.data={...data};
+  if(fault==='account'){t.flags.auth();assert.ok(!t.flags.reload)}
   assert.equal(t.save(earned),0);
   t.sdk.data=data;
   assert.equal(t.invalid(),1);
@@ -322,6 +482,6 @@ async function main(){
   t.listeners.get(kind)({...event,preventDefault(){prevented=true}});
   assert.equal(prevented,expected);
  }
- console.log('Reward bridge PASS: Basic Launch, SDK startup retry, lifecycle, progress, locale, mute, embedded Data, ads, conflicts, account isolation, canvas controls');
+ console.log('Reward bridge PASS: Basic Launch, SDK startup retry, lifecycle, progress, locale, mute, embedded Data, ads, idle tabs, conflicts, account isolation, canvas controls');
 }
 main().catch(error=>{console.error(error);process.exitCode=1});

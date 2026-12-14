@@ -138,7 +138,7 @@ namespace MosaicBurrow
 
         internal void CheckLossEnergy()
         {
-            if (NoMoves && !lossPenalized)
+            if (!HomeOpen && NoMoves && !lossPenalized)
             {
                 lossPenalized = true;
                 failedMask |= 1L << LevelIndex;
@@ -151,9 +151,11 @@ namespace MosaicBurrow
         {
             if (Time.unscaledTime < nextEnergyTick) return;
             nextEnergyTick = Time.unscaledTime + 1f;
-            // This tick also runs in menus and on stationary boards, where an
-            // uncommitted reward may otherwise never see another checkpoint.
-            if (wallet.Advance(NowUtc()) || SaveRetryDue)
+            // Menus can derive regenerated energy from the saved UTC anchor.
+            // Keep the display current without writing an idle tab's campaign.
+            // Ad rewards and failed checkpoints still need to commit on Home.
+            bool regenerated = wallet.Advance(NowUtc());
+            if (SaveRetryDue || (regenerated && (AdWatching || (!OverlayOpen && Application.isFocused))))
                 SaveEnergy();
         }
 

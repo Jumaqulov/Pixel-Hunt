@@ -84,7 +84,7 @@ namespace MosaicBurrow
             page = Page.Home;
             dialog = Dialog.None;
             SyncPause();
-            Save();
+            FlushCheckpoint();
         }
 
         internal void OpenPause()
@@ -92,7 +92,7 @@ namespace MosaicBurrow
             if (OverlayOpen) return;
             page = Page.Pause;
             SyncPause();
-            Save();
+            FlushCheckpoint();
         }
 
         internal void ResumePlay()
@@ -154,7 +154,7 @@ namespace MosaicBurrow
             dialog = Dialog.Album;
             PostcardUI.Open(HomeLevel);
             SyncPause();
-            Save();
+            FlushCheckpoint();
         }
 
         internal void CloseCollection()
@@ -175,7 +175,7 @@ namespace MosaicBurrow
 
             dialog = Dialog.Restart;
             SyncPause();
-            Save();
+            FlushCheckpoint();
         }
 
         internal void ResolveRestart(bool restart)

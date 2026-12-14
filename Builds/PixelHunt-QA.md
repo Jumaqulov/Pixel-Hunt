@@ -1,11 +1,21 @@
-# PixelHunt 2.16.0 QA & Build Manifest
+# PixelHunt 2.16.1 QA & Build Manifest
 
-- `productVersion: "2.16.0"`
-- `AndroidBundleVersionCode: 56`
+- `productVersion: "2.16.1"`
+- `AndroidBundleVersionCode: 57`
 - **Build Target** — Unity 6000.3.10f1 WebGL, `MosaicBurrow.Editor.BurrowBuild.Web`
-- **Archive** — [Builds/PixelHunt-Web.zip](PixelHunt-Web.zip) (`8102704` bayt)
-- **Archive SHA-256** — `5d16873c4bac25a441bb99432942aa53344d36382cae625d13bdb698dc633748`
-- **Manifest 2.16.0** — [Builds/PixelHunt-manifest.json](PixelHunt-manifest.json), 205 ta Unity manba fayli va 7 ta WebGL fayli
+- **Archive** — [Builds/PixelHunt-Web.zip](PixelHunt-Web.zip) (`8102598` bayt)
+- **Archive SHA-256** — `b5dcc348ea1784a9c4f5675eb4cb85841fed41b0e095183d3279e402ceaeb1a5`
+- **Manifest 2.16.1** — [Builds/PixelHunt-manifest.json](PixelHunt-manifest.json), 205 ta Unity manba fayli va 7 ta WebGL fayli
+
+## 2.16.1 · CrazyGames saqlovlari
+
+Avval menyuda qolgan oyna fokus yo‘qolganda yoki albom ochilganda eski holatni SDK’ga qayta yuborishi mumkin edi. Endi o‘yin saqlashdan oldin avval o‘qilgan barcha kalitlarni tekshiradi. Hisob yoki saqlov o‘zgargan bo‘lsa, eski sessiya yozishni to‘xtatadi. O‘yinchining avvalgi v3 saqlovlari mos keladi.
+
+- 2.15.11 (`68dc73f`) va 2.16.1 bir xil sun’iy SDK bilan solishtirildi. O‘zgarmagan holatni uch marta saqlash so‘ralganda SDK’ga yozuvlar soni 3 tadan 0 taga tushdi. Ikki alohida nusxa sinovida birinchi sessiya oldinga o‘tgach, ikkinchisidan eski holatni yuborish urinishlari 1 tadan 0 taga tushdi.
+- [SDK sinovida](../Tests/Web/check-sdk.cjs) tiklangan o‘yin menyusida energiya oshdi, albom ochilib yopildi va oyna fokusni yo‘qotib qayta oldi. Shu orada SDK’ga hech narsa yozilmadi. O‘yin davom ettirilganda birinchi yurish va tiklangan energiya saqlandi.
+- [WebGL ko‘prigi](../Tests/Web/check-reward-bridge.cjs) uchun hisob almashishi, eskirgan saqlov, Web Locks ishlamasligi va sahifa tarixidan qaytish tekshirildi. Chromium Headless Shell’da ikkita varaq bilan sinovda ikkinchi varaq SDK’ni ishga tushirmadi. Birinchi varaq yopilgach **Retry** orqali o‘yin ochildi.
+- C# sinovlari 50 bosqich va 51 ekran o‘lchamida o‘tdi. Oltita paketlash sinovi, ZIP, manifest va mahalliy HTTP tekshiruvlari o‘tdi.
+- Sinovlar mahalliy WebGL va sun’iy SDK hisoblarida bajarildi. Web Locks bir brauzerdagi umumiy saqlash muhitiga taalluqli. Boshqa qurilmadagi o‘zgarishlarni SDK qaytarmaguncha o‘yin ko‘ra olmaydi. 2.16.1 jonli Preview’da sinovdan o‘tkazilmadi.
 
 ## 2.16.0 · Yordam, 2× va qo‘shimcha joylar
 
